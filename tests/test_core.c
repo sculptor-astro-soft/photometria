@@ -5,6 +5,7 @@
  */
 #include "../core/align.h"
 #include "../core/bmp.h"
+#include "../core/calib.h"
 #include "../core/filter.h"
 #include "../core/profile.h"
 #include "../core/fits.h"
@@ -414,6 +415,145 @@ static void test_align(void)
     pm_image_free(b);
 }
 
+/* Calibración: cuadros sintéticos sin ruido con overscan, patrón de bias,
+ * corriente oscura con píxeles calientes y viñeteo. */
+#define CW 70
+#define CH 40
+static double c_level(int y, double drift) { return 1000 + 0.5 * y + drift; }
+static double c_bpat(int x, int y) { return 5 * sin(x * 0.7) + 3 * cos(y * 0.3); }
+static double c_dark(int x, int y) { return (x == 20 && y == 10) ? 50 : 2 + 0.01 * x; }
+static double c_flat(int x, int y) { double r2 = ((x - 30.0) * (x - 30.0) + (y - 20.0) * (y - 20.0)) / 900.0; return 1 - 0.3 * r2; }
+static double c_sig(int x, int y) { return 500 + ((x - 40) * (x - 40) + (y - 25) * (y - 25) < 9 ? 3000 : 0); }
+
+static void c_write(const char *name, const char *type, double t, double drift, double flat_amp, double sig_on,
+                    int overscan_cols)
+{
+    int w = 60 + overscan_cols;
+    PmImage *img = pm_image_new(w, CH, 1);
+    for (int y = 0; y < CH; y++)
+        for (int x = 0; x < w; x++) {
+            double v = c_level(y, drift);
+            if (x < 60) v += c_bpat(x, y) + c_dark(x, y) * t + (flat_amp + sig_on * c_sig(x, y)) * c_flat(x, y);
+            img->data[y * w + x] = (float)v;
+        }
+    pm_header_set_str(img->hdr, "IMAGETYP", type, NULL);
+    pm_header_set_double(img->hdr, "EXPTIME", t, NULL);
+    pm_header_set_str(img->hdr, "FILTER", "V", NULL);
+    if (overscan_cols) {
+        char b[40];
+        snprintf(b, sizeof b, "[61:%d,1:%d]", w, CH);
+        pm_header_set_str(img->hdr, "BIASSEC", b, NULL);
+        pm_header_set_str(img->hdr, "TRIMSEC", "[1:60,1:40]", NULL);
+    }
+    char msg[200];
+    pm_fits_write(tmp(name), img, -32, msg, sizeof msg);
+    pm_image_free(img);
+}
+
+static double c_check(const PmImage *o, double *worst)
+{
+    /* Esperado: S·mediana(f) (el flat se normaliza por su mediana). */
+    float fv[60 * CH];
+    for (int y = 0; y < CH; y++) for (int x = 0; x < 60; x++) fv[y * 60 + x] = (float)c_flat(x, y);
+    double med = pm_median_inplace(fv, 60 * CH);
+    double w = 0;
+    for (int y = 0; y < CH; y++)
+        for (int x = 0; x < 60; x++) {
+            double e = c_sig(x, y) * med, v = pm_image_get(o, 0, x, y);
+            if (fabs(v - e) / e > w) w = fabs(v - e) / e;
+        }
+    *worst = w;
+    return med;
+}
+
+static void test_calib(void)
+{
+    PmSection s;
+    char sec[64];
+    CHECK(pm_section_parse("[61:70,1:40]", &s) == 0 && s.x0 == 60 && s.x1 == 70 && s.y0 == 0 && s.y1 == 40, "sección IRAF");
+    pm_section_format(&s, sec, sizeof sec);
+    CHECK(strcmp(sec, "[61:70,1:40]") == 0, "formato de sección %s", sec);
+
+    /* Con overscan (10 columnas) y bias que deriva entre cuadros. */
+    const char *bn[3] = { "cb1.fits", "cb2.fits", "cb3.fits" }, *dn[3] = { "cd1.fits", "cd2.fits", "cd3.fits" };
+    const char *fn[2] = { "cf1.fits", "cf2.fits" };
+    for (int i = 0; i < 3; i++) c_write(bn[i], "Bias Frame", 0, 7.0 * i, 0, 0, 10);
+    for (int i = 0; i < 3; i++) c_write(dn[i], "Dark Frame", 60, -4.0 * i, 0, 0, 10);
+    c_write(fn[0], "Flat Field", 2, 3, 20000, 0, 10);
+    c_write(fn[1], "Flat Field", 2, 9, 26000, 0, 10);
+    c_write("cl.fits", "Light Frame", 120, 12, 0, 1, 10);
+
+    PmCalibParams p;
+    pm_calib_defaults(&p);
+    p.os_mode = PM_OS_LINE;
+    p.mem_budget = 3000;     /* franjas chiquitas para ejercitar el corte */
+    PmMasters m = { 0 };
+    char msg[1024];
+    PmCalSrc src[3];
+    char paths[3][512];
+    for (int i = 0; i < 3; i++) { snprintf(paths[i], 512, "%s", tmp(bn[i])); src[i].path = paths[i]; src[i].img = NULL; }
+    CHECK(pm_make_master(PM_MASTER_BIAS, src, 3, &p, &m, NULL, NULL, msg, sizeof msg) == 0, "master bias: %s", msg);
+    CHECK(m.bias && m.bias->w == 60 && m.bias->h == CH, "master bias recortado a 60×40");
+    if (m.bias) CHECK(fabs(pm_image_get(m.bias, 0, 5, 5) - c_bpat(5, 5)) < 1e-3, "el overscan quita el nivel y la deriva: %.4f vs %.4f",
+                      pm_image_get(m.bias, 0, 5, 5), c_bpat(5, 5));
+    for (int i = 0; i < 3; i++) { snprintf(paths[i], 512, "%s", tmp(dn[i])); }
+    CHECK(pm_make_master(PM_MASTER_DARK, src, 3, &p, &m, NULL, NULL, msg, sizeof msg) == 0, "master dark: %s", msg);
+    CHECK(m.dark_thermal && fabs(m.dark_exp - 60) < 1e-9, "dark térmico de 60 s");
+    if (m.dark) CHECK(fabs(pm_image_get(m.dark, 0, 20, 10) - 50 * 60) < 0.01, "píxel caliente en el dark %.3f", pm_image_get(m.dark, 0, 20, 10));
+    for (int i = 0; i < 2; i++) { snprintf(paths[i], 512, "%s", tmp(fn[i])); }
+    CHECK(pm_make_master(PM_MASTER_FLAT, src, 2, &p, &m, NULL, NULL, msg, sizeof msg) == 0, "master flat: %s", msg);
+    PmStats st;
+    if (m.flat) { pm_stats_image(m.flat, 0, &st); CHECK(fabs(st.median - 1) < 1e-4, "flat normalizado: mediana %.5f", st.median); }
+
+    PmImage *light = NULL, *out = NULL;
+    pm_load(tmp("cl.fits"), &light, msg, sizeof msg);
+    CHECK(light && pm_calibrate(light, &p, &m, &out, msg, sizeof msg) == 0, "calibrar: %s", msg);
+    if (out) {
+        double worst;
+        c_check(out, &worst);
+        CHECK(worst < 1e-4, "(L − B − D·t/t_d)/F recupera la señal: error relativo máximo %.2e", worst);
+        char v[80];
+        CHECK(pm_header_get_str(out->hdr, "DARKCOR", v, sizeof v) && strstr(v, "2.0000"), "dark escalado ×2 (%s)", v);
+        CHECK(pm_header_find(out->hdr, "BIASSEC") < 0 && pm_header_find(out->hdr, "TRIM") >= 0, "cabecera actualizada");
+        pm_image_free(out);
+    }
+
+    /* Polinomio de grado 1 sigue a la rampa del nivel. */
+    p.os_mode = PM_OS_POLY;
+    p.os_degree = 1;
+    out = NULL;
+    CHECK(pm_calibrate(light, &p, &m, &out, msg, sizeof msg) == 0, "calibrar con polinomio");
+    if (out) { double worst; c_check(out, &worst); CHECK(worst < 1e-3, "overscan por polinomio: error %.2e", worst); pm_image_free(out); }
+
+    /* Tamaños distintos: se rechaza. */
+    PmImage *small = pm_image_new(30, 20, 1);
+    p.os_mode = PM_OS_OFF;
+    p.trim = 0;
+    CHECK(pm_calibrate(small, &p, &m, &out, msg, sizeof msg) != 0 && strstr(msg, "iguales"), "tamaño distinto rechazado");
+    pm_image_free(small);
+    pm_image_free(light);
+    pm_masters_free(&m);
+
+    /* Sin overscan ni bias: el dark incluye el bias, misma exposición. */
+    c_write("nd1.fits", "Dark Frame", 120, 0, 0, 0, 0);
+    c_write("nd2.fits", "Dark Frame", 120, 0, 0, 0, 0);
+    c_write("nl.fits", "Light Frame", 120, 0, 0, 1, 0);
+    pm_calib_defaults(&p);
+    snprintf(paths[0], 512, "%s", tmp("nd1.fits"));
+    snprintf(paths[1], 512, "%s", tmp("nd2.fits"));
+    CHECK(pm_make_master(PM_MASTER_DARK, src, 2, &p, &m, NULL, NULL, msg, sizeof msg) == 0 && !m.dark_thermal,
+          "dark con bias incluido: %s", msg);
+    pm_load(tmp("nl.fits"), &light, msg, sizeof msg);
+    CHECK(pm_calibrate(light, &p, &m, &out, msg, sizeof msg) == 0, "calibrar solo con dark");
+    if (out) {
+        double e = c_sig(40, 25) * c_flat(40, 25);
+        CHECK(fabs(pm_image_get(out, 0, 40, 25) - e) < 1e-2, "L − D: %.3f (esperado %.3f)", pm_image_get(out, 0, 40, 25), e);
+        pm_image_free(out);
+    }
+    pm_image_free(light);
+    pm_masters_free(&m);
+}
+
 int main(void)
 {
     snprintf(tmpdir, sizeof tmpdir, "/tmp/pm_test_%ld", (long)getpid());
@@ -427,6 +567,7 @@ int main(void)
     test_filters();
     test_psf_fit();
     test_align();
+    test_calib();
     printf("%d comprobaciones, %d fallas\n", checks, fails);
     char cmd[300];
     snprintf(cmd, sizeof cmd, "rm -rf %s", tmpdir);

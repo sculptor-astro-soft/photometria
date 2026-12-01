@@ -393,7 +393,7 @@ static GtkWidget *spin(double lo, double hi, double step, int digits, const char
 {
     GtkWidget *s = gtk_spin_button_new_with_range(lo, hi, step);
     gtk_spin_button_set_digits(GTK_SPIN_BUTTON(s), (guint)digits);
-    gtk_entry_set_width_chars(GTK_ENTRY(s), 8);
+    gtk_entry_set_width_chars(GTK_ENTRY(s), 6);
     gtk_widget_set_tooltip_text(s, tip);
     g_signal_connect(s, "value-changed", G_CALLBACK(on_spin), NULL);
     return s;

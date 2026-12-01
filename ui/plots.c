@@ -10,6 +10,25 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* Las ventanas de gráficos se abren abajo a la derecha de la ventana
+ * principal (sobre el panel de la derecha), o arriba si ahí está el
+ * puntero, para no tapar la imagen donde se está trabajando. */
+static void place_tool(GtkWidget *win)
+{
+    if (GTK_WIDGET_VISIBLE(win)) return;
+    if (g_object_get_data(G_OBJECT(win), "placed")) return;     /* después la ubica el usuario */
+    g_object_set_data(G_OBJECT(win), "placed", GINT_TO_POINTER(1));
+    int x, y, W, H, w, h, px, py;
+    gtk_window_get_position(GTK_WINDOW(A.window), &x, &y);
+    gtk_window_get_size(GTK_WINDOW(A.window), &W, &H);
+    gtk_window_get_size(GTK_WINDOW(win), &w, &h);
+    gdk_display_get_pointer(gdk_display_get_default(), NULL, &px, &py, NULL);
+    int wx = x + W - w - 8, wy = y + H - h - 30;
+    if (px >= wx && px <= wx + w && py >= wy && py <= wy + h) wy = y + 60;
+    if (px >= wx && px <= wx + w && py >= wy && py <= wy + h) wx = x + 8;
+    gtk_window_move(GTK_WINDOW(win), MAX(0, wx), MAX(0, wy));
+}
+
 static GtkWidget *tool_window(const char *title, int w, int h)
 {
     GtkWidget *win = gtk_window_new(GTK_WINDOW_TOPLEVEL);
@@ -112,8 +131,10 @@ void pm_cut_update(PmWin *w)
     gtk_label_set_text(GTK_LABEL(C.info), t);
     g_free(d);
     g_free(v);
-    if (!GTK_WIDGET_VISIBLE(C.win)) gtk_widget_show(C.win);
+    if (!GTK_WIDGET_VISIBLE(C.win)) { place_tool(C.win); gtk_widget_show(C.win); }
 }
+
+int pm_cut_visible(void) { return C.win && GTK_WIDGET_VISIBLE(C.win); }
 
 
 /* ======================= perfil radial ======================= */
@@ -204,6 +225,7 @@ void pm_radial_show(PmWin *w, double x, double y)
     pm_log("radial", "file=%s x=%.3f y=%.3f fwhm_moffat=%.3f beta=%.3f fwhm_gauss=%.3f escala=%.4f",
            img->path ? img->path : "-", cx + 0.5, cy + 0.5, fm.fwhm, fm.beta, fg.fwhm, s);
     g_free(r); g_free(v); g_free(rs);
+    place_tool(R.win);
     gtk_widget_show(R.win);
     gtk_window_present(GTK_WINDOW(R.win));
 }
@@ -474,6 +496,7 @@ void pm_surface_show(PmWin *w, double x0, double y0, double x1, double y1)
              pm_image_name(img), ix0 + 1, iy0 + 1, ix1, iy1, aw, ah, sz, blk, S.vmin, S.vmax);
     gtk_label_set_text(GTK_LABEL(S.info), t);
     pm_log("surface3d", "file=%s x0=%d y0=%d x1=%d y1=%d", img->path ? img->path : "-", ix0 + 1, iy0 + 1, ix1, iy1);
+    place_tool(S.win);
     gtk_widget_show(S.win);
     gtk_window_present(GTK_WINDOW(S.win));
     gtk_widget_queue_draw(S.area);

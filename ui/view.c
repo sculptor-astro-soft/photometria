@@ -304,8 +304,11 @@ static void tool_motion(PmWin *w, double ex, double ey)
     case PM_TOOL_RECT: w->rx1_ = ix; w->ry1_ = iy; break;
     default: return;
     }
-    if (w->tool != PM_TOOL_RECT && w->tool != PM_TOOL_LINE_NEW && w->has_line) schedule_cut(w);
-    if (w->tool == PM_TOOL_LINE_NEW && hypot(w->lx1 - w->lx0, w->ly1 - w->ly0) > 2) { w->has_line = 1; schedule_cut(w); }
+    /* Mientras se traza una línea nueva no se abre el gráfico (taparía el
+     * trazo): se abre al soltar. Al mover una línea, el gráfico se
+     * actualiza en vivo si ya está a la vista. */
+    if (w->tool != PM_TOOL_RECT && w->tool != PM_TOOL_LINE_NEW && w->has_line && pm_cut_visible()) schedule_cut(w);
+    if (w->tool == PM_TOOL_LINE_NEW && hypot(w->lx1 - w->lx0, w->ly1 - w->ly0) > 2) w->has_line = 1;
 }
 
 static gboolean on_motion(GtkWidget *wd, GdkEventMotion *ev, PmWin *w)

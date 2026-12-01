@@ -1,7 +1,7 @@
 # Photometria — documento de diseño y lineamientos
 
 *Sculptor Astro Soft · procesamiento y fotometría de imágenes astronómicas · GPL v3 o posterior*
-*Versión del documento: 0.4 (1-dic-2026). Repo: github.com/sculptor-astro-soft/photometria*
+*Versión del documento: 0.5 (1-dic-2026). Repo: github.com/sculptor-astro-soft/photometria*
 
 ---
 
@@ -426,7 +426,17 @@ Además de lo previsto (aperturas, perfil de cámara), a pedido se adelantaron p
 - **Alineado y combinación (0.4):** por estrellas (triángulos, semejanza), por punto marcado, objeto en movimiento (interpolado por DATE-OBS) y centro de brillo; combinación media, mediana, suma y sigma-clip. Por ahora en memoria (para series de 10 a 15 imágenes); la versión por franjas para lotes grandes sigue en la 0.4.
 - **Interfaz:** lupa con zoom, imagen a pantalla completa (F8), panel derecho que se puede achicar.
 
-Las operaciones de esta versión todavía no pasan por la tabla de operaciones (§9); se integran en la 0.3 junto con el modo lote.
+Las operaciones de esta versión todavía no pasan por la tabla de operaciones (§9).
+
+### Estado de la 0.3 (1-dic-2026): calibración
+
+- Ventana **Calibración** (Ctrl+B) con pestañas Bias, Dark, Flat y Light (imágenes de la sesión o archivos del disco), overscan (BIASSEC o a mano; constante, por línea o polinomio con rechazo; recorte TRIMSEC/DATASEC), combinación (mediana, promedio, sigma-clip κ), escalado del dark, normalización del flat, flat mínimo.
+- Secuencia según IRAF ccdproc y la guía de astropy ccdproc: overscan y recorte → master bias → master dark sin bias (escalable) → master flat (cada flat − B − D·t/t_D, normalizado por su mediana) → (L − B − D·t_L/t_D)/F. Sin bias ni overscan, el dark incluye el bias y no se escala.
+- Masters por franjas con lector FITS por filas (`PmFitsReader`), presupuesto de 256 MB.
+- Controles de tamaño (después del recorte), binning, filtro y exposición; palabras clave OVERSCAN, TRIM, ZEROCOR, DARKCOR, FLATCOR, DARKTERM.
+- Un master ya armado (IMAGETYP «Master …») se usa tal cual.
+- Pendiente para más adelante: mapa de píxeles malos, corrección cosmética, flat-darks separados, optimización del escalado del dark.
+- Interfaz: el gráfico del corte se abre al soltar; la tabla de mediciones pasa a una ventana (F); panel derecho más angosto.
 
 ## 14. Decisiones pendientes
 

@@ -500,7 +500,8 @@ static const char *const keys_help[][2] = {
     { "T", "Ventanas en mosaico" },
     { "L", "Enlazar vistas (zoom y desplazamiento comunes)" },
     { "X", "Maximizar o restaurar la ventana activa" },
-    { "I  F  R", "Pestañas Cabecera, Fotometría y Registro" },
+    { "I  R", "Pestañas Cabecera y Registro" },
+    { "F", "Tabla de mediciones (calibrar ZP, exportar CSV)" },
     { "S", "Estadística de la imagen" },
     { "P", "Perfil radial de la estrella bajo el cursor (Moffat y gauss)" },
     { "Botón derecho", "Menú: perfil radial, medir, gráfico 3D, corte" },
@@ -508,6 +509,7 @@ static const char *const keys_help[][2] = {
     { "Mayús + arrastrar botón derecho", "Gráfico 3D del rectángulo" },
     { "Rueda sobre la lupa", "Más o menos píxeles en la lupa" },
     { "Ctrl+L / Ctrl+K", "Alinear / combinar imágenes" },
+    { "Ctrl+B", "Calibración: bias, dark, flat y overscan" },
     { "F8 (Esc)", "Imagen a pantalla completa" },
     { "N  F12", "Visión nocturna" },
     { "F11", "Pantalla completa" },
@@ -576,7 +578,7 @@ void pm_phot_add_row(PmWin *w, const PmPhotResult *r)
                        P_X, r->x + 0.5, P_Y, r->y + 0.5, P_FLUX, r->flux, P_SNR, r->snr,
                        P_MAG, r->mag, P_ERR, r->mag_err, P_FWHM, sc > 0 ? r->fwhm * sc : r->fwhm, P_SKY, r->sky,
                        P_CAT, NAN, P_M0, m0, P_FILT, filt, -1);
-    pm_status(1, "Medición %d: centro %.2f, %.2f  flujo %.6g  SNR %.1f  m %.3f ± %.3f",
+    pm_status(1, "Medición %d: centro %.2f, %.2f  flujo %.6g  SNR %.1f  m %.3f ± %.3f   (F: tabla de mediciones)",
               n, r->x + 0.5, r->y + 0.5, r->flux, r->snr, r->mag, r->mag_err);
 }
 
@@ -796,10 +798,42 @@ static GtkWidget *phot_tab(void)
     return vb;
 }
 
+/* La tabla de mediciones va en una ventana aparte (F), así el panel
+ * derecho queda más angosto. */
+static GtkWidget *phot_win;
+
+void pm_phot_window(void);
+void pm_phot_window(void)
+{
+    if (!phot_win) return;
+    if (!GTK_WIDGET_VISIBLE(phot_win)) {
+        int x, y, w, h;
+        gtk_window_get_position(GTK_WINDOW(A.window), &x, &y);
+        gtk_window_get_size(GTK_WINDOW(A.window), &w, &h);
+        gtk_window_move(GTK_WINDOW(phot_win), x + 10, y + h - 330);
+    }
+    gtk_widget_show(phot_win);
+    gtk_window_present(GTK_WINDOW(phot_win));
+}
+
+static void phot_window_build(void)
+{
+    phot_win = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+    gtk_window_set_title(GTK_WINDOW(phot_win), "Mediciones — Photometria");
+    gtk_window_set_transient_for(GTK_WINDOW(phot_win), GTK_WINDOW(A.window));
+    gtk_window_set_destroy_with_parent(GTK_WINDOW(phot_win), TRUE);
+    gtk_window_set_type_hint(GTK_WINDOW(phot_win), GDK_WINDOW_TYPE_HINT_UTILITY);
+    gtk_window_set_default_size(GTK_WINDOW(phot_win), 640, 280);
+    g_signal_connect(phot_win, "delete-event", G_CALLBACK(gtk_widget_hide_on_delete), NULL);
+    GtkWidget *t = phot_tab();
+    gtk_container_add(GTK_CONTAINER(phot_win), t);
+    gtk_widget_show_all(t);
+}
+
 void pm_phot_calibrate_dialog(void);
 void pm_phot_calibrate_dialog(void)
 {
-    gtk_notebook_set_current_page(GTK_NOTEBOOK(A.notebook), 1);
+    pm_phot_window();
     phot_calibrate(NULL, NULL);
 }
 
@@ -909,8 +943,8 @@ static gboolean on_key(GtkWidget *wd, GdkEventKey *ev, gpointer d)
         }
         return FALSE;
     case GDK_i: case GDK_I: tab(0); return TRUE;
-    case GDK_f: case GDK_F: tab(1); return TRUE;
-    case GDK_r: case GDK_R: tab(2); return TRUE;
+    case GDK_f: case GDK_F: pm_phot_window(); return TRUE;
+    case GDK_r: case GDK_R: tab(1); return TRUE;
     case GDK_l: case GDK_L: {
         GtkToggleAction *t = GTK_TOGGLE_ACTION(gtk_action_group_get_action(A.actions, "Link"));
         gtk_toggle_action_set_active(t, !gtk_toggle_action_get_active(t));
@@ -979,6 +1013,8 @@ void pm_phot_calibrate_dialog(void);
 static void act_align(GtkAction *a, gpointer d) { pm_align_dialog(); }
 static void act_combine(GtkAction *a, gpointer d) { pm_combine_dialog(); }
 static void act_camera(GtkAction *a, gpointer d) { pm_config_dialog(); }
+static void act_calib(GtkAction *a, gpointer d) { pm_calib_window(); }
+static void act_phot_table(GtkAction *a, gpointer d) { pm_phot_window(); }
 static void act_calzp(GtkAction *a, gpointer d) { pm_phot_calibrate_dialog(); }
 static void act_radial(GtkAction *a, gpointer d)
 {
@@ -1024,6 +1060,9 @@ static const GtkActionEntry entries[] = {
     { "AnalyzeMenu", NULL, "A_nalizar", NULL, NULL, NULL },
     { "WindowMenu", NULL, "Ve_ntana", NULL, NULL, NULL },
     { "ProcessMenu", NULL, "_Procesar", NULL, NULL, NULL },
+    { "CalibMenu", NULL, "_Calibración", NULL, NULL, NULL },
+    { "Calib", NULL, "_Calibrar imágenes…", "<control>B", "Bias, dark, flat y overscan: masters y calibración de las Light (Ctrl+B)", G_CALLBACK(act_calib) },
+    { "PhotTable", NULL, "_Tabla de mediciones", NULL, "Las mediciones fijadas con clic; calibrar ZP y exportar CSV (F)", G_CALLBACK(act_phot_table) },
     { "FilterMenu", NULL, "_Filtros", NULL, NULL, NULL },
     { "Align", NULL, "_Alinear imágenes…", "<control>L", "Alinear por estrellas, por un punto marcado, siguiendo un objeto o por centro de brillo (Ctrl+L)", G_CALLBACK(act_align) },
     { "Combine", NULL, "_Combinar imágenes…", "<control>K", "Media, mediana, suma o sigma-clip de imágenes alineadas (Ctrl+K)", G_CALLBACK(act_combine) },
@@ -1086,8 +1125,11 @@ static const char *ui_xml =
 "   <separator/><menuitem action='Night'/><menuitem action='Classic'/><menuitem action='Panels'/><menuitem action='Fullscreen'/><menuitem action='ImageOnly'/>"
 "  </menu>"
 "  <menu action='AnalyzeMenu'>"
-"   <menuitem action='Measure'/><menuitem action='Radial'/><menuitem action='Stats'/>"
+"   <menuitem action='Measure'/><menuitem action='PhotTable'/><menuitem action='Radial'/><menuitem action='Stats'/>"
 "   <separator/><menuitem action='CalZP'/><menuitem action='Camera'/>"
+"  </menu>"
+"  <menu action='CalibMenu'>"
+"   <menuitem action='Calib'/>"
 "  </menu>"
 "  <menu action='ProcessMenu'>"
 "   <menuitem action='Align'/><menuitem action='Combine'/>"
@@ -1109,7 +1151,7 @@ static const char *ui_xml =
 "  <toolitem action='Open'/><toolitem action='Save'/><toolitem action='Export'/><separator/>"
 "  <toolitem action='ZoomIn'/><toolitem action='ZoomOut'/><toolitem action='Fit'/><toolitem action='One'/><separator/>"
 "  <toolitem action='Cascade'/><toolitem action='Tile'/><toolitem action='Link'/><separator/>"
-"  <toolitem action='Align'/><toolitem action='Combine'/><separator/>"
+"  <toolitem action='Calib'/><toolitem action='Align'/><toolitem action='Combine'/><separator/>"
 "  <toolitem action='Night'/>"
 " </toolbar>"
 "</ui>";
@@ -1164,8 +1206,9 @@ void pm_app_build(void)
     gtk_action_set_short_label(gtk_action_group_get_action(A.actions, "One"), "1:1");
     /* Las acciones sin ícono muestran su nombre en la barra. */
     gtk_action_set_short_label(gtk_action_group_get_action(A.actions, "Align"), "Alinear");
+    gtk_action_set_short_label(gtk_action_group_get_action(A.actions, "Calib"), "Calibrar");
     gtk_action_set_short_label(gtk_action_group_get_action(A.actions, "Combine"), "Combinar");
-    const char *textual[] = { "Cascade", "Tile", "Link", "Night", "Align", "Combine", NULL };
+    const char *textual[] = { "Cascade", "Tile", "Link", "Night", "Calib", "Align", "Combine", NULL };
     for (int i = 0; textual[i]; i++)
         g_object_set(gtk_action_group_get_action(A.actions, textual[i]), "is-important", TRUE, NULL);
 
@@ -1232,7 +1275,6 @@ void pm_app_build(void)
     gtk_box_pack_start(GTK_BOX(rtop), framed("Histograma", pm_histo_new()), TRUE, TRUE, 0);
     A.notebook = gtk_notebook_new();
     gtk_notebook_append_page(GTK_NOTEBOOK(A.notebook), pm_headedit_new(), gtk_label_new("Cabecera"));
-    gtk_notebook_append_page(GTK_NOTEBOOK(A.notebook), phot_tab(), gtk_label_new("Fotometría"));
     gtk_notebook_append_page(GTK_NOTEBOOK(A.notebook), log_tab(), gtk_label_new("Registro"));
     /* El panel derecho se puede achicar: mirilla e histograma van en una
      * ventana con barra de desplazamiento, así la ventana principal no
@@ -1252,7 +1294,7 @@ void pm_app_build(void)
     gtk_widget_set_size_request(A.notebook, -1, 120);
     g_object_set_data(G_OBJECT(rpaned), "top", rtop);
     A.right_panel = rpaned;
-    gtk_widget_set_size_request(A.right_panel, 360, -1);
+    gtk_widget_set_size_request(A.right_panel, 290, -1);
 
     GtkWidget *p2 = gtk_hpaned_new();
     gtk_paned_pack1(GTK_PANED(p2), mesa_frame, TRUE, FALSE);
@@ -1279,6 +1321,7 @@ void pm_app_build(void)
     gtk_container_add(GTK_CONTAINER(sf), sv);
     gtk_box_pack_start(GTK_BOX(vb), sf, FALSE, FALSE, 0);
 
+    phot_window_build();
     pm_log_set_listener(log_listener, NULL);
     pm_apply_theme();
     gtk_widget_show_all(A.window);
