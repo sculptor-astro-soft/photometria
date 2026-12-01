@@ -242,6 +242,21 @@ static gboolean on_expose(GtkWidget *wd, GdkEventExpose *ev, PmWin *w)
             if (pass) cairo_fill(cr); else cairo_stroke(cr);
         }
     }
+    if (w->has_srect) {
+        double ax, ay, bx, by;
+        pm_image_to_view(w->doc->img, &w->view, w->sx0, w->sy0, &ax, &ay);
+        pm_image_to_view(w->doc->img, &w->view, w->sx1, w->sy1, &bx, &by);
+        double dash[] = { 5, 3 };
+        cairo_set_line_width(cr, 1);
+        cairo_set_source_rgba(cr, 0, 0, 0, 0.6);
+        cairo_rectangle(cr, floor(MIN(ax, bx)) + 0.5, floor(MIN(ay, by)) + 0.5, floor(fabs(bx - ax)), floor(fabs(by - ay)));
+        cairo_stroke(cr);
+        cairo_set_dash(cr, dash, 2, 0);
+        if (A.night) cairo_set_source_rgb(cr, 1, 0.2, 0.2); else cairo_set_source_rgb(cr, 1, 0.85, 0.2);
+        cairo_rectangle(cr, floor(MIN(ax, bx)) + 0.5, floor(MIN(ay, by)) + 0.5, floor(fabs(bx - ax)), floor(fabs(by - ay)));
+        cairo_stroke(cr);
+        cairo_set_dash(cr, NULL, 0, 0);
+    }
     if (w->tool == PM_TOOL_RECT) {
         double ax, ay, bx, by;
         pm_image_to_view(w->doc->img, &w->view, w->rx0_, w->ry0_, &ax, &ay);
@@ -322,6 +337,10 @@ static void tool_motion(PmWin *w, double ex, double ey)
         w->lx1 = w->line_off[2] + dx; w->ly1 = w->line_off[3] + dy;
         break;
     case PM_TOOL_RECT: w->rx1_ = ix; w->ry1_ = iy; break;
+    case PM_TOOL_STATS:
+        w->sx1 = ix; w->sy1 = iy;
+        pm_region_show(w);    /* en vivo: son sumas sobre la región, rápidas */
+        return;
     default: return;
     }
     /* Mientras se traza una línea nueva no se abre el gráfico (taparía el
@@ -334,7 +353,16 @@ static void tool_motion(PmWin *w, double ex, double ey)
 static gboolean on_motion(GtkWidget *wd, GdkEventMotion *ev, PmWin *w)
 {
     if (w->tool) tool_motion(w, ev->x, ev->y);
-    else if (w->drag) {
+    else if (w->drag == 1) {
+        /* Arrastrar con el botón izquierdo: región de estadística (la imagen no se mueve). */
+        if (fabs(ev->x - w->drag_x) + fabs(ev->y - w->drag_y) > 4) {
+            w->drag = 0;
+            w->tool = PM_TOOL_STATS;
+            w->has_srect = 1;
+            w->sx0 = w->tool_ix; w->sy0 = w->tool_iy;
+            tool_motion(w, ev->x, ev->y);
+        }
+    } else if (w->drag) {
         double dx = ev->x - w->drag_x, dy = ev->y - w->drag_y;
         if (fabs(dx) + fabs(dy) > 3) w->drag_moved = 1;
         if (w->drag_moved) {
@@ -394,7 +422,7 @@ static gboolean on_press(GtkWidget *wd, GdkEventButton *ev, PmWin *w)
     }
     if (ev->button == 1 || ev->button == 2) {
         w->drag = ev->button;
-        w->drag_moved = ev->button == 2;
+        w->drag_moved = ev->button == 2;   /* el botón del medio mueve la imagen */
         w->drag_x = ev->x;
         w->drag_y = ev->y;
         if (ev->button == 2) {
@@ -415,6 +443,11 @@ static gboolean on_release(GtkWidget *wd, GdkEventButton *ev, PmWin *w)
         if (tool == PM_TOOL_MENU) {
             update_cursor(w, w->drag_x, w->drag_y);
             pm_context_menu(w, ev);
+        } else if (tool == PM_TOOL_STATS) {
+            pm_region_show(w);
+            if (fabs(w->sx1 - w->sx0) < 1 || fabs(w->sy1 - w->sy0) < 1) { w->has_srect = 0; pm_region_show(NULL); }
+            else pm_log("region", "file=%s x0=%.0f y0=%.0f x1=%.0f y1=%.0f", w->doc->img->path ? w->doc->img->path : "-",
+                        floor(fmin(w->sx0, w->sx1)) + 1, floor(fmin(w->sy0, w->sy1)) + 1, ceil(fmax(w->sx0, w->sx1)), ceil(fmax(w->sy0, w->sy1)));
         } else if (tool == PM_TOOL_RECT) {
             gtk_widget_queue_draw(wd);
             pm_surface_show(w, w->rx0_, w->ry0_, w->rx1_, w->ry1_);
@@ -427,9 +460,16 @@ static gboolean on_release(GtkWidget *wd, GdkEventButton *ev, PmWin *w)
         return TRUE;
     }
     if (w->drag == 1 && !w->drag_moved) {
-        /* Clic sin arrastrar: fija la medición. */
-        update_cursor(w, ev->x, ev->y);
-        pm_view_measure_at_cursor(w);
+        if (w->has_srect) {
+            /* Un clic borra la región. */
+            w->has_srect = 0;
+            pm_region_show(NULL);
+            gtk_widget_queue_draw(wd);
+        } else {
+            /* Clic sin arrastrar: fija la medición. */
+            update_cursor(w, ev->x, ev->y);
+            pm_view_measure_at_cursor(w);
+        }
     }
     if (w->drag) {
         GdkCursor *c = gdk_cursor_new(GDK_CROSSHAIR);

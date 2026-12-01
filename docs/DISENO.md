@@ -468,6 +468,13 @@ Las operaciones de esta versión todavía no pasan por la tabla de operaciones (
 - Exportación de coeficientes y de todas las mediciones. Pendiente: aplicar los coeficientes a la tabla de mediciones y a las series; catálogos de estándares precargados (Landolt 2009, Stetson) e identificación por coordenadas cuando haya WCS.
 - **Ayuda → Referencias y métodos**: `docs/REFERENCIAS.md` se incluye en el binario al compilar (`ui/refs.inc`, generado con sed).
 
+### Estado de la 0.8 (1-dic-2026): WCS y región con estadística
+
+- **Resolver placa** (`core/platesolve.c`, `ui/solve.c`, Analizar → Resolver placa, Ctrl+P). Usa el núcleo de Astrographia copiado en `core/ag/` (catalog, plate, wcs, match; commit 1028d29) con dos adaptadores: `ag/fits.h` (su Header es el PmHeader de Photometria) y `ag/detect.h` (solo la estructura Star). Detección de Photometria (300 más brillantes, coordenadas −0.5 para la convención de Astrographia), catálogo Gaia DR3 por VizieR, paquetes `.uast` de Uranographia o CSV; propagación a la época de la imagen; `plate_solve` + `plate_to_sip` + `wcs_to_header`. Antes de escribir se borran CDELT/CROTA/PC/PV y SIP anteriores. Configuración en `~/.config/photometria/astrometria.conf`.
+- Con WCS la mirilla muestra α y δ (`pm_pix2sky`).
+- **Región con estadística** (`ui/region.c`): botón izquierdo arrastrado = rectángulo fijo con estadística en el panel Región; clic = borrarlo (si no hay región, el clic sigue fijando la medición). Paneo solo con el botón del medio o las flechas.
+- Decisión pendiente que esto adelanta: el núcleo común. Mientras no exista `sculptor-astro-core`, los arreglos se hacen en Astrographia y se vuelven a copiar a `core/ag/` (ver `core/ag/README`).
+
 ## 14. Decisiones pendientes
 
 - Nombre del visor de campos tipo Aladin y de la app de astrometría (Astrographia es propuesta, no definitiva).

@@ -11,7 +11,7 @@
 #include "../core/stretch.h"
 #include "../core/calib.h"
 
-#define PM_VERSION "0.7"
+#define PM_VERSION "0.8"
 
 /* Telescopio, cámara y punto cero (ui/config.c). */
 typedef struct {
@@ -72,10 +72,13 @@ typedef struct PmWin {
     double     line_off[4];          /* línea al empezar a moverla */
     int        has_rect;
     double     rx0_, ry0_, rx1_, ry1_;
+    /* Región de estadística (arrastrar con el botón izquierdo). */
+    int        has_srect;
+    double     sx0, sy0, sx1, sy1;
 } PmWin;
 
 enum { PM_TOOL_NONE = 0, PM_TOOL_LINE_NEW, PM_TOOL_LINE_P0, PM_TOOL_LINE_P1, PM_TOOL_LINE_MOVE,
-       PM_TOOL_RECT, PM_TOOL_MENU };
+       PM_TOOL_RECT, PM_TOOL_MENU, PM_TOOL_STATS };
 
 typedef struct {
     GtkWidget *window, *menubar, *toolbar;
@@ -154,6 +157,8 @@ void   pm_histo_spread(PmWin *src); /* aplicar a todas si corresponde */
 
 /* mirilla.c */
 GtkWidget *pm_mirilla_new(void);
+GtkWidget *pm_region_new(void);
+void       pm_region_show(PmWin *w);   /* NULL o sin región: limpia */
 void   pm_mirilla_update(PmWin *w);
 void   pm_mirilla_params_changed(void);
 
@@ -199,6 +204,8 @@ double pm_growth_correction(const PmImage *img, double r);   /* Δm, o NaN si no
 void   pm_series_window(void);
 void   pm_limmag_window(void);
 void   pm_stdcal_window(void);
+void   pm_solve_dialog(void);
+void   pm_solve_cli(const char *csv);
 void   pm_stdcal_load_args(char **a, int n);
 void   pm_help_refs(void);
 void   pm_config_save(void);

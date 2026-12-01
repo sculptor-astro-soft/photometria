@@ -79,9 +79,11 @@ int main(int argc, char **argv)
 
     /* photometria --serie a.fits b.fits …  → ventana de serie, analizada. */
     int n = 0, serie = 0, ns = 0;
+    const char *solve_csv = NULL;
     char **sp = g_new0(char *, argc + 1);
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--serie")) { serie = 1; continue; }
+        if (!strcmp(argv[i], "--resolver") && i + 1 < argc) { solve_csv = argv[++i]; continue; }
         if (!strcmp(argv[i], "--estandar")) {   /* resto: catálogo.csv imágenes… [-- catálogo.csv imágenes…] */
             pm_stdcal_load_args(argv + i + 1, argc - i - 1);
             break;
@@ -93,6 +95,7 @@ int main(int argc, char **argv)
     }
     if (n > 1) pm_mdi_tile(0);
     if (serie) pm_series_add_paths(sp, ns, ns > 0);
+    if (solve_csv && A.active) pm_solve_cli(solve_csv);
     g_free(sp);
     gtk_main();
     return 0;
