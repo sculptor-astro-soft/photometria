@@ -87,6 +87,11 @@ static void lupa_labels(void)
     if (M.box_lbl) gtk_label_set_text(GTK_LABEL(M.box_lbl), t);
     snprintf(t, sizeof t, "Lupa %d×%d · rueda", LUPA_PX, LUPA_PX);
     if (M.lupa_lbl) gtk_label_set_text(GTK_LABEL(M.lupa_lbl), t);
+    if (M.lupa) {
+        char tt[128];
+        snprintf(tt, sizeof tt, "Lupa de %d×%d px alrededor del cursor. Rueda: más o menos píxeles", LUPA_PX, LUPA_PX);
+        gtk_widget_set_tooltip_text(M.lupa, tt);
+    }
 }
 
 static gboolean on_lupa_scroll(GtkWidget *wd, GdkEventScroll *ev, gpointer d)
@@ -249,12 +254,12 @@ void pm_mirilla_update(PmWin *w)
 static void on_param(GtkWidget *wd, gpointer d)
 {
     if (M.updating) return;
+    /* En la ventana: apertura, gap (separación entre la apertura y el anillo)
+     * y espesor del anillo. Por dentro se guardan los tres radios. */
     double ap = gtk_spin_button_get_value(GTK_SPIN_BUTTON(M.ap));
-    double in = gtk_spin_button_get_value(GTK_SPIN_BUTTON(M.in));
-    double out = gtk_spin_button_get_value(GTK_SPIN_BUTTON(M.out));
-    /* Mantener apertura < anillo interior < anillo exterior. */
-    if (in < ap + 0.5) in = ap + 0.5;
-    if (out < in + 1) out = in + 1;
+    double gap = gtk_spin_button_get_value(GTK_SPIN_BUTTON(M.in));
+    double width = gtk_spin_button_get_value(GTK_SPIN_BUTTON(M.out));
+    double in = ap + fmax(gap, 0), out = in + fmax(width, 1);
     A.phot.r_ap = ap;
     A.phot.r_in = in;
     A.phot.r_out = out;
@@ -272,8 +277,9 @@ void pm_mirilla_params_changed(void)
 {
     M.updating = 1;
     gtk_spin_button_set_value(GTK_SPIN_BUTTON(M.ap), A.phot.r_ap);
-    gtk_spin_button_set_value(GTK_SPIN_BUTTON(M.in), A.phot.r_in);
-    gtk_spin_button_set_value(GTK_SPIN_BUTTON(M.out), A.phot.r_out);
+    gtk_spin_button_set_value(GTK_SPIN_BUTTON(M.in), A.phot.r_in - A.phot.r_ap);
+    gtk_spin_button_set_value(GTK_SPIN_BUTTON(M.out), A.phot.r_out - A.phot.r_in);
+    if (M.recenter) gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(M.recenter), A.phot.recenter);
     gtk_spin_button_set_value(GTK_SPIN_BUTTON(M.zp), A.phot.zp);
     M.updating = 0;
 }
@@ -309,24 +315,19 @@ GtkWidget *pm_mirilla_new(void)
     gtk_container_add(GTK_CONTAINER(lf), M.lupa);
     GtkWidget *lvb = gtk_vbox_new(FALSE, 1);
     gtk_box_pack_start(GTK_BOX(lvb), lf, FALSE, FALSE, 0);
-    M.lupa_lbl = gtk_label_new("");
-    {
-        PangoFontDescription *fd = pango_font_description_from_string("Sans 7");
-        gtk_widget_modify_font(M.lupa_lbl, fd);
-        pango_font_description_free(fd);
-    }
-    gtk_box_pack_start(GTK_BOX(lvb), M.lupa_lbl, FALSE, FALSE, 0);
+    /* El rótulo de la lupa queda en su tooltip (la fila «Caja» ya dice el tamaño):
+     * debajo va la casilla del centroide, sin gastar una fila de la tabla. */
     GtkWidget *lal = gtk_alignment_new(0, 0, 0, 0);
     gtk_container_add(GTK_CONTAINER(lal), lvb);
     gtk_box_pack_start(GTK_BOX(hb), lal, FALSE, FALSE, 0);
 
     /* Parámetros de la apertura al costado de la lupa. */
-    GtkWidget *pt = gtk_table_new(6, 2, FALSE);
+    GtkWidget *pt = gtk_table_new(5, 2, FALSE);
     gtk_table_set_row_spacings(GTK_TABLE(pt), 0);
     gtk_table_set_col_spacings(GTK_TABLE(pt), 3);
-    M.ap  = pspin(0.5, 200, 0.5, 1, A.phot.r_ap, "Radio de la apertura en píxeles ([ y ])");
-    M.in  = pspin(1, 300, 0.5, 1, A.phot.r_in, "Radio interior del anillo de cielo ({ y })");
-    M.out = pspin(2, 400, 0.5, 1, A.phot.r_out, "Radio exterior del anillo de cielo");
+    M.ap  = pspin(0.5, 200, 0.5, 1, A.phot.r_ap, "Radio de la apertura en píxeles ([ y ]). Al cambiarla, el gap y el anillo se mantienen");
+    M.in  = pspin(0, 200, 0.5, 1, A.phot.r_in - A.phot.r_ap, "Gap: separación entre el borde de la apertura y el anillo de cielo, en píxeles ({ y })");
+    M.out = pspin(1, 200, 0.5, 1, A.phot.r_out - A.phot.r_in, "Espesor del anillo de cielo, en píxeles");
     M.zp  = pspin(0, 40, 0.1, 2, A.phot.zp, "Punto cero de la magnitud instrumental");
     M.sky = gtk_combo_box_new_text();
     gtk_combo_box_append_text(GTK_COMBO_BOX(M.sky), "Mediana");
@@ -335,11 +336,18 @@ GtkWidget *pm_mirilla_new(void)
     gtk_widget_set_tooltip_text(M.sky, "Estimador del fondo en el anillo (con sigma-clip a 3σ)");
     gtk_widget_set_size_request(M.sky, 70, -1);
     g_signal_connect(M.sky, "changed", G_CALLBACK(on_param), NULL);
-    M.recenter = gtk_check_button_new_with_label("Centrar");
+    M.recenter = gtk_check_button_new_with_label("centroide");
     gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(M.recenter), A.phot.recenter);
-    gtk_widget_set_tooltip_text(M.recenter, "Buscar el centroide de la estrella antes de medir");
+    gtk_widget_set_tooltip_text(M.recenter, "Medir centrado en el centroide de la estrella más cercana al cursor "
+                                "(si no, la apertura queda exactamente en el cursor). No afecta a la lupa, que sigue al cursor");
     g_signal_connect(M.recenter, "toggled", G_CALLBACK(on_param), NULL);
-    const char *pl[] = { "Apert.", "Anillo", "hasta", "Fondo", "ZP" };
+    {
+        PangoFontDescription *fd = pango_font_description_from_string("Sans 7");
+        gtk_widget_modify_font(gtk_bin_get_child(GTK_BIN(M.recenter)), fd);
+        pango_font_description_free(fd);
+    }
+    gtk_box_pack_start(GTK_BOX(lvb), M.recenter, FALSE, FALSE, 0);
+    const char *pl[] = { "Apert.", "Gap", "Anillo", "Fondo", "ZP" };
     GtkWidget *pw[] = { M.ap, M.in, M.out, M.sky, M.zp };
     for (int i = 0; i < 5; i++) {
         GtkWidget *l = gtk_label_new(pl[i]);
@@ -347,7 +355,6 @@ GtkWidget *pm_mirilla_new(void)
         gtk_table_attach(GTK_TABLE(pt), l, 0, 1, (guint)i, (guint)i + 1, GTK_FILL, 0, 0, 0);
         gtk_table_attach(GTK_TABLE(pt), pw[i], 1, 2, (guint)i, (guint)i + 1, GTK_FILL, 0, 0, 0);
     }
-    gtk_table_attach(GTK_TABLE(pt), M.recenter, 0, 2, 5, 6, GTK_FILL, 0, 0, 0);
     {
         PangoFontDescription *sf = pango_font_description_from_string("Sans 8");
         GList *ch = gtk_container_get_children(GTK_CONTAINER(pt));

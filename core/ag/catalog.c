@@ -97,7 +97,7 @@ static int read_starfile(Catalog *c, const char *path, int pack, double ra0, dou
             if (k1 <= k0) continue;
             size_t need = (size_t)(k1 - k0) * rec;
             if (need > bufcap) { unsigned char *nb = realloc(buf, need); if (!nb) continue; buf = nb; bufcap = need; }
-            if (fseeko(f, (off_t)(data + (size_t)k0 * rec), SEEK_SET) || fread(buf, 1, need, f) != need) continue;
+            if (fseeko(f, (off_t)data + (off_t)k0 * (off_t)rec, SEEK_SET) || fread(buf, 1, need, f) != need) continue;
             for (int k = 0; k < k1 - k0; k++) {
                 const unsigned char *at = buf + (size_t)k * rec;
                 CatStar s = { 0 };

@@ -60,6 +60,10 @@ o BSD que tenga GTK 2.24. El núcleo (lectura FITS, estadística, fotometría) n
   cursor; al arrastrar con el botón izquierdo, ese lugar pasa a la estadística del rectángulo, con **Copiar** y
   **Exportar a texto…** (.txt con imagen, sección FITS, tamaño en ″, media, mediana, σ, mín, máx, fondo y
   suma sobre el fondo). Un clic en la imagen o ✕ vuelve a la apertura.
+- **Apertura, gap y anillo:** la mirilla pide el radio de la apertura, el gap (separación entre el borde de la
+  apertura y el anillo de cielo) y el espesor del anillo, en lugar de los dos radios del anillo. Al cambiar la
+  apertura, el gap y el espesor se mantienen.
+- La casilla «centroide» (medir centrado en la estrella; antes «Centrar») pasó debajo de la lupa y libera una fila.
 - Panel derecho unos 50 px más angosto: lupa, histograma y casillas más chicos.
 
 ### Nuevo en la 0.9: isofotas, filtros para cometas y deconvolución
@@ -263,6 +267,20 @@ make install                        # o: make PREFIX=/usr DESTDIR=/tmp/paquete i
 
 En otras distribuciones hace falta el paquete de desarrollo de GTK 2 (`libgtk2.0-dev`, `gtk2-devel`, `gtk2`).
 
+### Sistemas de 32 bits y otros Unix
+
+- **32 bits (Slackware 15.0 x86):** mismo `make`. Se compila con `_FILE_OFFSET_BITS=64`, así que los archivos de
+  más de 2 GB (videos SER, cubos) se leen igual. El límite real es la memoria del proceso (unos 3 GB): la mesa y
+  los masters usan presupuestos de 1 GB y 256 MB, y la deconvolución de una imagen muy grande avisa si no le alcanza.
+- **NetBSD, FreeBSD, OpenBSD:** GTK 2 de pkgsrc o ports y **GNU make** (`gmake`), porque el Makefile usa
+  `$(shell …)`. Con gcc o clang. Nada depende de Linux: el lector FITS es independiente del orden de bytes (sirve en
+  máquinas big-endian como sparc64 o macppc) y la carpeta de datos se busca por `/proc/self/exe`,
+  `/proc/curproc/exe`, `PHOTOMETRIA_DATA` o `PREFIX/share/photometria`.
+
+  ```sh
+  gmake CC=cc && gmake test && gmake PREFIX=/usr/pkg install
+  ```
+
 ## Línea de comandos
 
 ```sh
@@ -283,7 +301,7 @@ F1 muestra la lista completa. Las teclas de una letra no actúan mientras se esc
 | Tecla | Acción | Tecla | Acción |
 |---|---|---|---|
 | Ctrl+O / S / E | Abrir, guardar FITS, exportar | `+` `−` `0` `1` | Zoom, ajustar, 1:1 |
-| Clic / M | Fijar la medición | `[` `]` `{` `}` | Apertura y anillo |
+| Clic / M | Fijar la medición | `[` `]` `{` `}` | Apertura (el anillo la acompaña) y gap |
 | H | Histograma automático | A | Histograma en todas |
 | C / T / X | Cascada, mosaico, maximizar | L | Enlazar vistas |
 | Espacio / Tab | Ventana siguiente | S | Estadística |

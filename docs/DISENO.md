@@ -487,7 +487,16 @@ Las operaciones de esta versión todavía no pasan por la tabla de operaciones (
 - Lista de la sesión con selección múltiple y menú contextual (`ui/app.c`, `on_session_button`): sobre un grupo actúa en todos sus hijos; sobre filas elegidas, en esas. Cerrar usa `pm_doc_close(doc, force)` (`ui/mdi.c`) con una sola pregunta por los cambios sin guardar; minimizar con `pm_win_set_shaded`.
 - Master desde la sesión: `pm_calib_make_master(k, docs)` (`ui/calibui.c`) reemplaza la lista k de la ventana de calibración por esas imágenes, arma antes los masters anteriores (`build_one`) y abre el resultado. Alinear y Combinar reciben la selección con `pm_process_preselect`.
 - La estadística de la región vive en la mirilla (un GtkNotebook sin pestañas: página 0 apertura, página 1 región; `pm_mirilla_show_region`). Exportación a .txt y copia al portapapeles en `ui/region.c`.
+- Mirilla: apertura, gap y espesor del anillo en la ventana (por dentro siguen r_ap, r_in = r_ap + gap, r_out = r_in + espesor; la configuración y la línea de comandos usan los radios). `[` `]` mueven la apertura conservando gap y espesor; `{` `}` cambian el gap. La casilla del centroide va debajo de la lupa.
 - Panel derecho: sin ancho mínimo fijo; los spin buttons de GTK 2 piden ancho según el rango, así que se fija con `gtk_widget_set_size_request`. Queda en unos 240 px.
+
+### Estado de la 0.9.2 (1-dic-2026): portabilidad
+
+- Objetivo: compilar en Slackware 15.0 de 32 bits y en los BSD (NetBSD en particular), con gcc o clang.
+- `CPPFLAGS += -D_FILE_OFFSET_BITS=64 -D_LARGEFILE_SOURCE` (off_t de 64 bits en 32 bits); offsets de archivo siempre en off_t o uint64_t, nunca en long ni size_t.
+- FITS con BITPIX 64 y BLANK en int64_t (long es de 32 bits en i386). Lectura byte a byte en big-endian: independiente del orden de bytes de la máquina.
+- `install` sin `-D` (GNU); el Makefile necesita GNU make en los BSD. Carpeta de datos: /proc/self/exe, /proc/curproc/exe, PHOTOMETRIA_DATA o DATADIR.
+- Revisión con clang -Wall -Wextra: sin avisos. Falta probar en una máquina i386 y en NetBSD reales.
 
 ## 14. Decisiones pendientes
 

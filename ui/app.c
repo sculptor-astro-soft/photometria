@@ -749,7 +749,7 @@ static const char *const keys_help[][2] = {
     { "Clic", "Fijar la medición de la mirilla y anotarla en Fotometría" },
     { "M", "Medir en la mirilla (igual que el clic)" },
     { "[  ]", "Achicar y agrandar la apertura" },
-    { "{  }", "Achicar y agrandar el anillo de cielo" },
+    { "{  }", "Achicar y agrandar el gap (separación entre apertura y anillo)" },
     { "H", "Histograma automático" },
     { "A", "Aplicar el histograma a todas las ventanas" },
     { "Espacio  Tab", "Ventana siguiente (blink a mano); con Mayús, la anterior" },
@@ -1182,16 +1182,18 @@ static void tab(int page) { gtk_notebook_set_current_page(GTK_NOTEBOOK(A.noteboo
 
 static void bump_aperture(double d)
 {
+    /* El gap y el espesor del anillo se mantienen: el anillo acompaña. */
+    double gap = A.phot.r_in - A.phot.r_ap, width = A.phot.r_out - A.phot.r_in;
     A.phot.r_ap = MAX(0.5, A.phot.r_ap + d);
-    if (A.phot.r_in < A.phot.r_ap + 0.5) A.phot.r_in = A.phot.r_ap + 0.5;
-    if (A.phot.r_out < A.phot.r_in + 1) A.phot.r_out = A.phot.r_in + 1;
+    A.phot.r_in = A.phot.r_ap + MAX(0, gap);
+    A.phot.r_out = A.phot.r_in + MAX(1, width);
     pm_mirilla_params_changed();
 }
 
 static void bump_annulus(double d)
 {
     double width = A.phot.r_out - A.phot.r_in;
-    A.phot.r_in = MAX(A.phot.r_ap + 0.5, A.phot.r_in + d);
+    A.phot.r_in = MAX(A.phot.r_ap, A.phot.r_in + d);
     A.phot.r_out = A.phot.r_in + width;
     pm_mirilla_params_changed();
 }
