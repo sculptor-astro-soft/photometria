@@ -10,7 +10,7 @@ o BSD que tenga GTK 2.24. El núcleo (lectura FITS, estadística, fotometría) n
 
 ![Photometria 0.1](docs/captura.png)
 
-## Qué hace (versión 0.6)
+## Qué hace (versión 0.8)
 
 - **Abre FITS** de cualquier BITPIX (8, 16, 32, 64, −32, −64), con BZERO, BSCALE y BLANK. También abre FITS en color
   (NAXIS3 = 3) y **BMP** de 8, 24 y 32 bits, para secuencias planetarias. Un archivo truncado se lee igual: lo que
@@ -44,6 +44,45 @@ o BSD que tenga GTK 2.24. El núcleo (lectura FITS, estadística, fotometría) n
   `~/.local/share/photometria/logs/AAAA-MM-DD.log`.
 - **Visión nocturna** (N o F12): rojo sobre negro en toda la ventana, incluida la imagen.
 - **Tema clásico Unix**, opcional.
+
+### Nuevo en la 0.8: WCS con la placa de Astrographia, y región con estadística
+
+**Analizar → Resolver placa (WCS)** (Ctrl+P) agrega el WCS a la cabecera con la reducción de placa de Astrographia
+(su código está copiado en `core/ag/`):
+
+- Centro de la cabecera (WCS anterior, OBJCTRA/OBJCTDEC o RA/DEC) o escrito a mano, y escala aproximada de la
+  configuración, con un 5 % de tolerancia.
+- Catálogo: **Gaia DR3 por VizieR** (con curl o wget; queda guardado en `~/.cache/photometria/vizier`), los
+  **paquetes Gaia de Uranographia** o una **tabla CSV** con ra, dec y mag.
+- Placa de orden 1 (TAN) o 2 y 3 (TAN-SIP, que absorbe la distorsión). Marca en la imagen las estrellas de
+  referencia usadas y deja una línea HISTORY. Se puede resolver la imagen activa o todas las abiertas.
+- Con WCS, la mirilla muestra también α y δ, y la escala de placa sale del WCS.
+
+**Región con estadística:** arrastrar con el botón izquierdo dibuja un rectángulo, que queda fijo, y el panel
+**Región** del costado muestra su tamaño (en píxeles y en segundos o minutos de arco), media, mediana, σ, mínimo y
+máximo, fondo con sigma-clip, la suma por encima del fondo y, en color, la media de R, G y B. Un clic lo borra. La
+imagen ya no se mueve al arrastrar con el izquierdo: se mueve con el botón del medio o con las flechas.
+
+### Nuevo en la 0.7: calibración fotométrica estándar y referencias
+
+**Calibración → Calibración fotométrica estándar** determina, por filtro, el punto cero Z, la extinción k′ (y k″ si
+se quiere) y el término de color ε de la ecuación m_inst − M = Z + k′·X + ε·c + k″·X·c (reducción conjunta, como
+`photcal` de IRAF):
+
+- **Un campo a varias alturas** (Bouguer clásico) o **varios campos a distintas alturas** (2 a 8; por ejemplo tres
+  zonas de Landolt a la vez). Cada campo tiene sus imágenes de todos los filtros y su catálogo.
+- **Catálogo** en CSV: id, x, y (píxeles FITS de la primera imagen del campo) y magnitudes o colores (V, B-V, V-R…);
+  las magnitudes que faltan se completan con los colores. Las demás imágenes del campo se alinean por triángulos,
+  sin remuestrear.
+- **Masa de aire** de AIRMASS o calculada (Hardie 1962) con OBJCTRA/OBJCTDEC, la hora a mitad de exposición y el
+  sitio (de la cabecera o escrito en la ventana); se puede corregir a mano.
+- Por cada banda se elige el índice de color y qué coeficientes se ajustan o se fijan. Rechazo iterativo en σ.
+- **Sin catálogo**, con un solo campo, mide k′ por Bouguer diferencial (cada estrella con su constante).
+- Resultados: tabla de coeficientes con errores, residuos contra X, color, magnitud o campo, gráfico de Bouguer,
+  k′ en función de λ, y las estándares transformadas de vuelta (como `invertfit`) contra el catálogo.
+
+**Ayuda → Referencias y métodos** (Mayús+F1): libros, artículos y nombres de los métodos de cada operación
+(también en `docs/REFERENCIAS.md`).
 
 ### Nuevo en la 0.6: análisis de magnitud límite
 
@@ -223,7 +262,9 @@ F1 muestra la lista completa. Las teclas de una letra no actúan mientras se esc
 | Ctrl+B | Calibración | F | Tabla de mediciones |
 | Ctrl+G | Medir seeing | Ctrl+U | Curva de crecimiento |
 | Ctrl+R | Serie de imágenes | X (en la serie) | Excluir el cuadro mostrado |
-| Ctrl+M | Magnitud límite | | |
+| Ctrl+M | Magnitud límite | Mayús+F1 | Referencias y métodos |
+| Ctrl+P | Resolver placa (WCS) | Arrastrar (izq.) | Región con estadística; clic la borra |
+| Arrastrar (medio) | Mover la imagen | | |
 
 ## Pruebas
 
@@ -261,6 +302,13 @@ También se prueban:
   conocido y dos saturadas: ZP con tres estrellas (error < 0,03), pendiente (± 0,06), 50 % de completitud contra la
   fracción verdadera de estrellas recuperadas (± 0,3 mag), SNR = 5 medida contra la ecuación CCD, saturación
   detectada sola, y completitud directa con un «catálogo» de 70 estrellas débiles.
+
+- la calibración estándar: tres campos sintéticos a X = 1.08, 1.45 y 1.95 en B, V y R con Z, k′ y ε conocidos
+  (recuperados con error < 0,02, 0,015 y 0,03), las estándares transformadas de vuelta al centésimo, Bouguer sin
+  catálogo con cinco alturas (k′ ± 0,01), la fórmula de Hardie y el cálculo de la altura.
+
+- la solución de placa: campo sintético con 400 estrellas de un catálogo CSV, girado 12°, con el centro de la
+  cabecera corrido 3′; el centro sale a menos de 0,3″ y la escala a 0,002″/px.
 
 `tests/mkseries DIR [N]` genera una serie larga (120 cuadros por defecto, uno cada 2 minutos) con deriva, rotación
 lenta, seeing variable, una nube que pasa, extinción, una variable y un asteroide que cruza el campo.

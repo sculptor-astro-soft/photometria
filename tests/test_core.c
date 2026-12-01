@@ -10,6 +10,10 @@
 #include "../core/growth.h"
 #include "../core/series.h"
 #include "../core/limmag.h"
+#include "../core/stdcal.h"
+#include "../core/airmass.h"
+#include "../core/platesolve.h"
+#include "../core/ag/wcs.h"
 #include "../core/filter.h"
 #include "../core/profile.h"
 #include "../core/fits.h"
@@ -803,6 +807,207 @@ static void test_limmag(void)
     pm_image_free(img);
 }
 
+/* Campos de estándares sintéticos: m_inst − M = Z + k·X + ε·c. */
+static void sc_make_image(const char *path, double dx, double dy, const double *xs, const double *ys, const double *minst, int n,
+                          double X, const char *filt, double t, const char *date)
+{
+    const int W = 420, H = 320;
+    PmImage *img = pm_image_new(W, H, 1);
+    for (int i = 0; i < W * H; i++) img->data[i] = 300;
+    for (int k = 0; k < n; k++) add_gauss_star(img, xs[k] + dx, ys[k] + dy, t * pow(10, -0.4 * minst[k]), 1.4);
+    for (int i = 0; i < W * H; i++) { double v = img->data[i]; img->data[i] = (float)(v + sqrt(v / 2.0) * gauss() + 3 * gauss()); }
+    pm_header_set_double(img->hdr, "AIRMASS", X, NULL);
+    pm_header_set_str(img->hdr, "FILTER", filt, NULL);
+    pm_header_set_double(img->hdr, "EXPTIME", t, NULL);
+    pm_header_set_double(img->hdr, "GAIN", 2.0, NULL);
+    pm_header_set_str(img->hdr, "DATE-OBS", date, NULL);
+    char msg[200];
+    pm_fits_write(path, img, -32, msg, sizeof msg);
+    pm_image_free(img);
+}
+
+static void test_stdcal(void)
+{
+    /* Airmass: Hardie a 30° de altura ≈ 1.995; altitud de un objeto en el cenit. */
+    CHECK(fabs(pm_airmass_hardie(30) - 1.9949) < 0.002 && fabs(pm_airmass_hardie(90) - 1) < 1e-9, "Hardie: X(30°) = %.4f", pm_airmass_hardie(30));
+    double v; int sx;
+    CHECK(pm_parse_angle("-34 52 30", &v, &sx) && fabs(v + 34.875) < 1e-9 && sx, "ángulo sexagesimal %.4f", v);
+    {
+        /* Una estrella en el meridiano, dec = lat → altura 90°. */
+        double jd = 2461375.6, lon = -56.0, lat = -34.9;
+        double gmst = fmod(280.46061837 + 360.98564736629 * (jd - 2451545.0), 360);
+        double ra = fmod(gmst + lon + 720, 360);
+        CHECK(fabs(pm_altitude(jd, ra, lat, lat, lon) - 90) < 1e-6, "altura en el cenit %.6f", pm_altitude(jd, ra, lat, lat, lon));
+    }
+    const char *bands[3] = { "B", "V", "R" };
+    const double Zt[3] = { -21.90, -22.20, -22.35 }, kt[3] = { 0.25, 0.15, 0.10 }, et[3] = { 0.06, -0.04, 0.03 };
+    /* color para cada banda: B y V con B−V, R con V−R */
+    const int NF = 3, NS = 14;
+    const double Xf[3] = { 1.08, 1.45, 1.95 };
+    PmScField F[3];
+    memset(F, 0, sizeof F);
+    PmScParams sp;
+    pm_sc_params_defaults(&sp);
+    char path[600], msg[400];
+    for (int fi = 0; fi < NF; fi++) {
+        double xs[NS + 20], ys[NS + 20], V[NS + 20], BV[NS + 20], VR[NS + 20];
+        snprintf(F[fi].name, sizeof F[fi].name, "L%d", fi + 1);
+        {
+            char cn[32];
+            snprintf(cn, sizeof cn, "cat_%d.csv", fi + 1);
+            snprintf(path, sizeof path, "%s", tmp(cn));
+        }
+        FILE *f = fopen(path, "w");
+        fprintf(f, "# catálogo sintético\nid, x, y, V, B-V, V-R\n");
+        for (int k = 0; k < NS + 20; k++) {
+            xs[k] = 30 + 360 * urand(); ys[k] = 30 + 260 * urand();
+            V[k] = 11 + 3 * urand(); BV[k] = 0.1 + 1.4 * urand(); VR[k] = 0.05 + 0.55 * BV[k] + 0.03 * gauss();
+            if (k < NS) fprintf(f, "S%d-%02d, %.3f, %.3f, %.3f, %.3f, %.3f\n", fi + 1, k + 1, xs[k] + 0.5, ys[k] + 0.5, V[k], BV[k], VR[k]);
+        }
+        fclose(f);
+        CHECK(pm_sc_catalog_load(path, &F[fi].cat, msg, sizeof msg) == 0 && F[fi].cat.n == NS && F[fi].cat.nb == 3,
+              "catálogo del campo %d: %d estrellas, %d bandas", fi + 1, F[fi].cat.n, F[fi].cat.nb);
+        F[fi].has_cat = 1;
+        for (int b = 0; b < 3; b++) {
+            double mi[NS + 20];
+            for (int k = 0; k < NS + 20; k++) {
+                double M = b == 0 ? V[k] + BV[k] : b == 1 ? V[k] : V[k] - VR[k];
+                double c = b == 2 ? VR[k] : BV[k];
+                mi[k] = M + Zt[b] + kt[b] * Xf[fi] + et[b] * c;
+            }
+            char fname[64], date[40];
+            snprintf(fname, sizeof fname, "sc_%d_%s.fits", fi + 1, bands[b]);
+            snprintf(date, sizeof date, "2026-12-01T03:%02d:00", 10 * fi + 3 * b);
+            const char *filt = b == 0 ? "Johnson B" : b == 1 ? "V" : "Rc";
+            sc_make_image(tmp(fname), b * 3.3, -b * 2.1, xs, ys, mi, NS + 20, Xf[fi], filt, 20, date);
+            F[fi].im = realloc(F[fi].im, sizeof(PmScImage) * (size_t)(F[fi].nim + 1));
+            CHECK(pm_sc_image_init(&F[fi].im[F[fi].nim], tmp(fname), &sp, msg, sizeof msg) == 0, "imagen %s", fname);
+            F[fi].nim++;
+        }
+    }
+    CHECK(!strcmp(F[0].im[0].band, "B") && !strcmp(F[0].im[2].band, "R") && F[0].im[0].airmass_src == 1, "bandas «Johnson B» → %s, «Rc» → %s",
+          F[0].im[0].band, F[0].im[2].band);
+    PmScObs *o;
+    int no;
+    CHECK(pm_sc_measure(F, NF, &sp, &o, &no, NULL, NULL, msg, sizeof msg) == 0 && no >= 0.9 * NF * 3 * NS, "mediciones: %d (%s)", no, msg);
+    PmScFitCfg cfg[3];
+    PmScFit fit[3];
+    for (int b = 0; b < 3; b++) {
+        memset(&cfg[b], 0, sizeof cfg[b]);
+        snprintf(cfg[b].band, sizeof cfg[b].band, "%s", bands[b]);
+        snprintf(cfg[b].color, sizeof cfg[b].color, "%s", b == 2 ? "V-R" : "B-V");
+        cfg[b].fit_k = cfg[b].fit_eps = 1;
+        cfg[b].clip = 2.5;
+        int rc = pm_sc_fit(F, NF, o, no, &cfg[b], &fit[b]);
+        CHECK(rc == 0 && fabs(fit[b].k - kt[b]) < 0.02 && fabs(fit[b].eps - et[b]) < 0.015 && fabs(fit[b].Z - Zt[b]) < 0.03 && fit[b].rms < 0.02,
+              "%s: Z %.3f±%.3f k′ %.3f±%.3f ε %.3f±%.3f rms %.3f (%d/%d) %s", bands[b], fit[b].Z, fit[b].eZ, fit[b].k, fit[b].ek,
+              fit[b].eps, fit[b].eeps, fit[b].rms, fit[b].nused, fit[b].n, fit[b].msg);
+    }
+    PmScStd *sd;
+    int nsd;
+    CHECK(pm_sc_invert(F, NF, o, no, cfg, fit, 3, &sd, &nsd) == 0 && nsd > 30, "inversión: %d estrellas", nsd);
+    /* Las que no tienen vecinas dentro de la apertura deben salir al centésimo. */
+    int good = 0, tot = 0;
+    for (int i = 0; i < nsd; i++)
+        for (int b = 0; b < 3; b++) {
+            int ci = pm_sc_band(&F[sd[i].field].cat, bands[b]);
+            double d = sd[i].M[b] - F[sd[i].field].cat.s[sd[i].star].mag[ci];
+            if (!isfinite(d)) continue;
+            tot++;
+            good += fabs(d) < 0.03;
+        }
+    CHECK(good >= 0.9 * tot, "magnitudes estándar recuperadas: %d de %d con error < 0.03", good, tot);
+    free(sd);
+    /* Mismo campo a varias alturas, sin catálogo: Bouguer. */
+    {
+        PmScField B;
+        memset(&B, 0, sizeof B);
+        snprintf(B.name, sizeof B.name, "M");
+        double xs[40], ys[40], mi[40], mv[40];
+        for (int k = 0; k < 40; k++) { xs[k] = 30 + 360 * urand(); ys[k] = 30 + 260 * urand(); mv[k] = 10.5 + 3 * urand(); }
+        const double Xs[5] = { 1.05, 1.25, 1.55, 1.9, 2.4 };
+        for (int j = 0; j < 5; j++) {
+            for (int k = 0; k < 40; k++) mi[k] = mv[k] - 22.2 + 0.18 * Xs[j];
+            char fname[64], date[40];
+            snprintf(fname, sizeof fname, "bg_%d.fits", j);
+            snprintf(date, sizeof date, "2026-12-01T0%d:00:00", j + 1);
+            sc_make_image(tmp(fname), 1.5 * j, 0.7 * j, xs, ys, mi, 40, Xs[j], "V", 20, date);
+            B.im = realloc(B.im, sizeof(PmScImage) * (size_t)(B.nim + 1));
+            pm_sc_image_init(&B.im[B.nim++], tmp(fname), &sp, msg, sizeof msg);
+        }
+        PmScObs *ob;
+        int nob;
+        CHECK(pm_sc_measure(&B, 1, &sp, &ob, &nob, NULL, NULL, msg, sizeof msg) == 0, "Bouguer: mediciones %d", nob);
+        PmScFit bf;
+        CHECK(pm_sc_bouguer(ob, nob, "V", 2.5, &bf) == 0 && fabs(bf.k - 0.18) < 0.01, "Bouguer sin catálogo: k′ = %.4f ± %.4f con %d estrellas (verdadero 0.18)",
+              bf.k, bf.ek, bf.nstars);
+        free(ob);
+        pm_sc_field_free(&B);
+    }
+    free(o);
+    for (int i = 0; i < NF; i++) pm_sc_field_free(&F[i]);
+}
+
+static void test_platesolve(void)
+{
+    /* Campo de 0.5° con estrellas en un catálogo CSV (ra, dec, mag); imagen con
+     * 1.25″/px, girada 12°, y el centro de la cabecera corrido 3′. */
+    const int W = 800, H = 600, NS = 400;
+    const double ra0 = 150.25, dec0 = -34.6, sc = 1.25, rot = 12 * M_PI / 180;
+    PmImage *img = pm_image_new(W, H, 1);
+    for (int i = 0; i < W * H; i++) img->data[i] = 500;
+    FILE *f = fopen(tmp("gaia.csv"), "w");
+    fprintf(f, "ra,dec,mag\n");
+    for (int k = 0; k < NS; k++) {
+        double xi = (urand() - 0.5) * 0.45 * M_PI / 180, eta = (urand() - 0.5) * 0.4 * M_PI / 180, ra, dec;
+        tan_deproject(ra0, dec0, xi, eta, &ra, &dec);
+        double m = 10 + 6 * pow(urand(), 0.5);
+        fprintf(f, "%.7f,%.7f,%.2f\n", ra, dec, m);
+        /* píxel (memoria, centro del primer píxel en 0.5): u = R(−rot)·(xi, eta)/sc */
+        double u = (cos(rot) * xi + sin(rot) * eta) * 206264.806 / sc, v = (-sin(rot) * xi + cos(rot) * eta) * 206264.806 / sc;
+        double x = W / 2.0 + u, y = H / 2.0 + v;
+        if (x > 3 && y > 3 && x < W - 3 && y < H - 3) add_gauss_star(img, x, y, 2e6 * pow(10, -0.4 * (m - 10)), 1.3);
+    }
+    fclose(f);
+    for (int i = 0; i < W * H; i++) img->data[i] += (float)(sqrt(img->data[i]) * gauss());
+    char ra_s[32], de_s[32];
+    pm_fmt_ra(ra0 + 3.0 / 60 / cos(dec0 * M_PI / 180), ra_s, sizeof ra_s);
+    pm_fmt_dec(dec0 - 1.0 / 60, de_s, sizeof de_s);
+    pm_header_set_str(img->hdr, "OBJCTRA", ra_s, NULL);
+    pm_header_set_str(img->hdr, "OBJCTDEC", de_s, NULL);
+    pm_header_set_str(img->hdr, "DATE-OBS", "2026-12-01T03:00:00", NULL);
+    {
+        char m0[200];
+        pm_header_set_double(img->hdr, "FOCALLEN", 620, NULL);
+        pm_header_set_double(img->hdr, "XPIXSZ", 3.75, NULL);
+        pm_fits_write(tmp("ps.fits"), img, -32, m0, sizeof m0);
+    }
+    PmSolveParams sp;
+    pm_solve_defaults(&sp);
+    sp.catalog = PM_CAT_CSV;
+    snprintf(sp.csv, sizeof sp.csv, "%s", tmp("gaia.csv"));
+    sp.scale = 1.3;
+    sp.mag_bright = 5;
+    sp.mag_faint = 20;
+    PmSolveResult r;
+    char msg[600];
+    int rc = pm_plate_solve(img, &sp, &r, msg, sizeof msg);
+    CHECK(rc == 0, "solución de placa: %s", msg);
+    if (!rc) {
+        Wcs w;
+        CHECK(wcs_from_header(img->hdr, &w) == 1, "el WCS quedó en la cabecera");
+        double a, d;
+        wcs_pix2sky(&w, W / 2.0 - 0.5, H / 2.0 - 0.5, &a, &d);   /* centro de la imagen = (ra0, dec0) */
+        double err = hypot((a - ra0) * cos(dec0 * M_PI / 180), d - dec0) * 3600;
+        CHECK(err < 0.3 && fabs(r.scale - sc) < 0.002 && fmin(fabs(r.rotation - 12), fabs(r.rotation - 348)) < 0.1, "centro a %.2f″, escala %.4f″/px, ángulo %.2f°, %d estrellas, rms %.2f″",
+              err, r.scale, r.rotation, r.nused, r.rms_ra);
+        double s2 = 0;
+        CHECK(pm_header_get_double(img->hdr, "CD1_1", &s2), "CD1_1 en la cabecera");
+    }
+    pm_solve_result_free(&r);
+    pm_image_free(img);
+}
+
 int main(void)
 {
     snprintf(tmpdir, sizeof tmpdir, "/tmp/pm_test_%ld", (long)getpid());
@@ -821,9 +1026,12 @@ int main(void)
     test_growth();
     test_series();
     test_limmag();
+    test_stdcal();
+    test_platesolve();
+    if (getenv("PM_KEEP")) printf("dir %s\n", tmpdir);
     printf("%d comprobaciones, %d fallas\n", checks, fails);
     char cmd[300];
     snprintf(cmd, sizeof cmd, "rm -rf %s", tmpdir);
-    if (system(cmd) != 0) {}
+    if (!getenv("PM_KEEP") && system(cmd) != 0) {}
     return fails ? 1 : 0;
 }

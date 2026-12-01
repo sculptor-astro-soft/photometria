@@ -1,6 +1,7 @@
 /* Photometria — panel de la mirilla: lupa y medición en tiempo real.
  * Copyright (C) 2026 Sculptor Astro Soft. GPL v3 o posterior. */
 #include "app.h"
+#include "../core/platesolve.h"
 #include "../core/load.h"
 
 #include <math.h>
@@ -173,7 +174,15 @@ void pm_mirilla_update(PmWin *w)
         for (int k = 0; k < 3; k++) fmt_val(vr[k], sizeof vr[k], pm_image_get(img, k, ix, iy));
         snprintf(v, sizeof v, "%s, %s, %s", vr[0], vr[1], vr[2]);
     } else fmt_val(v, sizeof v, pm_image_get(img, 0, ix, iy));
-    setv(R_POS, "%d, %d", ix + 1, iy + 1);
+    {
+        double ra, de;
+        if (pm_pix2sky(img, w->cur_x, w->cur_y, &ra, &de)) {
+            char a[32], d[32];
+            pm_fmt_ra(ra, a, sizeof a);
+            pm_fmt_dec(de, d, sizeof d);
+            setv(R_POS, "%d, %d\nα %s  δ %s", ix + 1, iy + 1, a, d);
+        } else setv(R_POS, "%d, %d", ix + 1, iy + 1);
+    }
     setv(R_VAL, "%s", v);
 
     PmStats bs;

@@ -458,6 +458,23 @@ Las operaciones de esta versión todavía no pasan por la tabla de operaciones (
 - **Comparar umbrales** (umbral ± 1 σ, contando todas las detecciones con SNR ≥ 1), con las acumuladas superpuestas.
 - Origen: práctica de determinación de la magnitud límite con SExtractor en el 35 cm del OALM (calibración por el offset ⟨V_cat − M_sex⟩ con una decena de estrellas, acumulada para tres umbrales). Correcciones respecto de esa práctica: la acumulada se grafica como log N contra m (no log–log contra log m); la relación SNR = THRESH·√MINAREA solo vale para una fuente plana sobre el área mínima, acá se mide la SNR real de lo que pasa el umbral; el límite se define con un criterio cuantitativo (50 % de completitud y SNR = 5) en lugar de leer «dónde empieza a achatarse» la acumulada, que cae más allá del 50 %.
 
+### Estado de la 0.7 (1-dic-2026): calibración fotométrica estándar
+
+- `core/stdcal.c`, `core/airmass.c`, `ui/stdcal.c` (Calibración → Calibración fotométrica estándar). Ecuación por banda m_inst − M = Z + k′·X + ε·c + k″·X·c, mínimos cuadrados pesados por 1/(σ² + 0.01²) con rechazo por MAD (κ = 2.5 por defecto) y errores escalados por √χ²_red. Avisos cuando el rango de X (< 0.1) o de color (< 0.2) no alcanza para ajustar k′ o ε.
+- Métodos: un campo a varias alturas, o varios campos (hasta 8) a distintas alturas. Sin catálogo y con un solo campo: Bouguer diferencial (m_ij = a_i + k′·X_j, se ajusta la pendiente común).
+- Catálogo CSV por campo (id, x, y FITS de la primera imagen, magnitudes y colores; los colores completan magnitudes). Alineado de las demás imágenes por triángulos sin remuestrear; apertura k·FWHM de cada imagen (2.5 por defecto), con recentrado; se descartan saturadas y las que se van a una vecina.
+- Banda desde FILTER («Johnson V» → V, «Rc» → R, «I_c» → I), corregible. Masa de aire de AIRMASS o con Hardie (1962) y el tiempo sidéreo, desde OBJCTRA/OBJCTDEC, SITELAT/SITELONG o el sitio de la configuración (`[sitio]`, longitud este positiva).
+- Inversión (como `invertfit`): por estrella, sistema lineal M_b + (ε_b + k″_b·X̄_b)(M_A − M_B) = ⟨m − Z − k′X⟩ en todas las bandas; si falta una banda del color, el color del catálogo.
+- Exportación de coeficientes y de todas las mediciones. Pendiente: aplicar los coeficientes a la tabla de mediciones y a las series; catálogos de estándares precargados (Landolt 2009, Stetson) e identificación por coordenadas cuando haya WCS.
+- **Ayuda → Referencias y métodos**: `docs/REFERENCIAS.md` se incluye en el binario al compilar (`ui/refs.inc`, generado con sed).
+
+### Estado de la 0.8 (1-dic-2026): WCS y región con estadística
+
+- **Resolver placa** (`core/platesolve.c`, `ui/solve.c`, Analizar → Resolver placa, Ctrl+P). Usa el núcleo de Astrographia copiado en `core/ag/` (catalog, plate, wcs, match; commit 1028d29) con dos adaptadores: `ag/fits.h` (su Header es el PmHeader de Photometria) y `ag/detect.h` (solo la estructura Star). Detección de Photometria (300 más brillantes, coordenadas −0.5 para la convención de Astrographia), catálogo Gaia DR3 por VizieR, paquetes `.uast` de Uranographia o CSV; propagación a la época de la imagen; `plate_solve` + `plate_to_sip` + `wcs_to_header`. Antes de escribir se borran CDELT/CROTA/PC/PV y SIP anteriores. Configuración en `~/.config/photometria/astrometria.conf`.
+- Con WCS la mirilla muestra α y δ (`pm_pix2sky`).
+- **Región con estadística** (`ui/region.c`): botón izquierdo arrastrado = rectángulo fijo con estadística en el panel Región; clic = borrarlo (si no hay región, el clic sigue fijando la medición). Paneo solo con el botón del medio o las flechas.
+- Decisión pendiente que esto adelanta: el núcleo común. Mientras no exista `sculptor-astro-core`, los arreglos se hacen en Astrographia y se vuelven a copiar a `core/ag/` (ver `core/ag/README`).
+
 ## 14. Decisiones pendientes
 
 - Nombre del visor de campos tipo Aladin y de la app de astrometría (Astrographia es propuesta, no definitiva).
