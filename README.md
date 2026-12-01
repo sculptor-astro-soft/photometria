@@ -267,6 +267,20 @@ make install                        # o: make PREFIX=/usr DESTDIR=/tmp/paquete i
 
 En otras distribuciones hace falta el paquete de desarrollo de GTK 2 (`libgtk2.0-dev`, `gtk2-devel`, `gtk2`).
 
+### Sistemas de 32 bits y otros Unix
+
+- **32 bits (Slackware 15.0 x86):** mismo `make`. Se compila con `_FILE_OFFSET_BITS=64`, así que los archivos de
+  más de 2 GB (videos SER, cubos) se leen igual. El límite real es la memoria del proceso (unos 3 GB): la mesa y
+  los masters usan presupuestos de 1 GB y 256 MB, y la deconvolución de una imagen muy grande avisa si no le alcanza.
+- **NetBSD, FreeBSD, OpenBSD:** GTK 2 de pkgsrc o ports y **GNU make** (`gmake`), porque el Makefile usa
+  `$(shell …)`. Con gcc o clang. Nada depende de Linux: el lector FITS es independiente del orden de bytes (sirve en
+  máquinas big-endian como sparc64 o macppc) y la carpeta de datos se busca por `/proc/self/exe`,
+  `/proc/curproc/exe`, `PHOTOMETRIA_DATA` o `PREFIX/share/photometria`.
+
+  ```sh
+  gmake CC=cc && gmake test && gmake PREFIX=/usr/pkg install
+  ```
+
 ## Línea de comandos
 
 ```sh

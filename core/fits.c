@@ -26,7 +26,7 @@ typedef struct {
     long     pcount, gcount;
     double   bzero, bscale;
     int      has_blank;
-    long     blank;
+    int64_t  blank;
     int      zimage;              /* extensión comprimida (fpack) */
     uint64_t data_offset;         /* desde el comienzo del archivo */
     uint64_t data_bytes;          /* sin relleno */
@@ -115,7 +115,7 @@ static int read_hdu_header(FILE *f, uint64_t fsize, Hdu *u, int want_cards,
                 else if (strcmp(key, "GCOUNT") == 0 && num) u->gcount = to_long(d, -1);
                 else if (strcmp(key, "BZERO") == 0 && num) u->bzero = d;
                 else if (strcmp(key, "BSCALE") == 0 && num) u->bscale = d;
-                else if (strcmp(key, "BLANK") == 0 && num) { u->has_blank = 1; u->blank = to_long(d, 0); }
+                else if (strcmp(key, "BLANK") == 0 && num) { u->has_blank = 1; u->blank = (int64_t)llround(d); }
                 else if (strcmp(key, "ZIMAGE") == 0 && val[0] == 'T') u->zimage = 1;
             }
             if (want_cards && !pm_key_structural(key)) {
@@ -324,12 +324,12 @@ int pm_fits_read(const char *path, int hdu, PmImage **out, char *msg, size_t msg
         for (size_t k = 0; k < got; k++, i++) {
             const unsigned char *p = buf + k * (size_t)bpp;
             double v;
-            long raw = 0;
+            int64_t raw = 0;   /* long es de 32 bits en sistemas de 32 bits */
             switch (u.bitpix) {
             case 8:   raw = p[0]; break;
             case 16:  raw = (int16_t)(((unsigned)p[0] << 8) | p[1]); break;
             case 32:  raw = (int32_t)be_u32(p); break;
-            case 64:  raw = (long)(int64_t)be_u64(p); break;
+            case 64:  raw = (int64_t)be_u64(p); break;
             case -32: { uint32_t t = be_u32(p); float fl; memcpy(&fl, &t, 4); v = fl; goto have; }
             case -64: { uint64_t t = be_u64(p); double d; memcpy(&d, &t, 8); v = d; goto have; }
             }
@@ -395,12 +395,12 @@ int pm_fits_reader_rows(PmFitsReader *r, int c, int y0, int ny, float *out)
         if (i >= got) { out[i] = NAN; continue; }
         const unsigned char *p = buf + i * (size_t)bpp;
         double v;
-        long raw = 0;
+        int64_t raw = 0;
         switch (r->bitpix) {
         case 8:   raw = p[0]; break;
         case 16:  raw = (int16_t)(((unsigned)p[0] << 8) | p[1]); break;
         case 32:  raw = (int32_t)be_u32(p); break;
-        case 64:  raw = (long)(int64_t)be_u64(p); break;
+        case 64:  raw = (int64_t)be_u64(p); break;
         case -32: { uint32_t t = be_u32(p); float fl; memcpy(&fl, &t, 4); v = fl; goto have; }
         default:  { uint64_t t = be_u64(p); double d; memcpy(&d, &t, 8); v = d; goto have; }
         }

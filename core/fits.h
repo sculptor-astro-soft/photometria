@@ -11,6 +11,7 @@
 #define PM_FITS_H
 
 #include <stddef.h>
+#include <stdint.h>
 #include "image.h"
 
 enum {
@@ -43,7 +44,7 @@ typedef struct {
     void    *f;              /* FILE* */
     unsigned long long data_offset, fsize;
     int      bitpix, has_blank;
-    long     blank;
+    int64_t  blank;
     double   bzero, bscale;
     int      w, h, nchan;
     PmHeader *hdr;           /* tarjetas no estructurales */
