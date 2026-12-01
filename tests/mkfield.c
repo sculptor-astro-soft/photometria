@@ -1,7 +1,7 @@
 /* Photometria — genera imágenes sintéticas para probar el programa.
  *   tests/mkfield DIR
- * Escribe dos campos estelares FITS (16 bits, con cabecera completa, el
- * segundo con un "asteroide" movido), un dark, un flat y un BMP planetario. */
+ * Escribe tres campos estelares FITS (16 bits, con cabecera completa, con
+ * un "asteroide" que se mueve; el tercero girado 1.8° y corrido), un dark, un flat y un BMP planetario. */
 #include "../core/fits.h"
 
 #include <math.h>
@@ -54,8 +54,13 @@ static void header(PmImage *img, const char *type, const char *date, double exp)
     pm_header_set_double(img->hdr, "SITELONG", -55.95, NULL);
 }
 
-static void field(const char *path, double ast_x, const char *date)
+/* rot (grados), dx, dy: el campo girado alrededor del centro y corrido,
+ * como si la montura se hubiera movido entre tomas. */
+static void field(const char *path, double ast_x, const char *date, double rot, double dx, double dy)
 {
+    double cr = cos(rot * M_PI / 180), sr = sin(rot * M_PI / 180);
+#define TX(x, y) (400 + cr * ((x) - 400) - sr * ((y) - 300) + dx)
+#define TY(x, y) (300 + sr * ((x) - 400) + cr * ((y) - 300) + dy)
     PmImage *img = pm_image_new(800, 600, 1);
     for (int y = 0; y < img->h; y++)
         for (int x = 0; x < img->w; x++)
@@ -64,11 +69,14 @@ static void field(const char *path, double ast_x, const char *date)
     s = 99991;
     for (int k = 0; k < 160; k++) {
         double f = 300 * pow(10, 2.6 * ur());
-        star(img, 10 + 780 * ur(), 10 + 580 * ur(), f, 1.3 + 0.15 * ur());
+        double x = 10 + 780 * ur(), y = 10 + 580 * ur(), sg = 1.3 + 0.15 * ur();
+        star(img, TX(x, y), TY(x, y), f, sg);
     }
-    star(img, 400.3, 300.7, 900000, 1.4);   /* una brillante, saturada */
+    star(img, TX(400.3, 300.7), TY(400.3, 300.7), 900000, 1.4);   /* una brillante, saturada */
     s = keep;
-    star(img, ast_x, 222.4, 12000, 1.35);   /* el asteroide */
+    star(img, TX(ast_x, 222.4), TY(ast_x, 222.4), 12000, 1.35);   /* el asteroide */
+#undef TX
+#undef TY
     noise(img, 1.6, 8.5);
     header(img, "Light Frame", date, 60);
     pm_header_set_double(img->hdr, "SATURATE", 60000, "ADU");
@@ -134,8 +142,9 @@ int main(int argc, char **argv)
 {
     const char *dir = argc > 1 ? argv[1] : ".";
     char p[512];
-    snprintf(p, sizeof p, "%s/campo_V_001.fits", dir); field(p, 250.2, "2026-12-01T01:12:00");
-    snprintf(p, sizeof p, "%s/campo_V_002.fits", dir); field(p, 262.8, "2026-12-01T01:42:00");
+    snprintf(p, sizeof p, "%s/campo_V_001.fits", dir); field(p, 250.2, "2026-12-01T01:12:00", 0, 0, 0);
+    snprintf(p, sizeof p, "%s/campo_V_002.fits", dir); field(p, 262.8, "2026-12-01T01:42:00", 0, 0, 0);
+    snprintf(p, sizeof p, "%s/campo_V_003.fits", dir); field(p, 275.4, "2026-12-01T02:12:00", 1.8, 14.3, -9.6);
     flat_dark(dir);
     snprintf(p, sizeof p, "%s/jupiter_0001.bmp", dir); planet_bmp(p);
     return 0;

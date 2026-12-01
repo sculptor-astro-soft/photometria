@@ -3,7 +3,10 @@
  *
  * make test   (o make asan para correrlas con AddressSanitizer)
  */
+#include "../core/align.h"
 #include "../core/bmp.h"
+#include "../core/filter.h"
+#include "../core/profile.h"
 #include "../core/fits.h"
 #include "../core/header.h"
 #include "../core/load.h"
@@ -264,6 +267,153 @@ static void test_misc(void)
     pm_header_free(h);
 }
 
+static void add_gauss_star(PmImage *img, double cx, double cy, double flux, double sigma)
+{
+    int r = (int)(6 * sigma) + 2;
+    for (int y = (int)cy - r; y <= (int)cy + r; y++)
+        for (int x = (int)cx - r; x <= (int)cx + r; x++) {
+            if (x < 0 || y < 0 || x >= img->w || y >= img->h) continue;
+            double ax = 0.5 * (erf((x + 1 - cx) / (sigma * M_SQRT2)) - erf((x - cx) / (sigma * M_SQRT2)));
+            double ay = 0.5 * (erf((y + 1 - cy) / (sigma * M_SQRT2)) - erf((y - cy) / (sigma * M_SQRT2)));
+            img->data[(size_t)y * img->w + x] += (float)(flux * ax * ay);
+        }
+}
+
+static void test_filters(void)
+{
+    char msg[200];
+    PmImage *img = pm_image_new(61, 61, 1);
+    for (int i = 0; i < 61 * 61; i++) img->data[i] = 100;
+    img->data[30 * 61 + 30] = 1100;              /* delta */
+    PmFilterParams p;
+    pm_filter_defaults(&p, PM_F_GAUSS);
+    p.sigma = 2;
+    PmImage *g = pm_filter_apply(img, &p, msg, sizeof msg);
+    CHECK(g != NULL, "gauss: %s", msg);
+    if (g) {
+        double s = 0;
+        for (int i = 0; i < 61 * 61; i++) s += g->data[i] - 100;
+        CHECK(fabs(s - 1000) < 1, "el gaussiano conserva el flujo: %.3f", s);
+        double peak = g->data[30 * 61 + 30] - 100;
+        CHECK(fabs(peak - 1000 / (2 * M_PI * 4)) < 1.5, "pico del gaussiano %.2f", peak);
+        pm_image_free(g);
+    }
+    pm_filter_defaults(&p, PM_F_MEDIAN);
+    p.size = 3;
+    PmImage *m = pm_filter_apply(img, &p, msg, sizeof msg);
+    CHECK(m && m->data[30 * 61 + 30] == 100, "la mediana borra un píxel caliente");
+    pm_image_free(m);
+    pm_filter_defaults(&p, PM_F_LAPLACE);
+    PmImage *l = pm_filter_apply(img, &p, msg, sizeof msg);
+    CHECK(l && l->data[5 * 61 + 5] == 0 && l->data[30 * 61 + 30] == -4000, "laplaciano");
+    pm_image_free(l);
+    double k[9] = { 1, 1, 1, 1, 1, 1, 1, 1, 1 };
+    pm_filter_defaults(&p, PM_F_KERNEL);
+    p.kernel = k; p.kw = 3; p.kh = 3; p.normalize = 1;
+    PmImage *kb = pm_filter_apply(img, &p, msg, sizeof msg);
+    CHECK(kb && fabsf(kb->data[30 * 61 + 30] - (100 + 1000 / 9.0f)) < 1e-3, "kernel normalizado");
+    pm_image_free(kb);
+    pm_filter_defaults(&p, PM_F_MEDIAN);
+    p.size = 2000;
+    CHECK(pm_filter_apply(img, &p, msg, sizeof msg) == NULL, "tamaño inválido rechazado: %s", msg);
+    pm_image_free(img);
+}
+
+static void test_psf_fit(void)
+{
+    /* Estrella de Moffat con α = 2.4, β = 3.2 y ruido. */
+    PmImage *img = pm_image_new(64, 64, 1);
+    double alpha = 2.4, beta = 3.2, cx = 32.3, cy = 31.6;
+    for (int y = 0; y < 64; y++)
+        for (int x = 0; x < 64; x++) {
+            double r = hypot(x + 0.5 - cx, y + 0.5 - cy);
+            img->data[y * 64 + x] = (float)(500 + 20000 * pow(1 + (r / alpha) * (r / alpha), -beta) + 8 * gauss());
+        }
+    double r[4000], v[4000];
+    int n = pm_radial_profile(img, 0, cx, cy, 15, r, v, 4000);
+    PmPsfFit f, g;
+    pm_fit_moffat(r, v, n, NAN, NAN, &f);
+    double fw = 2 * alpha * sqrt(pow(2, 1 / beta) - 1);
+    CHECK(f.ok && fabs(f.fwhm / fw - 1) < 0.02, "FWHM de Moffat %.3f (real %.3f)", f.fwhm, fw);
+    CHECK(fabs(f.beta - beta) < 0.3 && fabs(f.sky - 500) < 5, "β %.2f y fondo %.1f", f.beta, f.sky);
+    pm_fit_gauss(r, v, n, NAN, NAN, &g);
+    CHECK(g.ok && g.rms > f.rms, "Moffat ajusta mejor que gauss a una Moffat (%.2f < %.2f)", f.rms, g.rms);
+
+    double d[200], val[200];
+    int m = pm_line_profile(img, 0, 2, 31.6, 62, 31.6, 3, d, val, 200);
+    int imax = 0;
+    for (int i = 1; i < m; i++) if (val[i] > val[imax]) imax = i;
+    CHECK(m == 61 && fabs(d[imax] + 2 - cx) <= 1, "corte: %d muestras, máximo en %.1f", m, d[imax] + 2);
+    pm_image_free(img);
+}
+
+static void test_align(void)
+{
+    /* Un campo y el mismo campo rotado 1.7° y desplazado. */
+    const int W = 500, H = 400;
+    PmImage *a = pm_image_new(W, H, 1), *b = pm_image_new(W, H, 1);
+    for (int i = 0; i < W * H; i++) { a->data[i] = 300 + 5 * gauss(); b->data[i] = 300 + 5 * gauss(); }
+    double th = 1.7 * M_PI / 180, dx = 12.4, dy = -7.3;
+    PmXform truth = { cos(th), -sin(th), dx, sin(th), cos(th), dy };   /* b → a */
+    PmXform inv;
+    pm_xform_invert(&truth, &inv);
+    uint64_t keep = rng;
+    for (int k = 0; k < 60; k++) {
+        double x = 20 + (W - 40) * urand(), y = 20 + (H - 40) * urand(), f = 2000 * pow(10, 1.5 * urand());
+        add_gauss_star(a, x, y, f, 1.5);
+        double xb, yb;
+        pm_xform_apply(&inv, x, y, &xb, &yb);
+        add_gauss_star(b, xb, yb, f, 1.5);
+    }
+    rng = keep;
+    PmStar sa[40], sb[40];
+    int na = pm_detect_stars(a, 0, 5, sa, 40), nb = pm_detect_stars(b, 0, 5, sb, 40);
+    CHECK(na >= 25 && nb >= 25, "detección: %d y %d estrellas", na, nb);
+    PmXform t;
+    int nm;
+    double rms;
+    CHECK(pm_match_stars(sa, na, sb, nb, &t, &nm, &rms) == 0, "emparejado por triángulos");
+    CHECK(nm >= 10 && rms < 0.1, "%d pares, rms %.3f px", nm, rms);
+    CHECK(fabs(pm_xform_rotation_deg(&t) - 1.7) < 0.02, "rotación %.3f°", pm_xform_rotation_deg(&t));
+    double X, Y, Xt, Yt;
+    pm_xform_apply(&t, 250, 200, &X, &Y);
+    pm_xform_apply(&truth, 250, 200, &Xt, &Yt);
+    CHECK(hypot(X - Xt, Y - Yt) < 0.05, "transformación: error %.3f px en el centro", hypot(X - Xt, Y - Yt));
+
+    PmImage *r = pm_resample(b, &t, W, H, 1);
+    CHECK(r != NULL, "remuestreo");
+    if (r) {
+        PmImage *set[3] = { a, r, a };
+        char msg[200];
+        PmImage *c = pm_combine(set, 3, PM_COMB_MEDIAN, 3, msg, sizeof msg);
+        CHECK(c != NULL, "combinar: %s", msg);
+        if (c) {
+            PmStar sc[5];
+            int nc = pm_detect_stars(c, 0, 5, sc, 5);
+            CHECK(nc == 5 && hypot(sc[0].x - sa[0].x, sc[0].y - sa[0].y) < 0.1,
+                  "la combinada conserva las posiciones (%.3f px)", nc ? hypot(sc[0].x - sa[0].x, sc[0].y - sa[0].y) : -1);
+            pm_image_free(c);
+        }
+        pm_image_free(r);
+    }
+    PmImage *small = pm_image_new(10, 10, 1);
+    char msg[200];
+    PmImage *set2[2] = { a, small };
+    CHECK(pm_combine(set2, 2, PM_COMB_MEAN, 3, msg, sizeof msg) == NULL, "tamaños distintos rechazados");
+    pm_image_free(small);
+
+    /* Centro de brillo: un disco. */
+    PmImage *p = pm_image_new(200, 150, 1);
+    for (int y = 0; y < 150; y++) for (int x = 0; x < 200; x++)
+        p->data[y * 200 + x] = (hypot(x + 0.5 - 87.3, y + 0.5 - 70.6) < 30) ? 200 : 5;
+    double bx, by;
+    CHECK(pm_bright_centroid(p, 0, &bx, &by) == 0 && fabs(bx - 87.3) < 0.1 && fabs(by - 70.6) < 0.1,
+          "centro de brillo %.2f %.2f", bx, by);
+    pm_image_free(p);
+    pm_image_free(a);
+    pm_image_free(b);
+}
+
 int main(void)
 {
     snprintf(tmpdir, sizeof tmpdir, "/tmp/pm_test_%ld", (long)getpid());
@@ -274,6 +424,9 @@ int main(void)
     test_photometry();
     test_bmp();
     test_misc();
+    test_filters();
+    test_psf_fit();
+    test_align();
     printf("%d comprobaciones, %d fallas\n", checks, fails);
     char cmd[300];
     snprintf(cmd, sizeof cmd, "rm -rf %s", tmpdir);

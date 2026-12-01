@@ -10,7 +10,7 @@ o BSD que tenga GTK 2.24. El núcleo (lectura FITS, estadística, fotometría) n
 
 ![Photometria 0.1](docs/captura.png)
 
-## Qué hace (versión 0.1)
+## Qué hace (versión 0.2)
 
 - **Abre FITS** de cualquier BITPIX (8, 16, 32, 64, −32, −64), con BZERO, BSCALE y BLANK. También abre FITS en color
   (NAXIS3 = 3) y **BMP** de 8, 24 y 32 bits, para secuencias planetarias. Un archivo truncado se lee igual: lo que
@@ -44,6 +44,39 @@ o BSD que tenga GTK 2.24. El núcleo (lectura FITS, estadística, fotometría) n
   `~/.local/share/photometria/logs/AAAA-MM-DD.log`.
 - **Visión nocturna** (N o F12): rojo sobre negro en toda la ventana, incluida la imagen.
 - **Tema clásico Unix**, opcional.
+
+### Nuevo en la 0.2
+
+- **Botón derecho sobre la imagen:**
+  - **Arrastrar** traza un **corte de intensidad**. El gráfico se actualiza en vivo y la línea se mueve o se estira
+    arrastrando la línea o sus extremos con el botón izquierdo. Se puede promediar un ancho perpendicular y exportar
+    a PNG o CSV.
+  - **Mayús + arrastrar** dibuja un **gráfico 3D** del rectángulo, de cualquier tamaño. Se gira con el mouse y tiene
+    escala vertical, modo logarítmico, superficie o malla, y exportación a PNG.
+  - **Un clic** abre un menú: perfil radial, medir, 3D alrededor del cursor o de lo visible, ver o borrar el corte.
+- **Perfil radial** de la estrella bajo el cursor (P), con ajuste de **Moffat** (FWHM y β) y de gauss.
+- **Lupa con zoom:** la rueda sobre la lupa cambia de 5×5 a 91×91 píxeles.
+- **Telescopio y cámara** (Analizar): focal, abertura, píxel, binning, ganancia, ruido de lectura y saturación.
+  - FWHM, radios, cortes y perfiles se muestran en **segundos de arco**.
+  - Por defecto se usan FOCALLEN y XPIXSZ de la cabecera cuando están.
+  - El diálogo muestra la escala, f/, Dawes, Rayleigh y el muestreo.
+- **Calibración fotométrica:** se miden estrellas de magnitud conocida, se escribe su magnitud en la columna «Cat.»
+  de la tabla y **Calibrar ZP** calcula el punto cero (con rechazo a 3σ y residuos por estrella). Desde ahí la
+  mirilla muestra magnitudes calibradas.
+- **Filtros** (cada uno abre una ventana nueva y el original no cambia):
+  - gaussiano, media móvil, mediana, mínimo y máximo;
+  - paso alto y máscara de enfoque;
+  - laplaciano y Sobel;
+  - **kernel del usuario** de hasta 31×31, con ejemplos.
+- **Alinear imágenes** (Ctrl+L): se eligen las imágenes, la referencia y el método:
+  - **estrellas**, automático, por triángulos: traslación y rotación con rms por imagen;
+  - **un punto marcado** con clic en cada imagen;
+  - **objeto en movimiento**: estrellas más una marca en la primera y la última; se interpola por DATE-OBS, así el
+    cometa o asteroide queda quieto y las estrellas movidas;
+  - **centro de brillo**, para planetas y la Luna.
+- **Combinar** (Ctrl+K): media, mediana, suma o sigma-clip.
+- **Imagen a pantalla completa** (F8, Esc para volver). Además, el panel derecho ahora se puede achicar, así que la
+  ventana principal ya no exige una altura mínima mayor que la pantalla.
 
 El plan completo (calibración, apilado, fotometría diferencial, extinción, filtros, wavelets, planetaria) está en
 [docs/DISENO.md](docs/DISENO.md).
@@ -90,6 +123,9 @@ F1 muestra la lista completa. Las teclas de una letra no actúan mientras se esc
 | C / T / X | Cascada, mosaico, maximizar | L | Enlazar vistas |
 | Espacio / Tab | Ventana siguiente | S | Estadística |
 | N / F12 | Visión nocturna | F9 / F11 | Paneles, pantalla completa |
+| Botón derecho | Menú; arrastrar: corte | Mayús + derecho | Gráfico 3D |
+| P | Perfil radial | F8 | Imagen a pantalla completa |
+| Ctrl+L / Ctrl+K | Alinear, combinar | Rueda en la lupa | Zoom de la lupa |
 
 ## Pruebas
 
@@ -107,8 +143,19 @@ lo siguiente:
 - la SNR, con error menor al 2 % respecto de la ecuación CCD;
 - la FWHM.
 
-`tests/mkfield DIR` genera imágenes de prueba: dos campos con un asteroide que se mueve, un dark, un flat y un BMP
-planetario.
+También se prueban:
+
+- los filtros, por conservación del flujo y con resultados conocidos;
+- el ajuste de Moffat, con error de FWHM menor al 2 % y β recuperado;
+- el alineado por triángulos sobre un campo girado 1,7° y desplazado, con error menor a 0,05 px;
+- la combinación.
+
+`tests/mkfield DIR` genera imágenes de prueba:
+
+- tres campos con un asteroide que se mueve; el tercero, girado y desplazado;
+- un dark;
+- un flat;
+- un BMP planetario.
 
 ## Licencia
 

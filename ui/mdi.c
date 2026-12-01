@@ -265,6 +265,7 @@ PmWin *pm_win_new(PmDoc *doc)
         gdk_cursor_unref(c);
     }
     A.wins = g_list_append(A.wins, w);
+    if (A.wins->next == NULL) gtk_widget_queue_draw(A.mesa);   /* borrar la indicación de la mesa vacía */
     pm_win_activate(w);
     return w;
 }
@@ -288,6 +289,7 @@ void pm_win_close(PmWin *w)
     }
     A.wins = g_list_remove(A.wins, w);
     if (A.active == w) A.active = NULL;
+    pm_cut_forget(w);
     gtk_widget_destroy(w->frame);
     g_free(w->buf);
     if (--doc->nviews <= 0) {

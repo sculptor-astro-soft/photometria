@@ -72,6 +72,7 @@ int main(int argc, char **argv)
 
     memset(&A, 0, sizeof A);
     pm_phot_defaults(&A.phot);
+    pm_config_load();
     find_datadir();
     pm_app_build();
     pm_log("start", "Photometria %s datadir=%s", PM_VERSION, A.datadir);
