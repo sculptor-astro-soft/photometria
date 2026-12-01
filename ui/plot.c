@@ -95,7 +95,7 @@ static void draw(PmPlot *p, cairo_t *cr, int W, int H, int night, GtkStyle *st)
     cairo_clip(cr);
     int legend = 0;
     for (int k = 0; k < PM_PLOT_SERIES; k++) {
-        PmSeries *s = &p->s[k];
+        PmPlotSeries *s = &p->s[k];
         if (!s->n) continue;
         if (night) cairo_set_source_rgb(cr, 0.5 + 0.5 * s->r, 0, 0);
         else cairo_set_source_rgb(cr, s->r, s->g, s->b);
@@ -171,7 +171,7 @@ void pm_plot_set(PmPlot *p, int i, const double *x, const double *y, int n, PmPl
                  double r, double g, double b, const char *label)
 {
     if (i < 0 || i >= PM_PLOT_SERIES) return;
-    PmSeries *s = &p->s[i];
+    PmPlotSeries *s = &p->s[i];
     g_free(s->x);
     g_free(s->y);
     s->x = n > 0 ? g_memdup(x, sizeof(double) * (guint)n) : NULL;
@@ -206,7 +206,7 @@ int pm_plot_save_csv(PmPlot *p, const char *path)
     FILE *f = fopen(path, "w");
     if (!f) return -1;
     for (int k = 0; k < PM_PLOT_SERIES; k++) {
-        PmSeries *s = &p->s[k];
+        PmPlotSeries *s = &p->s[k];
         if (!s->n) continue;
         fprintf(f, "# %s\n%s,%s\n", s->label[0] ? s->label : "serie", p->xlabel, p->ylabel);
         for (int i = 0; i < s->n; i++) fprintf(f, "%.6f,%.6f\n", s->x[i], s->y[i]);

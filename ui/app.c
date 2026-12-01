@@ -511,6 +511,8 @@ static const char *const keys_help[][2] = {
     { "Ctrl+L / Ctrl+K", "Alinear / combinar imágenes" },
     { "Ctrl+B", "Calibración: bias, dark, flat y overscan" },
     { "Ctrl+G", "Medir el seeing con todas las estrellas útiles" },
+    { "Ctrl+U", "Curva de crecimiento y corrección de apertura" },
+    { "Ctrl+R", "Serie de imágenes (cientos de cuadros)" },
     { "F8 (Esc)", "Imagen a pantalla completa" },
     { "N  F12", "Visión nocturna" },
     { "F11", "Pantalla completa" },
@@ -1016,6 +1018,8 @@ static void act_combine(GtkAction *a, gpointer d) { pm_combine_dialog(); }
 static void act_camera(GtkAction *a, gpointer d) { pm_config_dialog(); }
 static void act_calib(GtkAction *a, gpointer d) { pm_calib_window(); }
 static void act_seeing(GtkAction *a, gpointer d) { pm_seeing_dialog(); }
+static void act_growth(GtkAction *a, gpointer d) { pm_growth_window(); }
+static void act_series(GtkAction *a, gpointer d) { pm_series_window(); }
 static void act_phot_table(GtkAction *a, gpointer d) { pm_phot_window(); }
 static void act_calzp(GtkAction *a, gpointer d) { pm_phot_calibrate_dialog(); }
 static void act_radial(GtkAction *a, gpointer d)
@@ -1068,6 +1072,8 @@ static const GtkActionEntry entries[] = {
     { "FilterMenu", NULL, "_Filtros", NULL, NULL, NULL },
     { "Align", NULL, "_Alinear imágenes…", "<control>L", "Alinear por estrellas, por un punto marcado, siguiendo un objeto o por centro de brillo (Ctrl+L)", G_CALLBACK(act_align) },
     { "Seeing", NULL, "Medir _seeing…", "<control>G", "FWHM del perfil promedio de todas las estrellas útiles, en segundos de arco (Ctrl+G)", G_CALLBACK(act_seeing) },
+    { "Growth", NULL, "Curva de _crecimiento…", "<control>U", "Flujo encerrado según el radio de apertura: pérdida, corrección de apertura y radio de SNR máxima (Ctrl+U)", G_CALLBACK(act_growth) },
+    { "Series", NULL, "_Serie de imágenes…", "<control>R", "Cientos de cuadros sin cargarlos: alineado sin remuestrear, calidad, película y exclusión (Ctrl+R)", G_CALLBACK(act_series) },
     { "Combine", NULL, "_Combinar imágenes…", "<control>K", "Media, mediana, suma o sigma-clip de imágenes alineadas (Ctrl+K)", G_CALLBACK(act_combine) },
     { "FGauss", NULL, "_Gaussiano (paso bajo)…", NULL, NULL, G_CALLBACK(act_f_gauss) },
     { "FBox", NULL, "Media _móvil…", NULL, NULL, G_CALLBACK(act_f_box) },
@@ -1135,7 +1141,7 @@ static const char *ui_xml =
 "   <menuitem action='Calib'/>"
 "  </menu>"
 "  <menu action='ProcessMenu'>"
-"   <menuitem action='Align'/><menuitem action='Combine'/><separator/><menuitem action='Seeing'/>"
+"   <menuitem action='Align'/><menuitem action='Combine'/><separator/><menuitem action='Series'/><separator/><menuitem action='Seeing'/><menuitem action='Growth'/>"
 "  </menu>"
 "  <menu action='FilterMenu'>"
 "   <menuitem action='FGauss'/><menuitem action='FBox'/><menuitem action='FMedian'/>"

@@ -15,11 +15,11 @@ typedef struct {
     PmPlotStyle style;
     double  r, g, b;
     char    label[64];
-} PmSeries;
+} PmPlotSeries;
 
 typedef struct {
     GtkWidget *area;
-    PmSeries   s[PM_PLOT_SERIES];
+    PmPlotSeries   s[PM_PLOT_SERIES];
     char       xlabel[64], ylabel[64];
     double     xmin, xmax, ymin, ymax;   /* NaN = automático */
     double     cursor_x;                 /* línea vertical (NaN = ninguna) */
