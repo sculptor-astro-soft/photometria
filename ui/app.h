@@ -10,7 +10,18 @@
 #include "../core/stats.h"
 #include "../core/stretch.h"
 
-#define PM_VERSION "0.1"
+#define PM_VERSION "0.2"
+
+/* Telescopio, cámara y punto cero (ui/config.c). */
+typedef struct {
+    double focal_mm, aperture_mm, pixel_um;
+    int    binning;
+    double gain, rdnoise, saturation;
+    int    prefer_header;          /* la cabecera manda sobre la configuración */
+    double zp, zp_err;             /* punto cero calibrado */
+    int    zp_n;
+    char   zp_filter[24];
+} PmConfig;
 
 /* Una imagen cargada. Varias ventanas pueden mostrar la misma. */
 typedef struct {
@@ -46,7 +57,18 @@ typedef struct PmWin {
     int        bw, bh, dirty;
     int        drag, drag_moved;     /* paneo con el mouse */
     double     drag_x, drag_y;
+    /* Línea de corte y rectángulo (coordenadas de imagen). */
+    int        has_line;
+    double     lx0, ly0, lx1, ly1;
+    int        tool;                 /* PM_TOOL_* mientras se arrastra */
+    double     tool_ix, tool_iy;     /* donde empezó */
+    double     line_off[4];          /* línea al empezar a moverla */
+    int        has_rect;
+    double     rx0_, ry0_, rx1_, ry1_;
 } PmWin;
+
+enum { PM_TOOL_NONE = 0, PM_TOOL_LINE_NEW, PM_TOOL_LINE_P0, PM_TOOL_LINE_P1, PM_TOOL_LINE_MOVE,
+       PM_TOOL_RECT, PM_TOOL_MENU };
 
 typedef struct {
     GtkWidget *window, *menubar, *toolbar;
@@ -66,6 +88,8 @@ typedef struct {
     PmWin  *active;
 
     PmPhotParams phot;             /* radios y modelo de ruido */
+    PmConfig cfg;
+    int    image_only;             /* imagen a pantalla completa */
     int    night, theme, fullscreen;
     int    link_views;             /* mover y acercar todas juntas */
     int    apply_all;              /* histograma igual en todas */
@@ -132,6 +156,28 @@ void   pm_headedit_load(PmWin *w);
 
 /* export.c */
 int    pm_export_view(PmWin *w, const char *path, char *msg, size_t len);
+
+/* config.c */
+void   pm_config_defaults(void);
+void   pm_config_load(void);
+void   pm_config_save(void);
+void   pm_config_dialog(void);
+double pm_arcsec_per_px(const PmImage *img, const char **source);
+void   pm_phot_params_for(const PmImage *img, PmPhotParams *p);
+void   pm_fmt_length(char *out, size_t len, double px, const PmImage *img);
+
+/* plots.c: corte, perfil radial, gráfico 3D */
+void   pm_cut_update(PmWin *w);       /* la línea cambió */
+void   pm_cut_forget(PmWin *w);       /* la ventana se cierra */
+void   pm_radial_show(PmWin *w, double x, double y);
+void   pm_surface_show(PmWin *w, double x0, double y0, double x1, double y1);
+void   pm_context_menu(PmWin *w, GdkEventButton *ev);
+
+/* process.c: filtros, alinear, combinar */
+void   pm_filter_dialog(int type);
+void   pm_align_dialog(void);
+void   pm_combine_dialog(void);
+PmWin *pm_open_image(PmImage *img, int preset);   /* imagen nueva en memoria */
 
 /* cli.c */
 int    pm_cli_wants(int argc, char **argv);

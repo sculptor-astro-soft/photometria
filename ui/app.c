@@ -182,22 +182,27 @@ void pm_open_file(const char *path)
         pm_message(GTK_MESSAGE_ERROR, "No se pudo abrir «%s»:\n%s", path, msg);
         return;
     }
+    pm_log("open", "file=%s size=%dx%d chan=%d bitpix=%d kind=%s%s%s", path, img->w, img->h, img->nchan,
+           img->src_bitpix, pm_image_kind(img), msg[0] ? " aviso=" : "", msg);
+    char *dir = g_path_get_dirname(path);
+    snprintf(A.last_dir, sizeof A.last_dir, "%s", dir);
+    g_free(dir);
+    pm_open_image(img, img->src_bitpix == 8 ? PM_PRESET_MINMAX : PM_PRESET_AUTO);
+    if (msg[0]) pm_status(1, "Aviso al abrir %s: %s", pm_image_name(img), msg);
+}
+
+PmWin *pm_open_image(PmImage *img, int preset)
+{
     PmDoc *doc = g_new0(PmDoc, 1);
     doc->img = img;
     doc->kind = g_strdup(pm_image_kind(img));
     pm_stats_image(img, img->nchan == 3 ? 1 : 0, &doc->stats);
     A.docs = g_list_append(A.docs, doc);
-    pm_log("open", "file=%s size=%dx%d chan=%d bitpix=%d kind=%s%s%s", path, img->w, img->h, img->nchan,
-           img->src_bitpix, doc->kind, msg[0] ? " aviso=" : "", msg);
-    if (msg[0]) pm_status(1, "Aviso al abrir %s: %s", pm_image_name(img), msg);
-    char *dir = g_path_get_dirname(path);
-    snprintf(A.last_dir, sizeof A.last_dir, "%s", dir);
-    g_free(dir);
-
     PmWin *w = pm_win_new(doc);
-    pm_win_auto_stretch(w, img->src_bitpix == 8 ? PM_PRESET_MINMAX : PM_PRESET_AUTO);
+    pm_win_auto_stretch(w, (PmPreset)preset);
     pm_session_refresh();
     pm_histo_reset();
+    return w;
 }
 
 static void add_filters(GtkWidget *fc)
@@ -368,12 +373,12 @@ static gboolean confirm_quit(void)
 
 static void act_quit(GtkAction *a, gpointer d)
 {
-    if (confirm_quit()) gtk_main_quit();
+    if (confirm_quit()) { pm_config_save(); gtk_main_quit(); }
 }
 
 static gboolean on_delete(GtkWidget *w, GdkEvent *e, gpointer d)
 {
-    if (confirm_quit()) { gtk_main_quit(); return FALSE; }
+    if (confirm_quit()) { pm_config_save(); gtk_main_quit(); return FALSE; }
     return TRUE;
 }
 
@@ -497,6 +502,13 @@ static const char *const keys_help[][2] = {
     { "X", "Maximizar o restaurar la ventana activa" },
     { "I  F  R", "Pestañas Cabecera, Fotometría y Registro" },
     { "S", "Estadística de la imagen" },
+    { "P", "Perfil radial de la estrella bajo el cursor (Moffat y gauss)" },
+    { "Botón derecho", "Menú: perfil radial, medir, gráfico 3D, corte" },
+    { "Arrastrar con el botón derecho", "Trazar un corte de intensidad (los extremos se mueven con el izquierdo)" },
+    { "Mayús + arrastrar botón derecho", "Gráfico 3D del rectángulo" },
+    { "Rueda sobre la lupa", "Más o menos píxeles en la lupa" },
+    { "Ctrl+L / Ctrl+K", "Alinear / combinar imágenes" },
+    { "F8 (Esc)", "Imagen a pantalla completa" },
     { "N  F12", "Visión nocturna" },
     { "F11", "Pantalla completa" },
     { "F9", "Mostrar u ocultar los paneles" },
@@ -548,16 +560,22 @@ static void act_about(GtkAction *a, gpointer d)
 
 /* ---------- pestaña Fotometría ---------- */
 
-enum { P_N, P_FILE, P_X, P_Y, P_FLUX, P_SNR, P_MAG, P_ERR, P_FWHM, P_SKY, P_COLS };
+enum { P_N, P_FILE, P_X, P_Y, P_FLUX, P_SNR, P_MAG, P_ERR, P_FWHM, P_SKY, P_CAT, P_M0, P_FILT, P_COLS };
 
 void pm_phot_add_row(PmWin *w, const PmPhotResult *r)
 {
     static int n = 0;
+    PmImage *img = w->doc->img;
+    char filt[32] = "";
+    pm_header_get_str(img->hdr, "FILTER", filt, sizeof filt);
+    double m0 = r->flux_rate > 0 ? -2.5 * log10(r->flux_rate) : NAN;
+    double sc = pm_arcsec_per_px(img, NULL);
     GtkTreeIter it;
     gtk_list_store_append(A.phot_store, &it);
-    gtk_list_store_set(A.phot_store, &it, P_N, ++n, P_FILE, pm_image_name(w->doc->img),
+    gtk_list_store_set(A.phot_store, &it, P_N, ++n, P_FILE, pm_image_name(img),
                        P_X, r->x + 0.5, P_Y, r->y + 0.5, P_FLUX, r->flux, P_SNR, r->snr,
-                       P_MAG, r->mag, P_ERR, r->mag_err, P_FWHM, r->fwhm, P_SKY, r->sky, -1);
+                       P_MAG, r->mag, P_ERR, r->mag_err, P_FWHM, sc > 0 ? r->fwhm * sc : r->fwhm, P_SKY, r->sky,
+                       P_CAT, NAN, P_M0, m0, P_FILT, filt, -1);
     pm_status(1, "Medición %d: centro %.2f, %.2f  flujo %.6g  SNR %.1f  m %.3f ± %.3f",
               n, r->x + 0.5, r->y + 0.5, r->flux, r->snr, r->mag, r->mag_err);
 }
@@ -569,9 +587,114 @@ static void num_cell(GtkTreeViewColumn *c, GtkCellRenderer *cell, GtkTreeModel *
     gtk_tree_model_get(m, it, col, &v, -1);
     char buf[48];
     const char *fmt = (col == P_X || col == P_Y || col == P_FWHM) ? "%.2f" :
-                      (col == P_MAG || col == P_ERR) ? "%.4f" : (col == P_SNR) ? "%.1f" : "%.6g";
-    if (isnan(v)) snprintf(buf, sizeof buf, "—"); else snprintf(buf, sizeof buf, fmt, v);
+                      (col == P_MAG || col == P_ERR || col == P_CAT) ? "%.3f" : (col == P_SNR) ? "%.1f" : "%.6g";
+    if (isnan(v)) snprintf(buf, sizeof buf, col == P_CAT ? "…" : "—"); else snprintf(buf, sizeof buf, fmt, v);
     g_object_set(cell, "text", buf, NULL);
+}
+
+static void cat_edited(GtkCellRendererText *cell, char *path, char *text, gpointer d)
+{
+    GtkTreeIter it;
+    if (!gtk_tree_model_get_iter_from_string(GTK_TREE_MODEL(A.phot_store), &it, path)) return;
+    char *end;
+    for (char *p = text; *p; p++) if (*p == ',') *p = '.';
+    double v = g_ascii_strtod(text, &end);
+    if (end == text) v = NAN;
+    gtk_list_store_set(A.phot_store, &it, P_CAT, v, -1);
+}
+
+static void phot_recompute(void)
+{
+    GtkTreeIter it;
+    gboolean ok = gtk_tree_model_get_iter_first(GTK_TREE_MODEL(A.phot_store), &it);
+    while (ok) {
+        double m0;
+        gtk_tree_model_get(GTK_TREE_MODEL(A.phot_store), &it, P_M0, &m0, -1);
+        gtk_list_store_set(A.phot_store, &it, P_MAG, m0 + A.phot.zp, -1);
+        ok = gtk_tree_model_iter_next(GTK_TREE_MODEL(A.phot_store), &it);
+    }
+}
+
+/* ZP = promedio de (m_catálogo − m_instrumental) con rechazo a 3σ. */
+static void phot_calibrate(GtkButton *b, gpointer d)
+{
+    double dv[512];
+    char names[512][40], filt[32] = "";
+    int n = 0, filt_mixed = 0;
+    GtkTreeIter it;
+    gboolean ok = gtk_tree_model_get_iter_first(GTK_TREE_MODEL(A.phot_store), &it);
+    while (ok && n < 512) {
+        double cat, m0;
+        int num;
+        char *f;
+        gtk_tree_model_get(GTK_TREE_MODEL(A.phot_store), &it, P_N, &num, P_CAT, &cat, P_M0, &m0, P_FILT, &f, -1);
+        if (isfinite(cat) && isfinite(m0)) {
+            dv[n] = cat - m0;
+            snprintf(names[n], sizeof names[n], "medición %d", num);
+            if (!n) snprintf(filt, sizeof filt, "%s", f ? f : "");
+            else if (strcmp(filt, f ? f : "")) filt_mixed = 1;
+            n++;
+        }
+        g_free(f);
+        ok = gtk_tree_model_iter_next(GTK_TREE_MODEL(A.phot_store), &it);
+    }
+    if (n == 0) {
+        pm_message(GTK_MESSAGE_INFO, "Para calibrar: medí una o más estrellas de magnitud conocida (clic sobre ellas) "
+                   "y escribí su magnitud de catálogo en la columna «Cat.» de la tabla (doble clic en la celda).");
+        return;
+    }
+    int use[512];
+    double zp = 0, sd = 0;
+    int m = n;
+    for (int i = 0; i < n; i++) use[i] = 1;
+    for (int it2 = 0; it2 < 5; it2++) {
+        double s = 0, s2 = 0;
+        m = 0;
+        for (int i = 0; i < n; i++) if (use[i]) { s += dv[i]; s2 += dv[i] * dv[i]; m++; }
+        zp = s / m;
+        sd = m > 1 ? sqrt(fmax(0, (s2 - m * zp * zp) / (m - 1))) : NAN;
+        if (!(sd > 0) || m < 4) break;
+        int changed = 0;
+        for (int i = 0; i < n; i++) { int u = fabs(dv[i] - zp) <= 3 * sd; if (u != use[i]) { use[i] = u; changed = 1; } }
+        if (!changed) break;
+    }
+    GString *r = g_string_new(NULL);
+    g_string_append_printf(r, "ZP = %.3f", zp);
+    if (m > 1) g_string_append_printf(r, " ± %.3f (σ) · error de la media %.3f", sd, sd / sqrt(m));
+    g_string_append_printf(r, "\n%d estrella%s%s\n\n", m, m == 1 ? "" : "s", n > m ? " (se descartaron las marcadas)" : "");
+    for (int i = 0; i < n; i++)
+        g_string_append_printf(r, "%-14s  m_cat − m_inst = %7.3f  residuo %+6.3f%s\n", names[i], dv[i], dv[i] - zp, use[i] ? "" : "  ✗");
+    if (filt_mixed) g_string_append(r, "\nAtención: las mediciones son de filtros distintos.");
+    g_string_append(r, "\nSin corrección por extinción ni color: vale para imágenes a masa de aire parecida y en el mismo filtro.");
+    GtkWidget *dlg = gtk_message_dialog_new(GTK_WINDOW(A.window), GTK_DIALOG_MODAL, GTK_MESSAGE_QUESTION, GTK_BUTTONS_NONE,
+                                            "Calibración del punto cero%s%s", filt[0] ? " · filtro " : "", filt);
+    gtk_message_dialog_format_secondary_text(GTK_MESSAGE_DIALOG(dlg), "%s", r->str);
+    GtkWidget *area = gtk_message_dialog_get_message_area(GTK_MESSAGE_DIALOG(dlg));
+    GList *ch = gtk_container_get_children(GTK_CONTAINER(area));
+    if (ch && ch->next) {
+        PangoFontDescription *fd = pango_font_description_from_string("Monospace 8");
+        gtk_widget_modify_font(GTK_WIDGET(ch->next->data), fd);
+        pango_font_description_free(fd);
+    }
+    g_list_free(ch);
+    gtk_dialog_add_buttons(GTK_DIALOG(dlg), "Cancelar", GTK_RESPONSE_CANCEL, "Usar este ZP", GTK_RESPONSE_ACCEPT, NULL);
+    gtk_dialog_set_default_response(GTK_DIALOG(dlg), GTK_RESPONSE_ACCEPT);
+    int resp = gtk_dialog_run(GTK_DIALOG(dlg));
+    gtk_widget_destroy(dlg);
+    g_string_free(r, TRUE);
+    if (resp != GTK_RESPONSE_ACCEPT) return;
+    A.phot.zp = zp;
+    A.cfg.zp = zp;
+    A.cfg.zp_err = m > 1 ? sd / sqrt(m) : NAN;
+    A.cfg.zp_n = m;
+    snprintf(A.cfg.zp_filter, sizeof A.cfg.zp_filter, "%s", filt);
+    pm_config_save();
+    pm_mirilla_params_changed();
+    phot_recompute();
+    pm_mirilla_update(A.active);
+    pm_log("zp.calibrate", "zp=%.4f sigma=%.4f n=%d filtro=%s", zp, sd, m, filt);
+    pm_status(1, "Punto cero calibrado: %.3f (%d estrellas, filtro %s). Las magnitudes de la mirilla ya están calibradas.",
+              zp, m, filt[0] ? filt : "?");
 }
 
 static void phot_export(GtkButton *b, gpointer d)
@@ -586,16 +709,20 @@ static void phot_export(GtkButton *b, gpointer d)
         FILE *f = fopen(path, "w");
         if (!f) pm_message(GTK_MESSAGE_ERROR, "No se pudo escribir «%s».", path);
         else {
-            fprintf(f, "n,archivo,x,y,flujo_adu,snr,mag,mag_err,fwhm_px,fondo_adu,r_ap,r_in,r_out\n");
+            int arcs = A.active && pm_arcsec_per_px(A.active->doc->img, NULL) > 0;
+            fprintf(f, "n,archivo,filtro,x,y,flujo_adu,snr,m_inst,mag,mag_err,mag_catalogo,%s,fondo_adu,zp,r_ap,r_in,r_out\n",
+                    arcs ? "fwhm_arcsec" : "fwhm_px");
             GtkTreeIter it;
             gboolean ok = gtk_tree_model_get_iter_first(GTK_TREE_MODEL(A.phot_store), &it);
             while (ok) {
-                int n; char *file; double x, y, fl, snr, m, e, fw, sky;
+                int n; char *file, *filt; double x, y, fl, snr, m, e, fw, sky, cat, m0;
                 gtk_tree_model_get(GTK_TREE_MODEL(A.phot_store), &it, P_N, &n, P_FILE, &file, P_X, &x, P_Y, &y,
-                                   P_FLUX, &fl, P_SNR, &snr, P_MAG, &m, P_ERR, &e, P_FWHM, &fw, P_SKY, &sky, -1);
-                fprintf(f, "%d,\"%s\",%.3f,%.3f,%.4f,%.3f,%.5f,%.5f,%.3f,%.4f,%.2f,%.2f,%.2f\n",
-                        n, file, x, y, fl, snr, m, e, fw, sky, A.phot.r_ap, A.phot.r_in, A.phot.r_out);
+                                   P_FLUX, &fl, P_SNR, &snr, P_MAG, &m, P_ERR, &e, P_FWHM, &fw, P_SKY, &sky,
+                                   P_CAT, &cat, P_M0, &m0, P_FILT, &filt, -1);
+                fprintf(f, "%d,\"%s\",\"%s\",%.3f,%.3f,%.4f,%.3f,%.5f,%.5f,%.5f,%.4f,%.3f,%.4f,%.4f,%.2f,%.2f,%.2f\n",
+                        n, file, filt, x, y, fl, snr, m0, m, e, cat, fw, sky, A.phot.zp, A.phot.r_ap, A.phot.r_in, A.phot.r_out);
                 g_free(file);
+                g_free(filt);
                 ok = gtk_tree_model_iter_next(GTK_TREE_MODEL(A.phot_store), &it);
             }
             fclose(f);
@@ -617,11 +744,13 @@ static GtkWidget *phot_tab(void)
 {
     A.phot_store = gtk_list_store_new(P_COLS, G_TYPE_INT, G_TYPE_STRING, G_TYPE_DOUBLE, G_TYPE_DOUBLE,
                                       G_TYPE_DOUBLE, G_TYPE_DOUBLE, G_TYPE_DOUBLE, G_TYPE_DOUBLE,
-                                      G_TYPE_DOUBLE, G_TYPE_DOUBLE);
+                                      G_TYPE_DOUBLE, G_TYPE_DOUBLE, G_TYPE_DOUBLE, G_TYPE_DOUBLE, G_TYPE_STRING);
     GtkWidget *tv = gtk_tree_view_new_with_model(GTK_TREE_MODEL(A.phot_store));
     gtk_tree_view_set_rules_hint(GTK_TREE_VIEW(tv), TRUE);
-    const char *names[] = { "#", "Archivo", "X", "Y", "Flujo", "SNR", "Mag", "σ", "FWHM", "Fondo" };
-    for (int c = 0; c < P_COLS; c++) {
+    const char *names[] = { "#", "Archivo", "X", "Y", "Flujo", "SNR", "Mag", "σ", "FWHM", "Fondo", "Cat." };
+    const int order[] = { P_N, P_FILE, P_CAT, P_MAG, P_ERR, P_SNR, P_FWHM, P_X, P_Y, P_FLUX, P_SKY };
+    for (size_t k = 0; k < G_N_ELEMENTS(order); k++) {
+        int c = order[k];
         GtkCellRenderer *r = gtk_cell_renderer_text_new();
         GtkTreeViewColumn *col;
         if (c <= P_FILE) col = gtk_tree_view_column_new_with_attributes(names[c], r, "text", c, NULL);
@@ -630,9 +759,17 @@ static GtkWidget *phot_tab(void)
             col = gtk_tree_view_column_new_with_attributes(names[c], r, NULL);
             gtk_tree_view_column_set_cell_data_func(col, r, num_cell, GINT_TO_POINTER(c), NULL);
         }
+        if (c == P_CAT) {
+            g_object_set(r, "editable", TRUE, NULL);
+            g_signal_connect(r, "edited", G_CALLBACK(cat_edited), NULL);
+            gtk_tree_view_column_set_title(col, "Cat.");
+        }
+        if (c == P_FWHM) gtk_tree_view_column_set_title(col, "FWHM");
         gtk_tree_view_column_set_resizable(col, TRUE);
         gtk_tree_view_append_column(GTK_TREE_VIEW(tv), col);
     }
+    gtk_widget_set_tooltip_text(tv, "Cat.: magnitud de catálogo (doble clic para escribirla) · "
+                                "FWHM en ″ si hay escala, si no en píxeles");
     PangoFontDescription *fd = pango_font_description_from_string("Monospace 8");
     gtk_widget_modify_font(tv, fd);
     pango_font_description_free(fd);
@@ -644,14 +781,26 @@ static GtkWidget *phot_tab(void)
     gtk_container_set_border_width(GTK_CONTAINER(vb), 3);
     gtk_box_pack_start(GTK_BOX(vb), sw, TRUE, TRUE, 0);
     GtkWidget *bb = gtk_hbox_new(FALSE, 4);
-    GtkWidget *ex = gtk_button_new_with_label("Exportar CSV");
+    GtkWidget *ex = gtk_button_new_with_label("CSV");
     GtkWidget *cl = gtk_button_new_with_label("Borrar");
+    GtkWidget *zp = gtk_button_new_with_label("Calibrar ZP");
+    gtk_widget_set_tooltip_text(ex, "Exportar las mediciones a CSV");
+    gtk_widget_set_tooltip_text(zp, "Calcular el punto cero con las magnitudes de catálogo escritas en la columna Cat.");
     g_signal_connect(ex, "clicked", G_CALLBACK(phot_export), NULL);
     g_signal_connect(cl, "clicked", G_CALLBACK(phot_clear), NULL);
+    g_signal_connect(zp, "clicked", G_CALLBACK(phot_calibrate), NULL);
     gtk_box_pack_end(GTK_BOX(bb), ex, FALSE, FALSE, 0);
+    gtk_box_pack_end(GTK_BOX(bb), zp, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(bb), cl, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(vb), bb, FALSE, FALSE, 0);
     return vb;
+}
+
+void pm_phot_calibrate_dialog(void);
+void pm_phot_calibrate_dialog(void)
+{
+    gtk_notebook_set_current_page(GTK_NOTEBOOK(A.notebook), 1);
+    phot_calibrate(NULL, NULL);
 }
 
 static GtkWidget *log_tab(void)
@@ -688,7 +837,8 @@ void pm_active_changed(void)
     pm_headedit_load(w);
     pm_mirilla_update(w);
     gboolean on = w != NULL;
-    const char *need[] = { "Save", "Export", "Close", "ZoomIn", "ZoomOut", "Fit", "One", "Max", "Measure", "Stats", "AutoStretch", NULL };
+    const char *need[] = { "Save", "Export", "Close", "ZoomIn", "ZoomOut", "Fit", "One", "Max", "Measure", "Stats", "AutoStretch",
+                           "Radial", "FGauss", "FBox", "FMedian", "FMin", "FMax", "FHigh", "FUnsharp", "FLaplace", "FSobel", "FKernel", NULL };
     for (int i = 0; need[i]; i++) {
         GtkAction *a = gtk_action_group_get_action(A.actions, need[i]);
         if (a) gtk_action_set_sensitive(a, on);
@@ -702,6 +852,7 @@ void pm_active_changed(void)
 
 /* ---------- teclado ---------- */
 
+static void act_radial(GtkAction *a, gpointer d);
 static void tab(int page) { gtk_notebook_set_current_page(GTK_NOTEBOOK(A.notebook), page); }
 
 static void bump_aperture(double d)
@@ -750,6 +901,13 @@ static gboolean on_key(GtkWidget *wd, GdkEventKey *ev, gpointer d)
     case GDK_t: case GDK_T: pm_mdi_tile(0); return TRUE;
     case GDK_x: case GDK_X: act_max(NULL, NULL); return TRUE;
     case GDK_s: case GDK_S: act_stats(NULL, NULL); return TRUE;
+    case GDK_p: case GDK_P: act_radial(NULL, NULL); return TRUE;
+    case GDK_Escape:
+        if (A.image_only) {
+            gtk_toggle_action_set_active(GTK_TOGGLE_ACTION(gtk_action_group_get_action(A.actions, "ImageOnly")), FALSE);
+            return TRUE;
+        }
+        return FALSE;
     case GDK_i: case GDK_I: tab(0); return TRUE;
     case GDK_f: case GDK_F: tab(1); return TRUE;
     case GDK_r: case GDK_R: tab(2); return TRUE;
@@ -815,6 +973,49 @@ static gboolean on_mesa_expose(GtkWidget *wd, GdkEventExpose *ev, gpointer d)
     return FALSE;
 }
 
+/* ---------- procesar, filtros, análisis ---------- */
+
+void pm_phot_calibrate_dialog(void);
+static void act_align(GtkAction *a, gpointer d) { pm_align_dialog(); }
+static void act_combine(GtkAction *a, gpointer d) { pm_combine_dialog(); }
+static void act_camera(GtkAction *a, gpointer d) { pm_config_dialog(); }
+static void act_calzp(GtkAction *a, gpointer d) { pm_phot_calibrate_dialog(); }
+static void act_radial(GtkAction *a, gpointer d)
+{
+    PmWin *w = A.active;
+    if (!w) return;
+    if (!w->cur_in) { pm_status(1, "Poné el cursor sobre una estrella y apretá P (o clic derecho → Perfil radial)."); return; }
+    pm_radial_show(w, w->cur_x, w->cur_y);
+}
+#define FILTER_ACT(name, type) static void name(GtkAction *a, gpointer d) { pm_filter_dialog(type); }
+FILTER_ACT(act_f_gauss, 0)
+FILTER_ACT(act_f_box, 1)
+FILTER_ACT(act_f_median, 2)
+FILTER_ACT(act_f_min, 3)
+FILTER_ACT(act_f_max, 4)
+FILTER_ACT(act_f_high, 5)
+FILTER_ACT(act_f_unsharp, 6)
+FILTER_ACT(act_f_laplace, 7)
+FILTER_ACT(act_f_sobel, 8)
+FILTER_ACT(act_f_kernel, 9)
+
+static void act_image_only(GtkToggleAction *t, gpointer d)
+{
+    A.image_only = gtk_toggle_action_get_active(t);
+    GtkWidget *hide[] = { A.menubar, A.toolbar, A.left_panel, A.right_panel, A.status[0] ? gtk_widget_get_parent(gtk_widget_get_parent(A.status[0])) : NULL };
+    for (size_t i = 0; i < G_N_ELEMENTS(hide); i++) {
+        if (!hide[i]) continue;
+        if (A.image_only) gtk_widget_hide(hide[i]); else gtk_widget_show(hide[i]);
+    }
+    if (A.image_only) gtk_window_fullscreen(GTK_WINDOW(A.window));
+    else if (!A.fullscreen) gtk_window_unfullscreen(GTK_WINDOW(A.window));
+    if (A.active) {
+        while (gtk_events_pending()) gtk_main_iteration();
+        pm_mdi_maximize(A.active, A.image_only);
+        if (A.image_only) pm_status(1, "Imagen a pantalla completa. F8 o Esc para volver.");
+    }
+}
+
 /* ---------- construcción ---------- */
 
 static const GtkActionEntry entries[] = {
@@ -822,6 +1023,23 @@ static const GtkActionEntry entries[] = {
     { "ViewMenu", NULL, "_Ver", NULL, NULL, NULL },
     { "AnalyzeMenu", NULL, "A_nalizar", NULL, NULL, NULL },
     { "WindowMenu", NULL, "Ve_ntana", NULL, NULL, NULL },
+    { "ProcessMenu", NULL, "_Procesar", NULL, NULL, NULL },
+    { "FilterMenu", NULL, "_Filtros", NULL, NULL, NULL },
+    { "Align", NULL, "_Alinear imágenes…", "<control>L", "Alinear por estrellas, por un punto marcado, siguiendo un objeto o por centro de brillo (Ctrl+L)", G_CALLBACK(act_align) },
+    { "Combine", NULL, "_Combinar imágenes…", "<control>K", "Media, mediana, suma o sigma-clip de imágenes alineadas (Ctrl+K)", G_CALLBACK(act_combine) },
+    { "FGauss", NULL, "_Gaussiano (paso bajo)…", NULL, NULL, G_CALLBACK(act_f_gauss) },
+    { "FBox", NULL, "Media _móvil…", NULL, NULL, G_CALLBACK(act_f_box) },
+    { "FMedian", NULL, "_Mediana…", NULL, "Quita píxeles calientes y rayos cósmicos", G_CALLBACK(act_f_median) },
+    { "FMin", NULL, "Mín_imo (erosión)…", NULL, NULL, G_CALLBACK(act_f_min) },
+    { "FMax", NULL, "Má_ximo (dilatación)…", NULL, NULL, G_CALLBACK(act_f_max) },
+    { "FHigh", NULL, "_Paso alto…", NULL, "Original menos gaussiano: quita gradientes y fondo", G_CALLBACK(act_f_high) },
+    { "FUnsharp", NULL, "Máscara de _enfoque…", NULL, NULL, G_CALLBACK(act_f_unsharp) },
+    { "FLaplace", NULL, "_Laplaciano", NULL, NULL, G_CALLBACK(act_f_laplace) },
+    { "FSobel", NULL, "_Sobel (bordes)", NULL, NULL, G_CALLBACK(act_f_sobel) },
+    { "FKernel", NULL, "_Kernel del usuario…", NULL, "Convolución con una matriz escrita a mano", G_CALLBACK(act_f_kernel) },
+    { "Radial", NULL, "_Perfil radial en la mirilla", NULL, "Perfil radial con ajuste de Moffat y gauss (P)", G_CALLBACK(act_radial) },
+    { "CalZP", NULL, "_Calibrar el punto cero…", NULL, "Magnitudes calibradas a partir de estrellas de catálogo", G_CALLBACK(act_calzp) },
+    { "Camera", NULL, "_Telescopio y cámara…", NULL, "Focal, píxel, ganancia, ruido de lectura: escala en segundos de arco", G_CALLBACK(act_camera) },
     { "HelpMenu", NULL, "Ay_uda", NULL, NULL, NULL },
     { "Open", GTK_STOCK_OPEN, "_Abrir…", "<control>O", "Abrir imágenes FITS o BMP (Ctrl+O)", G_CALLBACK(act_open) },
     { "Save", GTK_STOCK_SAVE_AS, "_Guardar como FITS…", "<control>S", "Guardar la imagen activa como FITS (Ctrl+S)", G_CALLBACK(act_save) },
@@ -851,6 +1069,7 @@ static const GtkToggleActionEntry toggles[] = {
     { "Classic", NULL, "Tema _clásico Unix", NULL, "Aspecto gris tipo Motif / Window Maker", G_CALLBACK(act_classic), FALSE },
     { "Fullscreen", NULL, "_Pantalla completa", "F11", NULL, G_CALLBACK(act_fullscreen), FALSE },
     { "Panels", NULL, "_Paneles laterales", "F9", NULL, G_CALLBACK(act_panels), TRUE },
+    { "ImageOnly", NULL, "_Imagen a pantalla completa", "F8", "Solo la imagen activa, ocupando toda la pantalla (F8; Esc para volver)", G_CALLBACK(act_image_only), FALSE },
     { "Link", NULL, "_Enlazar vistas", NULL, "Zoom y desplazamiento comunes a todas las ventanas (L)", G_CALLBACK(act_link), FALSE },
 };
 
@@ -864,10 +1083,20 @@ static const char *ui_xml =
 "  <menu action='ViewMenu'>"
 "   <menuitem action='ZoomIn'/><menuitem action='ZoomOut'/><menuitem action='Fit'/><menuitem action='One'/>"
 "   <separator/><menuitem action='AutoStretch'/>"
-"   <separator/><menuitem action='Night'/><menuitem action='Classic'/><menuitem action='Panels'/><menuitem action='Fullscreen'/>"
+"   <separator/><menuitem action='Night'/><menuitem action='Classic'/><menuitem action='Panels'/><menuitem action='Fullscreen'/><menuitem action='ImageOnly'/>"
 "  </menu>"
 "  <menu action='AnalyzeMenu'>"
-"   <menuitem action='Measure'/><menuitem action='Stats'/>"
+"   <menuitem action='Measure'/><menuitem action='Radial'/><menuitem action='Stats'/>"
+"   <separator/><menuitem action='CalZP'/><menuitem action='Camera'/>"
+"  </menu>"
+"  <menu action='ProcessMenu'>"
+"   <menuitem action='Align'/><menuitem action='Combine'/>"
+"  </menu>"
+"  <menu action='FilterMenu'>"
+"   <menuitem action='FGauss'/><menuitem action='FBox'/><menuitem action='FMedian'/>"
+"   <menuitem action='FMin'/><menuitem action='FMax'/><separator/>"
+"   <menuitem action='FHigh'/><menuitem action='FUnsharp'/><menuitem action='FLaplace'/><menuitem action='FSobel'/>"
+"   <separator/><menuitem action='FKernel'/>"
 "  </menu>"
 "  <menu action='WindowMenu'>"
 "   <menuitem action='Cascade'/><menuitem action='Tile'/><menuitem action='TileH'/><menuitem action='TileV'/>"
@@ -880,9 +1109,23 @@ static const char *ui_xml =
 "  <toolitem action='Open'/><toolitem action='Save'/><toolitem action='Export'/><separator/>"
 "  <toolitem action='ZoomIn'/><toolitem action='ZoomOut'/><toolitem action='Fit'/><toolitem action='One'/><separator/>"
 "  <toolitem action='Cascade'/><toolitem action='Tile'/><toolitem action='Link'/><separator/>"
+"  <toolitem action='Align'/><toolitem action='Combine'/><separator/>"
 "  <toolitem action='Night'/>"
 " </toolbar>"
 "</ui>";
+
+/* La primera vez que el panel derecho tiene tamaño: mirilla e histograma
+ * enteros si entran, dejando al menos 170 px para las pestañas. */
+static void on_rpaned_size(GtkWidget *p, GtkAllocation *a, gpointer d)
+{
+    static int done;
+    if (done || a->height < 100) return;
+    done = 1;
+    GtkWidget *top = g_object_get_data(G_OBJECT(p), "top");
+    GtkRequisition rq;
+    gtk_widget_size_request(top, &rq);
+    gtk_paned_set_position(GTK_PANED(p), MAX(150, MIN(rq.height + 4, a->height - 170)));
+}
 
 static GtkWidget *framed(const char *title, GtkWidget *child)
 {
@@ -900,7 +1143,7 @@ void pm_app_build(void)
     {
         GdkScreen *scr = gdk_screen_get_default();
         int sw = gdk_screen_get_width(scr), sh = gdk_screen_get_height(scr);
-        gtk_window_set_default_size(GTK_WINDOW(A.window), MIN(1280, sw * 95 / 100), MIN(840, sh * 90 / 100));
+        gtk_window_set_default_size(GTK_WINDOW(A.window), MIN(1360, sw * 95 / 100), MIN(980, sh * 90 / 100));
     }
     g_signal_connect(A.window, "delete-event", G_CALLBACK(on_delete), NULL);
     g_signal_connect(A.window, "key-press-event", G_CALLBACK(on_key), NULL);
@@ -920,7 +1163,9 @@ void pm_app_build(void)
     gtk_action_set_short_label(gtk_action_group_get_action(A.actions, "Fit"), "Ajustar");
     gtk_action_set_short_label(gtk_action_group_get_action(A.actions, "One"), "1:1");
     /* Las acciones sin ícono muestran su nombre en la barra. */
-    const char *textual[] = { "Cascade", "Tile", "Link", "Night", NULL };
+    gtk_action_set_short_label(gtk_action_group_get_action(A.actions, "Align"), "Alinear");
+    gtk_action_set_short_label(gtk_action_group_get_action(A.actions, "Combine"), "Combinar");
+    const char *textual[] = { "Cascade", "Tile", "Link", "Night", "Align", "Combine", NULL };
     for (int i = 0; textual[i]; i++)
         g_object_set(gtk_action_group_get_action(A.actions, textual[i]), "is-important", TRUE, NULL);
 
@@ -930,6 +1175,16 @@ void pm_app_build(void)
     A.toolbar = gtk_ui_manager_get_widget(A.ui, "/Tools");
     gtk_toolbar_set_style(GTK_TOOLBAR(A.toolbar), GTK_TOOLBAR_BOTH_HORIZ);
     gtk_toolbar_set_icon_size(GTK_TOOLBAR(A.toolbar), GTK_ICON_SIZE_SMALL_TOOLBAR);
+    /* Los botones de la barra no toman el foco del teclado (como en las
+     * aplicaciones clásicas): así Enter y Espacio siguen yendo a la imagen. */
+    {
+        int n = gtk_toolbar_get_n_items(GTK_TOOLBAR(A.toolbar));
+        for (int i = 0; i < n; i++) {
+            GtkToolItem *ti = gtk_toolbar_get_nth_item(GTK_TOOLBAR(A.toolbar), i);
+            GtkWidget *ch = gtk_bin_get_child(GTK_BIN(ti));
+            if (ch) GTK_WIDGET_UNSET_FLAGS(ch, GTK_CAN_FOCUS);
+        }
+    }
     gtk_box_pack_start(GTK_BOX(vb), A.menubar, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(vb), A.toolbar, FALSE, FALSE, 0);
 
@@ -979,11 +1234,25 @@ void pm_app_build(void)
     gtk_notebook_append_page(GTK_NOTEBOOK(A.notebook), pm_headedit_new(), gtk_label_new("Cabecera"));
     gtk_notebook_append_page(GTK_NOTEBOOK(A.notebook), phot_tab(), gtk_label_new("Fotometría"));
     gtk_notebook_append_page(GTK_NOTEBOOK(A.notebook), log_tab(), gtk_label_new("Registro"));
+    /* El panel derecho se puede achicar: mirilla e histograma van en una
+     * ventana con barra de desplazamiento, así la ventana principal no
+     * impone una altura mínima mayor que la pantalla. */
+    GtkWidget *rsw = gtk_scrolled_window_new(NULL, NULL);
+    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(rsw), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
+    gtk_scrolled_window_add_with_viewport(GTK_SCROLLED_WINDOW(rsw), rtop);
+    gtk_viewport_set_shadow_type(GTK_VIEWPORT(gtk_bin_get_child(GTK_BIN(rsw))), GTK_SHADOW_NONE);
+    {
+        GtkRequisition rq;
+        gtk_widget_size_request(rtop, &rq);
+        gtk_widget_set_size_request(rsw, -1, MIN(rq.height, 200));
+    }
     GtkWidget *rpaned = gtk_vpaned_new();
-    gtk_paned_pack1(GTK_PANED(rpaned), rtop, FALSE, FALSE);
-    gtk_paned_pack2(GTK_PANED(rpaned), A.notebook, TRUE, FALSE);
+    gtk_paned_pack1(GTK_PANED(rpaned), rsw, TRUE, TRUE);
+    gtk_paned_pack2(GTK_PANED(rpaned), A.notebook, TRUE, TRUE);
+    gtk_widget_set_size_request(A.notebook, -1, 120);
+    g_object_set_data(G_OBJECT(rpaned), "top", rtop);
     A.right_panel = rpaned;
-    gtk_widget_set_size_request(A.right_panel, 340, -1);
+    gtk_widget_set_size_request(A.right_panel, 360, -1);
 
     GtkWidget *p2 = gtk_hpaned_new();
     gtk_paned_pack1(GTK_PANED(p2), mesa_frame, TRUE, FALSE);
@@ -1013,5 +1282,6 @@ void pm_app_build(void)
     pm_log_set_listener(log_listener, NULL);
     pm_apply_theme();
     gtk_widget_show_all(A.window);
+    g_signal_connect(rpaned, "size-allocate", G_CALLBACK(on_rpaned_size), NULL);
     pm_active_changed();
 }

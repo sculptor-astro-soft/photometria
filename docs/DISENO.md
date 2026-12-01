@@ -1,7 +1,7 @@
 # Photometria — documento de diseño y lineamientos
 
 *Sculptor Astro Soft · procesamiento y fotometría de imágenes astronómicas · GPL v3 o posterior*
-*Versión del documento: 0.3 (30-nov-2026). Repo: github.com/sculptor-astro-soft/photometria*
+*Versión del documento: 0.4 (1-dic-2026). Repo: github.com/sculptor-astro-soft/photometria*
 
 ---
 
@@ -397,7 +397,7 @@ photometria/
 | Versión | Contenido |
 |---|---|
 | **0.1 Visor** ✔ | Lectura y escritura FITS, lectura BMP, exportación PNG/JPG/BMP, lienzo con zoom y paneo, **histograma** completo (zoom, presets, aplicar a todas), **mirilla** en tiempo real, **editor de cabecera**, registro de sesión |
-| **0.2 Fotometría de apertura** | Herramienta de aperturas, tabla de mediciones, perfil de cámara (ganancia, ruido de lectura, saturación), estadística de región |
+| **0.2 Fotometría de apertura** ✔ | Herramienta de aperturas, tabla de mediciones, perfil de cámara (ganancia, ruido de lectura, saturación), estadística de región |
 | **0.3 Calibración y lote** | Masters, calibración, aritmética, geometría, **tabla de operaciones y scripts**, modo lote por streaming, deshacer |
 | **0.4 Alineado, apilado y blink** | Detección y triángulos, combinación por franjas, blink normal y de diferencia |
 | **0.5 Diferencial** | Ensembles, tiempos HJD y BJD, masa de aire, curvas de luz, AAVSO |
@@ -414,6 +414,19 @@ photometria/
 Hecho: lector y escritor FITS propios (−32, 16, 32; color NAXIS3 = 3; tolerante a archivos truncados), lector BMP 8/24/32 bits, exportación PNG/JPG/BMP, mesa con ventanas internas (cascada, mosaico, maximizar, enrollar, enlazar vistas), histograma con zoom, presets, curvas y "aplicar a todas" (absoluto o relativo), mirilla con lupa y medición en tiempo real (centroide, FWHM, elipticidad, fondo con sigma-clip por MAD, flujo, SNR por ecuación CCD o empírica, magnitud, saturación), tabla de mediciones con exportación CSV, editor de cabecera con validación, registro de sesión, visión nocturna, tema clásico, línea de comandos (`--info`, `--stats`, `--header`, `--phot`, `--export`, `--tofits`). Pruebas con imágenes sintéticas, AddressSanitizer y fuzzing de los lectores.
 
 Quedó para más adelante: la estadística de región con rectángulo, el modo lote y los scripts (0.3), el deshacer.
+
+### Estado de la 0.2 (1-dic-2026)
+
+Además de lo previsto (aperturas, perfil de cámara), a pedido se adelantaron partes de la 0.4, la 0.7 y la 0.8:
+
+- **Análisis (0.8):** corte de intensidad con el botón derecho (línea movible, ancho promediado), perfil radial con ajuste de Moffat y gauss (Levenberg-Marquardt), gráfico 3D rotable de un rectángulo.
+- **Telescopio y cámara:** escala en ″/px desde la cabecera (FOCALLEN, XPIXSZ) o la configuración; todo en segundos de arco. Configuración en `~/.config/photometria/photometria.conf`.
+- **Punto cero:** calibración con magnitudes de catálogo escritas en la tabla de Fotometría (sin extinción ni color todavía; eso es la 0.6).
+- **Filtros (0.7, la parte clásica):** gaussiano, media, mediana, mín, máx, paso alto, máscara de enfoque, laplaciano, Sobel y kernel del usuario.
+- **Alineado y combinación (0.4):** por estrellas (triángulos, semejanza), por punto marcado, objeto en movimiento (interpolado por DATE-OBS) y centro de brillo; combinación media, mediana, suma y sigma-clip. Por ahora en memoria (para series de 10 a 15 imágenes); la versión por franjas para lotes grandes sigue en la 0.4.
+- **Interfaz:** lupa con zoom, imagen a pantalla completa (F8), panel derecho que se puede achicar.
+
+Las operaciones de esta versión todavía no pasan por la tabla de operaciones (§9); se integran en la 0.3 junto con el modo lote.
 
 ## 14. Decisiones pendientes
 
