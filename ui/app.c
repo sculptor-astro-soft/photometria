@@ -489,7 +489,6 @@ static const char *const keys_help[][2] = {
     { "1  2  4", "Zoom 1:1, 2:1, 4:1" },
     { "Flechas", "Desplazar la imagen" },
     { "Clic", "Fijar la medición de la mirilla y anotarla en Fotometría" },
-    { "Arrastrar", "Desplazar (también con el botón del medio)" },
     { "M", "Medir en la mirilla (igual que el clic)" },
     { "[  ]", "Achicar y agrandar la apertura" },
     { "{  }", "Achicar y agrandar el anillo de cielo" },
@@ -513,6 +512,9 @@ static const char *const keys_help[][2] = {
     { "Ctrl+G", "Medir el seeing con todas las estrellas útiles" },
     { "Ctrl+U", "Curva de crecimiento y corrección de apertura" },
     { "Ctrl+M", "Análisis de magnitud límite" },
+    { "Ctrl+P", "Resolver placa (agregar WCS)" },
+    { "Arrastrar (izq.)", "Región con estadística; un clic la borra" },
+    { "Arrastrar (medio)", "Mover la imagen" },
     { "Ctrl+R", "Serie de imágenes (cientos de cuadros)" },
     { "F8 (Esc)", "Imagen a pantalla completa" },
     { "N  F12", "Visión nocturna" },
@@ -1046,6 +1048,7 @@ static void act_seeing(GtkAction *a, gpointer d) { pm_seeing_dialog(); }
 static void act_growth(GtkAction *a, gpointer d) { pm_growth_window(); }
 static void act_limmag(GtkAction *a, gpointer d) { pm_limmag_window(); }
 static void act_stdcal(GtkAction *a, gpointer d) { pm_stdcal_window(); }
+static void act_solve(GtkAction *a, gpointer d) { pm_solve_dialog(); }
 static void act_refs(GtkAction *a, gpointer d) { pm_help_refs(); }
 static void act_series(GtkAction *a, gpointer d) { pm_series_window(); }
 static void act_phot_table(GtkAction *a, gpointer d) { pm_phot_window(); }
@@ -1139,6 +1142,7 @@ static const GtkActionEntry entries[] = {
     { "Prev", NULL, "_Anterior", NULL, "Ventana anterior (Mayús+Tab)", G_CALLBACK(act_prev) },
     { "Keys", NULL, "_Teclas", "F1", "Lista de teclas (F1)", G_CALLBACK(act_keys) },
     { "Refs", NULL, "_Referencias y métodos", "<shift>F1", "Libros, artículos y nombres de los métodos de cada operación", G_CALLBACK(act_refs) },
+    { "Solve", NULL, "Resolver _placa (WCS)…", "<control>P", "Astrometría de la imagen con Gaia DR3 (reducción de Astrographia): agrega el WCS a la cabecera (Ctrl+P)", G_CALLBACK(act_solve) },
     { "StdCal", NULL, "Calibración fotométrica _estándar…", NULL, "Coeficientes de extinción, transformación y puntos cero con estándares: un campo a varias alturas o varios campos", G_CALLBACK(act_stdcal) },
     { "About", GTK_STOCK_ABOUT, "_Acerca de Photometria", NULL, NULL, G_CALLBACK(act_about) },
 };
@@ -1166,7 +1170,7 @@ static const char *ui_xml =
 "  </menu>"
 "  <menu action='AnalyzeMenu'>"
 "   <menuitem action='Measure'/><menuitem action='PhotTable'/><menuitem action='Radial'/><menuitem action='Stats'/>"
-"   <separator/><menuitem action='CalZP'/><menuitem action='Camera'/>"
+"   <separator/><menuitem action='Solve'/><separator/><menuitem action='CalZP'/><menuitem action='Camera'/>"
 "  </menu>"
 "  <menu action='CalibMenu'>"
 "   <menuitem action='Calib'/><separator/><menuitem action='StdCal'/>"
@@ -1312,6 +1316,7 @@ void pm_app_build(void)
     /* Derecha: mirilla, histograma y pestañas. */
     GtkWidget *rtop = gtk_vbox_new(FALSE, 0);
     gtk_box_pack_start(GTK_BOX(rtop), framed("Mirilla", pm_mirilla_new()), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(rtop), framed("Región", pm_region_new()), FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(rtop), framed("Histograma", pm_histo_new()), TRUE, TRUE, 0);
     A.notebook = gtk_notebook_new();
     gtk_notebook_append_page(GTK_NOTEBOOK(A.notebook), pm_headedit_new(), gtk_label_new("Cabecera"));

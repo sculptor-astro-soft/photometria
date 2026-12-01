@@ -292,6 +292,7 @@ void pm_win_close(PmWin *w)
     pm_cut_forget(w);
     gtk_widget_destroy(w->frame);
     g_free(w->buf);
+    if (w->has_srect) pm_region_show(NULL);
     g_free(w->see_xy);
     if (--doc->nviews <= 0) {
         pm_log("close", "file=%s", doc->img->path ? doc->img->path : "-");

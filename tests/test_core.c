@@ -12,6 +12,8 @@
 #include "../core/limmag.h"
 #include "../core/stdcal.h"
 #include "../core/airmass.h"
+#include "../core/platesolve.h"
+#include "../core/ag/wcs.h"
 #include "../core/filter.h"
 #include "../core/profile.h"
 #include "../core/fits.h"
@@ -946,6 +948,66 @@ static void test_stdcal(void)
     for (int i = 0; i < NF; i++) pm_sc_field_free(&F[i]);
 }
 
+static void test_platesolve(void)
+{
+    /* Campo de 0.5° con estrellas en un catálogo CSV (ra, dec, mag); imagen con
+     * 1.25″/px, girada 12°, y el centro de la cabecera corrido 3′. */
+    const int W = 800, H = 600, NS = 400;
+    const double ra0 = 150.25, dec0 = -34.6, sc = 1.25, rot = 12 * M_PI / 180;
+    PmImage *img = pm_image_new(W, H, 1);
+    for (int i = 0; i < W * H; i++) img->data[i] = 500;
+    FILE *f = fopen(tmp("gaia.csv"), "w");
+    fprintf(f, "ra,dec,mag\n");
+    for (int k = 0; k < NS; k++) {
+        double xi = (urand() - 0.5) * 0.45 * M_PI / 180, eta = (urand() - 0.5) * 0.4 * M_PI / 180, ra, dec;
+        tan_deproject(ra0, dec0, xi, eta, &ra, &dec);
+        double m = 10 + 6 * pow(urand(), 0.5);
+        fprintf(f, "%.7f,%.7f,%.2f\n", ra, dec, m);
+        /* píxel (memoria, centro del primer píxel en 0.5): u = R(−rot)·(xi, eta)/sc */
+        double u = (cos(rot) * xi + sin(rot) * eta) * 206264.806 / sc, v = (-sin(rot) * xi + cos(rot) * eta) * 206264.806 / sc;
+        double x = W / 2.0 + u, y = H / 2.0 + v;
+        if (x > 3 && y > 3 && x < W - 3 && y < H - 3) add_gauss_star(img, x, y, 2e6 * pow(10, -0.4 * (m - 10)), 1.3);
+    }
+    fclose(f);
+    for (int i = 0; i < W * H; i++) img->data[i] += (float)(sqrt(img->data[i]) * gauss());
+    char ra_s[32], de_s[32];
+    pm_fmt_ra(ra0 + 3.0 / 60 / cos(dec0 * M_PI / 180), ra_s, sizeof ra_s);
+    pm_fmt_dec(dec0 - 1.0 / 60, de_s, sizeof de_s);
+    pm_header_set_str(img->hdr, "OBJCTRA", ra_s, NULL);
+    pm_header_set_str(img->hdr, "OBJCTDEC", de_s, NULL);
+    pm_header_set_str(img->hdr, "DATE-OBS", "2026-12-01T03:00:00", NULL);
+    {
+        char m0[200];
+        pm_header_set_double(img->hdr, "FOCALLEN", 620, NULL);
+        pm_header_set_double(img->hdr, "XPIXSZ", 3.75, NULL);
+        pm_fits_write(tmp("ps.fits"), img, -32, m0, sizeof m0);
+    }
+    PmSolveParams sp;
+    pm_solve_defaults(&sp);
+    sp.catalog = PM_CAT_CSV;
+    snprintf(sp.csv, sizeof sp.csv, "%s", tmp("gaia.csv"));
+    sp.scale = 1.3;
+    sp.mag_bright = 5;
+    sp.mag_faint = 20;
+    PmSolveResult r;
+    char msg[600];
+    int rc = pm_plate_solve(img, &sp, &r, msg, sizeof msg);
+    CHECK(rc == 0, "solución de placa: %s", msg);
+    if (!rc) {
+        Wcs w;
+        CHECK(wcs_from_header(img->hdr, &w) == 1, "el WCS quedó en la cabecera");
+        double a, d;
+        wcs_pix2sky(&w, W / 2.0 - 0.5, H / 2.0 - 0.5, &a, &d);   /* centro de la imagen = (ra0, dec0) */
+        double err = hypot((a - ra0) * cos(dec0 * M_PI / 180), d - dec0) * 3600;
+        CHECK(err < 0.3 && fabs(r.scale - sc) < 0.002 && fmin(fabs(r.rotation - 12), fabs(r.rotation - 348)) < 0.1, "centro a %.2f″, escala %.4f″/px, ángulo %.2f°, %d estrellas, rms %.2f″",
+              err, r.scale, r.rotation, r.nused, r.rms_ra);
+        double s2 = 0;
+        CHECK(pm_header_get_double(img->hdr, "CD1_1", &s2), "CD1_1 en la cabecera");
+    }
+    pm_solve_result_free(&r);
+    pm_image_free(img);
+}
+
 int main(void)
 {
     snprintf(tmpdir, sizeof tmpdir, "/tmp/pm_test_%ld", (long)getpid());
@@ -965,6 +1027,7 @@ int main(void)
     test_series();
     test_limmag();
     test_stdcal();
+    test_platesolve();
     if (getenv("PM_KEEP")) printf("dir %s\n", tmpdir);
     printf("%d comprobaciones, %d fallas\n", checks, fails);
     char cmd[300];

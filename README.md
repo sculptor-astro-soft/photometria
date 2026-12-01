@@ -10,7 +10,7 @@ o BSD que tenga GTK 2.24. El núcleo (lectura FITS, estadística, fotometría) n
 
 ![Photometria 0.1](docs/captura.png)
 
-## Qué hace (versión 0.7)
+## Qué hace (versión 0.8)
 
 - **Abre FITS** de cualquier BITPIX (8, 16, 32, 64, −32, −64), con BZERO, BSCALE y BLANK. También abre FITS en color
   (NAXIS3 = 3) y **BMP** de 8, 24 y 32 bits, para secuencias planetarias. Un archivo truncado se lee igual: lo que
@@ -44,6 +44,24 @@ o BSD que tenga GTK 2.24. El núcleo (lectura FITS, estadística, fotometría) n
   `~/.local/share/photometria/logs/AAAA-MM-DD.log`.
 - **Visión nocturna** (N o F12): rojo sobre negro en toda la ventana, incluida la imagen.
 - **Tema clásico Unix**, opcional.
+
+### Nuevo en la 0.8: WCS con la placa de Astrographia, y región con estadística
+
+**Analizar → Resolver placa (WCS)** (Ctrl+P) agrega el WCS a la cabecera con la reducción de placa de Astrographia
+(su código está copiado en `core/ag/`):
+
+- Centro de la cabecera (WCS anterior, OBJCTRA/OBJCTDEC o RA/DEC) o escrito a mano, y escala aproximada de la
+  configuración, con un 5 % de tolerancia.
+- Catálogo: **Gaia DR3 por VizieR** (con curl o wget; queda guardado en `~/.cache/photometria/vizier`), los
+  **paquetes Gaia de Uranographia** o una **tabla CSV** con ra, dec y mag.
+- Placa de orden 1 (TAN) o 2 y 3 (TAN-SIP, que absorbe la distorsión). Marca en la imagen las estrellas de
+  referencia usadas y deja una línea HISTORY. Se puede resolver la imagen activa o todas las abiertas.
+- Con WCS, la mirilla muestra también α y δ, y la escala de placa sale del WCS.
+
+**Región con estadística:** arrastrar con el botón izquierdo dibuja un rectángulo, que queda fijo, y el panel
+**Región** del costado muestra su tamaño (en píxeles y en segundos o minutos de arco), media, mediana, σ, mínimo y
+máximo, fondo con sigma-clip, la suma por encima del fondo y, en color, la media de R, G y B. Un clic lo borra. La
+imagen ya no se mueve al arrastrar con el izquierdo: se mueve con el botón del medio o con las flechas.
 
 ### Nuevo en la 0.7: calibración fotométrica estándar y referencias
 
@@ -245,6 +263,8 @@ F1 muestra la lista completa. Las teclas de una letra no actúan mientras se esc
 | Ctrl+G | Medir seeing | Ctrl+U | Curva de crecimiento |
 | Ctrl+R | Serie de imágenes | X (en la serie) | Excluir el cuadro mostrado |
 | Ctrl+M | Magnitud límite | Mayús+F1 | Referencias y métodos |
+| Ctrl+P | Resolver placa (WCS) | Arrastrar (izq.) | Región con estadística; clic la borra |
+| Arrastrar (medio) | Mover la imagen | | |
 
 ## Pruebas
 
@@ -286,6 +306,9 @@ También se prueban:
 - la calibración estándar: tres campos sintéticos a X = 1.08, 1.45 y 1.95 en B, V y R con Z, k′ y ε conocidos
   (recuperados con error < 0,02, 0,015 y 0,03), las estándares transformadas de vuelta al centésimo, Bouguer sin
   catálogo con cinco alturas (k′ ± 0,01), la fórmula de Hardie y el cálculo de la altura.
+
+- la solución de placa: campo sintético con 400 estrellas de un catálogo CSV, girado 12°, con el centro de la
+  cabecera corrido 3′; el centro sale a menos de 0,3″ y la escala a 0,002″/px.
 
 `tests/mkseries DIR [N]` genera una serie larga (120 cuadros por defecto, uno cada 2 minutos) con deriva, rotación
 lenta, seeing variable, una nube que pasa, extinción, una variable y un asteroide que cruza el campo.
