@@ -220,7 +220,7 @@ void pm_radial_show(PmWin *w, double x, double y)
              "Fondo del anillo: %.6g ± %.4g (%d px)%s",
              pm_image_name(img), cx + 0.5, cy + 0.5, ok ? "" : " (sin centrar)",
              fwm, fm.beta, fm.amp, fm.sky, fm.rms, fwg, fg.amp, fg.rms,
-             sky, sig, ns, s > 0 ? "" : "\nPara ver segundos de arco: Analizar → Telescopio y cámara");
+             sky, sig, ns, s > 0 ? "" : "\nPara ver segundos de arco: Analizar → Telescopio, cámara y escala");
     gtk_label_set_text(GTK_LABEL(R.info), t);
     pm_log("radial", "file=%s x=%.3f y=%.3f fwhm_moffat=%.3f beta=%.3f fwhm_gauss=%.3f escala=%.4f",
            img->path ? img->path : "-", cx + 0.5, cy + 0.5, fm.fwhm, fm.beta, fg.fwhm, s);

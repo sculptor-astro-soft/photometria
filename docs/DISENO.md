@@ -1,7 +1,7 @@
 # Photometria — documento de diseño y lineamientos
 
 *Sculptor Astro Soft · procesamiento y fotometría de imágenes astronómicas · GPL v3 o posterior*
-*Versión del documento: 0.5 (1-dic-2026). Repo: github.com/sculptor-astro-soft/photometria*
+*Versión del documento: 0.6 (1-dic-2026). Repo: github.com/sculptor-astro-soft/photometria*
 
 ---
 
@@ -437,6 +437,11 @@ Las operaciones de esta versión todavía no pasan por la tabla de operaciones (
 - Un master ya armado (IMAGETYP «Master …») se usa tal cual.
 - Pendiente para más adelante: mapa de píxeles malos, corrección cosmética, flat-darks separados, optimización del escalado del dark.
 - Interfaz: el gráfico del corte se abre al soltar; la tabla de mediciones pasa a una ventana (F); panel derecho más angosto.
+
+### Estado de la 0.4 (1-dic-2026): seeing
+
+- **Medir seeing** (`core/seeing.c`): detección, descarte de saturadas (pico ≥ límite), SNR baja, borde, vecinas a menos de 4 FWHM, elipticidad alta, ajustes malos y atípicos (3 MAD); Moffat por estrella; perfil promedio normalizado en anillos de 0.25 px con ajuste de Moffat y gauss. Resultado principal: FWHM del perfil promedio. Por imagen o para todas las Light (FWHM en función de la hora). Marcas en la imagen, CSV, registro.
+- **Escala de placa** (`pm_arcsec_per_px`): WCS (CD/CDELT) → FOCALLEN·XPIXSZ, PIXSCALE, SECPIX → escala directa de la configuración → focal y píxel de la configuración. La app de astrometría escribirá el WCS, que pasa a ser la fuente preferida.
 
 ## 14. Decisiones pendientes
 

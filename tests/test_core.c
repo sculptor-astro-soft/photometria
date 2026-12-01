@@ -6,6 +6,7 @@
 #include "../core/align.h"
 #include "../core/bmp.h"
 #include "../core/calib.h"
+#include "../core/seeing.h"
 #include "../core/filter.h"
 #include "../core/profile.h"
 #include "../core/fits.h"
@@ -554,6 +555,53 @@ static void test_calib(void)
     pm_masters_free(&m);
 }
 
+static void add_moffat_star(PmImage *img, double cx, double cy, double amp, double alpha, double beta)
+{
+    int R = (int)(8 * alpha) + 3;
+    for (int y = (int)cy - R; y <= (int)cy + R; y++)
+        for (int x = (int)cx - R; x <= (int)cx + R; x++) {
+            if (x < 0 || y < 0 || x >= img->w || y >= img->h) continue;
+            double r = hypot(x + 0.5 - cx, y + 0.5 - cy);
+            img->data[(size_t)y * img->w + x] += (float)(amp * pow(1 + (r / alpha) * (r / alpha), -beta));
+        }
+}
+
+static void test_seeing(void)
+{
+    const int W = 600, H = 450;
+    double alpha = 2.2, beta = 3.0, fw = 2 * alpha * sqrt(pow(2, 1 / beta) - 1);
+    PmImage *img = pm_image_new(W, H, 1);
+    for (int i = 0; i < W * H; i++) img->data[i] = 800;
+    uint64_t keep = rng;
+    for (int k = 0; k < 90; k++)
+        add_moffat_star(img, 20 + (W - 40) * urand(), 20 + (H - 40) * urand(), 500 * pow(10, 1.6 * urand()), alpha, beta);
+    add_moffat_star(img, 300.2, 220.7, 90000, alpha, beta);          /* saturada */
+    add_moffat_star(img, 100.3, 100.2, 8000, alpha, beta);           /* doble cerrada */
+    add_moffat_star(img, 104.1, 101.0, 6000, alpha, beta);
+    rng = keep;
+    for (int i = 0; i < W * H; i++) {
+        double v = img->data[i];
+        v = (v * 1.5 + sqrt(v * 1.5) * gauss() + 7 * gauss()) / 1.5;
+        img->data[i] = (float)(v > 65535 ? 65535 : v);
+    }
+    PmSeeingParams p;
+    pm_seeing_defaults(&p);
+    p.gain = 1.5; p.rdnoise = 7;
+    PmSeeingResult r;
+    char msg[300];
+    CHECK(pm_seeing_measure(img, 0, &p, &r, msg, sizeof msg) == 0, "seeing: %s", msg);
+    CHECK(r.n_used >= 15, "%d estrellas usadas de %d", r.n_used, r.n_detected);
+    CHECK(fabs(r.fwhm_stack / fw - 1) < 0.03, "FWHM del perfil promedio %.3f (real %.3f)", r.fwhm_stack, fw);
+    CHECK(fabs(r.fwhm_median / fw - 1) < 0.04, "mediana de las estrellas %.3f ± %.3f", r.fwhm_median, r.fwhm_sd);
+    CHECK(r.count[PM_SEE_SATURATED] >= 1, "la saturada se descarta (%d)", r.count[PM_SEE_SATURATED]);
+    int dbl = 0;
+    for (int i = 0; i < r.nstars; i++)
+        if (hypot(r.stars[i].x - 100.3, r.stars[i].y - 100.2) < 2 && r.stars[i].status != PM_SEE_USED) dbl = 1;
+    CHECK(dbl, "la doble cerrada se descarta");
+    pm_seeing_free(&r);
+    pm_image_free(img);
+}
+
 int main(void)
 {
     snprintf(tmpdir, sizeof tmpdir, "/tmp/pm_test_%ld", (long)getpid());
@@ -568,6 +616,7 @@ int main(void)
     test_psf_fit();
     test_align();
     test_calib();
+    test_seeing();
     printf("%d comprobaciones, %d fallas\n", checks, fails);
     char cmd[300];
     snprintf(cmd, sizeof cmd, "rm -rf %s", tmpdir);

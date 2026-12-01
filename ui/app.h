@@ -10,11 +10,12 @@
 #include "../core/stats.h"
 #include "../core/stretch.h"
 
-#define PM_VERSION "0.3"
+#define PM_VERSION "0.4"
 
 /* Telescopio, cámara y punto cero (ui/config.c). */
 typedef struct {
     double focal_mm, aperture_mm, pixel_um;
+    double plate_scale;            /* ″/px escrita a mano (0 = calcular) */
     int    binning;
     double gain, rdnoise, saturation;
     int    prefer_header;          /* la cabecera manda sobre la configuración */
@@ -57,6 +58,10 @@ typedef struct PmWin {
     int        bw, bh, dirty;
     int        drag, drag_moved;     /* paneo con el mouse */
     double     drag_x, drag_y;
+    /* Estrellas de la última medición de seeing (para marcarlas). */
+    int        see_n;
+    float     *see_xy;               /* x, y, estado */
+    double     see_r;
     /* Línea de corte y rectángulo (coordenadas de imagen). */
     int        has_line;
     double     lx0, ly0, lx1, ly1;
@@ -179,6 +184,10 @@ void   pm_filter_dialog(int type);
 void   pm_align_dialog(void);
 void   pm_combine_dialog(void);
 PmWin *pm_open_image(PmImage *img, int preset);   /* imagen nueva en memoria */
+
+/* seeing.c */
+void   pm_seeing_dialog(void);
+extern int pm_show_seeing_marks;
 
 /* calibui.c */
 void   pm_calib_window(void);

@@ -254,6 +254,26 @@ static gboolean on_expose(GtkWidget *wd, GdkEventExpose *ev, PmWin *w)
         cairo_stroke(cr);
         cairo_set_dash(cr, NULL, 0, 0);
     }
+    if (w->see_n && pm_show_seeing_marks) {
+        double rr = MAX(3, w->see_r * w->view.zoom);
+        cairo_set_line_width(cr, 1);
+        for (int i = 0; i < w->see_n; i++) {
+            double sx, sy;
+            pm_image_to_view(w->doc->img, &w->view, w->see_xy[3 * i], w->see_xy[3 * i + 1], &sx, &sy);
+            if (sx < -20 || sy < -20 || sx > w->bw + 20 || sy > w->bh + 20) continue;
+            int used = w->see_xy[3 * i + 2] == 0;
+            if (A.night) cairo_set_source_rgba(cr, used ? 1 : 0.5, 0, 0, 0.9);
+            else if (used) cairo_set_source_rgba(cr, 0.2, 1, 0.3, 0.9);
+            else cairo_set_source_rgba(cr, 1, 0.3, 0.2, 0.7);
+            if (used) { cairo_arc(cr, sx, sy, rr, 0, 2 * M_PI); cairo_stroke(cr); }
+            else {
+                double q = MIN(rr, 4);
+                cairo_move_to(cr, sx - q, sy - q); cairo_line_to(cr, sx + q, sy + q);
+                cairo_move_to(cr, sx - q, sy + q); cairo_line_to(cr, sx + q, sy - q);
+                cairo_stroke(cr);
+            }
+        }
+    }
     if (w->has_mark) draw_aperture(cr, w, w->mark.x, w->mark.y, 1);
     if (w->cur_in) draw_aperture(cr, w, w->cur_x, w->cur_y, 0);
     cairo_destroy(cr);

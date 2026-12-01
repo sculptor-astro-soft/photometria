@@ -510,6 +510,7 @@ static const char *const keys_help[][2] = {
     { "Rueda sobre la lupa", "Más o menos píxeles en la lupa" },
     { "Ctrl+L / Ctrl+K", "Alinear / combinar imágenes" },
     { "Ctrl+B", "Calibración: bias, dark, flat y overscan" },
+    { "Ctrl+G", "Medir el seeing con todas las estrellas útiles" },
     { "F8 (Esc)", "Imagen a pantalla completa" },
     { "N  F12", "Visión nocturna" },
     { "F11", "Pantalla completa" },
@@ -1014,6 +1015,7 @@ static void act_align(GtkAction *a, gpointer d) { pm_align_dialog(); }
 static void act_combine(GtkAction *a, gpointer d) { pm_combine_dialog(); }
 static void act_camera(GtkAction *a, gpointer d) { pm_config_dialog(); }
 static void act_calib(GtkAction *a, gpointer d) { pm_calib_window(); }
+static void act_seeing(GtkAction *a, gpointer d) { pm_seeing_dialog(); }
 static void act_phot_table(GtkAction *a, gpointer d) { pm_phot_window(); }
 static void act_calzp(GtkAction *a, gpointer d) { pm_phot_calibrate_dialog(); }
 static void act_radial(GtkAction *a, gpointer d)
@@ -1065,6 +1067,7 @@ static const GtkActionEntry entries[] = {
     { "PhotTable", NULL, "_Tabla de mediciones", NULL, "Las mediciones fijadas con clic; calibrar ZP y exportar CSV (F)", G_CALLBACK(act_phot_table) },
     { "FilterMenu", NULL, "_Filtros", NULL, NULL, NULL },
     { "Align", NULL, "_Alinear imágenes…", "<control>L", "Alinear por estrellas, por un punto marcado, siguiendo un objeto o por centro de brillo (Ctrl+L)", G_CALLBACK(act_align) },
+    { "Seeing", NULL, "Medir _seeing…", "<control>G", "FWHM del perfil promedio de todas las estrellas útiles, en segundos de arco (Ctrl+G)", G_CALLBACK(act_seeing) },
     { "Combine", NULL, "_Combinar imágenes…", "<control>K", "Media, mediana, suma o sigma-clip de imágenes alineadas (Ctrl+K)", G_CALLBACK(act_combine) },
     { "FGauss", NULL, "_Gaussiano (paso bajo)…", NULL, NULL, G_CALLBACK(act_f_gauss) },
     { "FBox", NULL, "Media _móvil…", NULL, NULL, G_CALLBACK(act_f_box) },
@@ -1078,7 +1081,7 @@ static const GtkActionEntry entries[] = {
     { "FKernel", NULL, "_Kernel del usuario…", NULL, "Convolución con una matriz escrita a mano", G_CALLBACK(act_f_kernel) },
     { "Radial", NULL, "_Perfil radial en la mirilla", NULL, "Perfil radial con ajuste de Moffat y gauss (P)", G_CALLBACK(act_radial) },
     { "CalZP", NULL, "_Calibrar el punto cero…", NULL, "Magnitudes calibradas a partir de estrellas de catálogo", G_CALLBACK(act_calzp) },
-    { "Camera", NULL, "_Telescopio y cámara…", NULL, "Focal, píxel, ganancia, ruido de lectura: escala en segundos de arco", G_CALLBACK(act_camera) },
+    { "Camera", NULL, "_Telescopio, cámara y escala…", NULL, "Focal, píxel o escala directa en ″/px; ganancia, ruido de lectura, saturación", G_CALLBACK(act_camera) },
     { "HelpMenu", NULL, "Ay_uda", NULL, NULL, NULL },
     { "Open", GTK_STOCK_OPEN, "_Abrir…", "<control>O", "Abrir imágenes FITS o BMP (Ctrl+O)", G_CALLBACK(act_open) },
     { "Save", GTK_STOCK_SAVE_AS, "_Guardar como FITS…", "<control>S", "Guardar la imagen activa como FITS (Ctrl+S)", G_CALLBACK(act_save) },
@@ -1132,7 +1135,7 @@ static const char *ui_xml =
 "   <menuitem action='Calib'/>"
 "  </menu>"
 "  <menu action='ProcessMenu'>"
-"   <menuitem action='Align'/><menuitem action='Combine'/>"
+"   <menuitem action='Align'/><menuitem action='Combine'/><separator/><menuitem action='Seeing'/>"
 "  </menu>"
 "  <menu action='FilterMenu'>"
 "   <menuitem action='FGauss'/><menuitem action='FBox'/><menuitem action='FMedian'/>"

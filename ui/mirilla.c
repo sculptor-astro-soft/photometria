@@ -218,7 +218,7 @@ void pm_mirilla_update(PmWin *w)
         const char *src;
         double sc = pm_arcsec_per_px(img, &src);
         if (sc > 0) snprintf(t + n, sizeof t - (size_t)n, "\nEscala %.3f ″/px (%s) · apertura %.1f″", sc, src, p.r_ap * sc);
-        else snprintf(t + n, sizeof t - (size_t)n, "\nSin escala: Analizar → Telescopio y cámara");
+        else snprintf(t + n, sizeof t - (size_t)n, "\nSin escala: Analizar → Telescopio, cámara y escala");
         gtk_label_set_text(GTK_LABEL(M.noise), t);
     }
 
