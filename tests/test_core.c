@@ -13,6 +13,9 @@
 #include "../core/stdcal.h"
 #include "../core/airmass.h"
 #include "../core/platesolve.h"
+#include "../core/contour.h"
+#include "../core/comet.h"
+#include "../core/deconv.h"
 #include "../core/ag/wcs.h"
 #include "../core/filter.h"
 #include "../core/profile.h"
@@ -1008,6 +1011,110 @@ static void test_platesolve(void)
     pm_image_free(img);
 }
 
+static void test_contour_comet_deconv(void)
+{
+    /* Isofotas de una gaussiana: círculos de radio σ·sqrt(2·ln(A/L)). */
+    const int W = 120, H = 100;
+    PmImage *img = pm_image_new(W, H, 1);
+    double A = 10000, sg = 6, cx = 60.3, cy = 49.7;
+    for (int y = 0; y < H; y++)
+        for (int x = 0; x < W; x++) {
+            double dx = x + 0.5 - cx, dy = y + 0.5 - cy;
+            img->data[y * W + x] = (float)(100 + A * exp(-(dx * dx + dy * dy) / (2 * sg * sg)));
+        }
+    double lev[3] = { 100 + 1000, 100 + 3000, 100 + 8000 };
+    PmContours ct = { 0 };
+    CHECK(pm_contours(img, 0, 0, 0, W, H, lev, 3, &ct) == 0 && ct.n > 30, "isofotas: %d segmentos", ct.n);
+    double worst = 0;
+    for (int i = 0; i < ct.n; i++) {
+        double mx = 0.5 * (ct.xy[4 * i] + ct.xy[4 * i + 2]), my = 0.5 * (ct.xy[4 * i + 1] + ct.xy[4 * i + 3]);
+        double r = hypot(mx - cx, my - cy), rt = sg * sqrt(2 * log(A / (lev[ct.lev[i]] - 100)));
+        if (fabs(r - rt) > worst) worst = fabs(r - rt);
+    }
+    CHECK(worst < 0.15, "radio de las isofotas: error máximo %.3f px", worst);
+    pm_contours_free(&ct);
+    double lv[8];
+    CHECK(pm_contour_levels(100, 10, 10100, 3, 8, 1, lv) == 8 && fabs(lv[0] - 130) < 1e-9 && fabs(lv[7] - (100 + 9500)) < 1e-6 &&
+          fabs((lv[2] - 100) / (lv[1] - 100) - (lv[1] - 100) / (lv[0] - 100)) < 1e-9, "niveles logarítmicos");
+    PmImage *bands = pm_isophote_bands(img, lev, 3);
+    CHECK(bands && bands->data[(int)cy * W + (int)cx] == (float)lev[2] && bands->data[0] < lev[0], "bandas de isofotas");
+    pm_image_free(bands);
+    pm_image_free(img);
+
+    /* Coma 1/ρ con un chorro radial hacia +x: la división azimutal da ≈ 1
+     * fuera del chorro, y Larson-Sekanina realza el chorro y casi anula lo redondo. */
+    const int N = 160;
+    PmImage *cm = pm_image_new(N, N, 1);
+    double ox = 80.0, oy = 80.0;
+    for (int y = 0; y < N; y++)
+        for (int x = 0; x < N; x++) {
+            double dx = x + 0.5 - ox, dy = y + 0.5 - oy, r = hypot(dx, dy), th = atan2(dy, dx);
+            double v = 200 + 5000 / fmax(r, 1);
+            v += 2000 / fmax(r, 1) * exp(-th * th / (2 * 0.08 * 0.08));     /* chorro de ~5° hacia +x */
+            cm->data[y * N + x] = (float)v;
+        }
+    double bx = 78, by = 83;
+    pm_bright_center(cm, 0, &bx, &by, 8);
+    CHECK(hypot(bx - ox, by - oy) < 1.0, "centro de brillo (%.2f, %.2f)", bx, by);
+    PmImage *az = pm_azimuthal_div(cm, ox, oy, 200);
+    PmImage *rh = pm_radial_rho(cm, ox, oy, 200);
+    PmImage *ls = pm_larson_sekanina(cm, ox, oy, 0, 15);
+    CHECK(az && rh && ls, "filtros de cometas");
+    if (az && rh && ls) {
+        int pj = (int)oy, pjet = (int)(ox + 40), pback = (int)(ox - 40);   /* a 40 px: en el chorro y del lado opuesto */
+        double a_back = az->data[pj * N + pback], a_side = az->data[(int)(oy + 40) * N + (int)ox];
+        CHECK(fabs(a_back - 1) < 0.03 && fabs(a_side - 1) < 0.03 && az->data[pj * N + pjet] > 1.2,
+              "perfil azimutal: lejos del chorro %.3f y %.3f, en el chorro %.2f", a_back, a_side, az->data[pj * N + pjet]);
+        double r_a = rh->data[pj * N + pback], r_b = rh->data[(int)(oy + 25) * N + (int)ox];
+        CHECK(fabs(r_a - r_b) / r_b < 0.03, "1/ρ: coma uniforme (%.1f y %.1f)", r_a, r_b);
+        double l_jet = ls->data[pj * N + pjet], l_back = ls->data[pj * N + pback];
+        CHECK(l_jet > 20 * fabs(l_back) && l_jet > 50, "Larson-Sekanina: chorro %.1f, coma redonda %.2f", l_jet, l_back);
+    }
+    pm_image_free(az); pm_image_free(rh); pm_image_free(ls);
+    pm_image_free(cm);
+
+    /* FFT de ida y vuelta. */
+    float f[2 * 16 * 8], g[2 * 16 * 8];
+    for (int i = 0; i < 16 * 8; i++) { f[2 * i] = (float)gauss(); f[2 * i + 1] = 0; }
+    memcpy(g, f, sizeof f);
+    pm_fft2d(g, 16, 8, 0);
+    double dc = 0;
+    for (int i = 0; i < 16 * 8; i++) dc += f[2 * i];
+    pm_fft2d(g, 16, 8, 1);
+    double e = 0;
+    for (int i = 0; i < 2 * 16 * 8; i++) e = fmax(e, fabs(g[i] - f[i]));
+    CHECK(e < 1e-5, "FFT ida y vuelta: error %.2g", e);
+
+    /* Richardson-Lucy: una doble de 4 px borroneada con σ = 2 se separa, y el flujo se conserva. */
+    const int M = 64;
+    PmImage *db = pm_image_new(M, M, 1);
+    for (int i = 0; i < M * M; i++) db->data[i] = 100;
+    add_gauss_star(db, 30.0, 32.0, 50000, 2.0);
+    add_gauss_star(db, 34.0, 32.0, 50000, 2.0);
+    for (int i = 0; i < M * M; i++) db->data[i] += (float)(sqrt(db->data[i]) * 0.3 * gauss());
+    PmDeconvParams dp;
+    pm_deconv_defaults(&dp);
+    dp.fwhm = 2.0 * 2.35482;
+    dp.iterations = 60;
+    dp.bg = 100;
+    char msg[200];
+    PmImage *dc2 = pm_richardson_lucy(db, &dp, NULL, NULL, msg, sizeof msg);
+    CHECK(dc2 != NULL, "Richardson-Lucy: %s", dc2 ? "ok" : msg);
+    if (dc2) {
+        double mid0 = db->data[31 * M + 31] + db->data[31 * M + 32], pk0 = db->data[31 * M + 29] + db->data[31 * M + 30];
+        double mid1 = dc2->data[31 * M + 31] + dc2->data[31 * M + 32], pk1 = dc2->data[31 * M + 29] + dc2->data[31 * M + 30];
+        double f0 = 0, f1 = 0;
+        /* En una apertura de 12 px (en el fondo, la positividad rectifica el ruido y suma un poco). */
+        for (int y = 0; y < M; y++)
+            for (int x = 0; x < M; x++)
+                if (hypot(x + 0.5 - 32, y + 0.5 - 32) < 12) { f0 += db->data[y * M + x] - 100; f1 += dc2->data[y * M + x] - 100; }
+        CHECK(pk1 / mid1 > 1.3 * pk0 / mid0 && pk1 / mid1 > 1.2, "la doble se separa: pico/valle %.2f → %.2f", pk0 / mid0, pk1 / mid1);
+        CHECK(fabs(f1 - f0) / f0 < 0.02, "flujo de la doble conservado: %.0f → %.0f", f0, f1);
+    }
+    pm_image_free(dc2);
+    pm_image_free(db);
+}
+
 int main(void)
 {
     snprintf(tmpdir, sizeof tmpdir, "/tmp/pm_test_%ld", (long)getpid());
@@ -1028,6 +1135,7 @@ int main(void)
     test_limmag();
     test_stdcal();
     test_platesolve();
+    test_contour_comet_deconv();
     if (getenv("PM_KEEP")) printf("dir %s\n", tmpdir);
     printf("%d comprobaciones, %d fallas\n", checks, fails);
     char cmd[300];

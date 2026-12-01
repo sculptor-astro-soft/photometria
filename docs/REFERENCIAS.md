@@ -67,6 +67,10 @@ Referencias básicas de cada operación de Photometria: los métodos que se usan
 
 - Gaussiano, media, mediana, mínimo y máximo, paso alto, máscara de enfoque (*unsharp mask*), laplaciano y Sobel: Gonzalez & Woods.
 - **Kernels del usuario**: convolución directa 2D.
+- **Isofotas**: curvas de nivel por cuadrados marchantes (algoritmo bidimensional de Lorensen, W. E. & Cline, H. E. 1987, *Computer Graphics* 21, 163, «marching cubes»); forma de cada isofota por momentos de segundo orden, como en Bertin & Arnouts 1996.
+- **Filtros para cometas**: Larson, S. M. & Sekanina, Z. 1984, AJ 89, 571 (filtro de gradiente rotacional y radial); Samarasinha, N. H. & Larson, S. M. 2014, Icarus 239, 168 (técnicas de realce de imágenes de cometas: 1/ρ, división por el promedio azimutal y sus artefactos).
+- **Deconvolución de Richardson-Lucy**: Richardson, W. H. 1972, J. Opt. Soc. Am. 62, 55; Lucy, L. B. 1974, AJ 79, 745. Sobre sus límites (ruido, anillos, no conservación local del flujo): Starck & Murtagh 2006; Starck, J.-L., Pantin, E. & Murtagh, F. 2002, PASP 114, 1051.
+- **FFT** radix 2 (Cooley, J. W. & Tukey, J. W. 1965, Math. Comp. 19, 297).
 - **Wavelets à trous** (B3-spline), previstas: Starck & Murtagh 2006.
 
 ## Series, fotometría diferencial y curvas de luz

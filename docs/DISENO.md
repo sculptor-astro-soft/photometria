@@ -475,6 +475,13 @@ Las operaciones de esta versión todavía no pasan por la tabla de operaciones (
 - **Región con estadística** (`ui/region.c`): botón izquierdo arrastrado = rectángulo fijo con estadística en el panel Región; clic = borrarlo (si no hay región, el clic sigue fijando la medición). Paneo solo con el botón del medio o las flechas.
 - Decisión pendiente que esto adelanta: el núcleo común. Mientras no exista `sculptor-astro-core`, los arreglos se hacen en Astrographia y se vuelven a copiar a `core/ag/` (ver `core/ag/README`).
 
+### Estado de la 0.9 (1-dic-2026): isofotas, cometas y deconvolución
+
+- `core/contour.c`: cuadrados marchantes con resolución de puntos de silla por el promedio de la celda; niveles logarítmicos o lineales desde k·σ hasta el 95 % del pico; imagen en bandas. `ui/isophote.c`: ventana de isofotas (caja alrededor del centroide, fondo del anillo, forma de cada isofota por segundos momentos de los píxeles por encima del nivel: área, radio equivalente, e = 1 − b/a, ángulo desde +y hacia +x) y curvas sobre toda la imagen con suavizado gaussiano opcional.
+- `core/comet.c`: Larson-Sekanina simétrico B = 2A(r,θ) − A(r−Δr, θ−Δθ) − A(r−Δr, θ+Δθ) con interpolación bilineal; (A − fondo)·ρ; (A − fondo) / mediana por anillos de 0.5 px; centro de brillo (máximo suavizado 3×3 + centroide 5×5).
+- `core/deconv.c`: FFT 2D radix 2 propia (float, márgenes de al menos el radio de la PSF con el borde repetido); Richardson-Lucy con fondo, u ← u·Pᵀ⊛[d/(P⊛u + b)], positividad con piso 10⁻³σ. PSF gaussiana, Moffat o una estrella (caja con fondo restado por la mediana del borde). Memoria: unas 20 veces la imagen rellenada a potencia de 2.
+- Advertencias en los diálogos: Larson-Sekanina y RL generan artefactos y no sirven para medir.
+
 ## 14. Decisiones pendientes
 
 - Nombre del visor de campos tipo Aladin y de la app de astrometría (Astrographia es propuesta, no definitiva).

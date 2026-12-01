@@ -11,7 +11,7 @@
 #include "../core/stretch.h"
 #include "../core/calib.h"
 
-#define PM_VERSION "0.8"
+#define PM_VERSION "0.9"
 
 /* Telescopio, cámara y punto cero (ui/config.c). */
 typedef struct {
@@ -75,6 +75,9 @@ typedef struct PmWin {
     /* Región de estadística (arrastrar con el botón izquierdo). */
     int        has_srect;
     double     sx0, sy0, sx1, sy1;
+    /* Isofotas sobre la imagen. */
+    struct PmContours *iso;
+    int        iso_nl;
 } PmWin;
 
 enum { PM_TOOL_NONE = 0, PM_TOOL_LINE_NEW, PM_TOOL_LINE_P0, PM_TOOL_LINE_P1, PM_TOOL_LINE_MOVE,
@@ -205,6 +208,13 @@ void   pm_series_window(void);
 void   pm_limmag_window(void);
 void   pm_stdcal_window(void);
 void   pm_solve_dialog(void);
+void   pm_isophote_show(PmWin *w, double x, double y);
+void   pm_isophote_overlay_dialog(void);
+void   pm_isophote_draw(PmWin *w, cairo_t *cr);
+void   pm_isophote_forget(PmWin *w);
+void   pm_bands_dialog(void);
+void   pm_comet_dialog(int kind);
+void   pm_deconv_dialog(void);
 void   pm_solve_cli(const char *csv);
 void   pm_stdcal_load_args(char **a, int n);
 void   pm_help_refs(void);

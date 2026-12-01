@@ -503,6 +503,8 @@ static const char *const keys_help[][2] = {
     { "F", "Tabla de mediciones (calibrar ZP, exportar CSV)" },
     { "S", "Estadística de la imagen" },
     { "P", "Perfil radial de la estrella bajo el cursor (Moffat y gauss)" },
+    { "O", "Isofotas alrededor del cursor (forma, elipticidad y ángulo por nivel)" },
+    { "Mayús+O", "Isofotas sobre toda la imagen (o quitarlas)" },
     { "Botón derecho", "Menú: perfil radial, medir, gráfico 3D, corte" },
     { "Arrastrar con el botón derecho", "Trazar un corte de intensidad (los extremos se mueven con el izquierdo)" },
     { "Mayús + arrastrar botón derecho", "Gráfico 3D del rectángulo" },
@@ -966,6 +968,11 @@ static gboolean on_key(GtkWidget *wd, GdkEventKey *ev, gpointer d)
     case GDK_x: case GDK_X: act_max(NULL, NULL); return TRUE;
     case GDK_s: case GDK_S: act_stats(NULL, NULL); return TRUE;
     case GDK_p: case GDK_P: act_radial(NULL, NULL); return TRUE;
+    case GDK_o:
+        if (w->cur_in) pm_isophote_show(w, w->cur_x, w->cur_y);
+        else pm_status(1, "Poné el cursor sobre la estrella o el objeto y apretá O (Mayús+O: isofotas en toda la imagen).");
+        return TRUE;
+    case GDK_O: pm_isophote_overlay_dialog(); return TRUE;
     case GDK_Escape:
         if (A.image_only) {
             gtk_toggle_action_set_active(GTK_TOGGLE_ACTION(gtk_action_group_get_action(A.actions, "ImageOnly")), FALSE);
@@ -1049,6 +1056,12 @@ static void act_growth(GtkAction *a, gpointer d) { pm_growth_window(); }
 static void act_limmag(GtkAction *a, gpointer d) { pm_limmag_window(); }
 static void act_stdcal(GtkAction *a, gpointer d) { pm_stdcal_window(); }
 static void act_solve(GtkAction *a, gpointer d) { pm_solve_dialog(); }
+static void act_isov(GtkAction *a, gpointer d) { pm_isophote_overlay_dialog(); }
+static void act_bands(GtkAction *a, gpointer d) { pm_bands_dialog(); }
+static void act_ls(GtkAction *a, gpointer d) { pm_comet_dialog(0); }
+static void act_rho(GtkAction *a, gpointer d) { pm_comet_dialog(1); }
+static void act_az(GtkAction *a, gpointer d) { pm_comet_dialog(2); }
+static void act_rl(GtkAction *a, gpointer d) { pm_deconv_dialog(); }
 static void act_refs(GtkAction *a, gpointer d) { pm_help_refs(); }
 static void act_series(GtkAction *a, gpointer d) { pm_series_window(); }
 static void act_phot_table(GtkAction *a, gpointer d) { pm_phot_window(); }
@@ -1142,6 +1155,12 @@ static const GtkActionEntry entries[] = {
     { "Prev", NULL, "_Anterior", NULL, "Ventana anterior (Mayús+Tab)", G_CALLBACK(act_prev) },
     { "Keys", NULL, "_Teclas", "F1", "Lista de teclas (F1)", G_CALLBACK(act_keys) },
     { "Refs", NULL, "_Referencias y métodos", "<shift>F1", "Libros, artículos y nombres de los métodos de cada operación", G_CALLBACK(act_refs) },
+    { "IsoView", NULL, "_Isofotas sobre la imagen…", NULL, "Curvas de nivel en toda la imagen activa (Mayús+O)", G_CALLBACK(act_isov) },
+    { "FBands", NULL, "Isofotas en _bandas…", NULL, "Imagen en escalones de brillo (niveles logarítmicos o lineales)", G_CALLBACK(act_bands) },
+    { "FLS", NULL, "_Larson-Sekanina (gradiente rotacional)…", NULL, "Chorros y estructura de cometas alrededor del núcleo", G_CALLBACK(act_ls) },
+    { "FRho", NULL, "Normalización 1/_ρ…", NULL, "Multiplica por la distancia al núcleo (comas)", G_CALLBACK(act_rho) },
+    { "FAz", NULL, "División por el perfil _azimutal…", NULL, "Asimetrías de una coma respecto de su promedio por anillos", G_CALLBACK(act_az) },
+    { "FRL", NULL, "_Deconvolución Richardson-Lucy…", NULL, "Recuperar resolución con una PSF conocida (no para medir)", G_CALLBACK(act_rl) },
     { "Solve", NULL, "Resolver _placa (WCS)…", "<control>P", "Astrometría de la imagen con Gaia DR3 (reducción de Astrographia): agrega el WCS a la cabecera (Ctrl+P)", G_CALLBACK(act_solve) },
     { "StdCal", NULL, "Calibración fotométrica _estándar…", NULL, "Coeficientes de extinción, transformación y puntos cero con estándares: un campo a varias alturas o varios campos", G_CALLBACK(act_stdcal) },
     { "About", GTK_STOCK_ABOUT, "_Acerca de Photometria", NULL, NULL, G_CALLBACK(act_about) },
@@ -1165,7 +1184,7 @@ static const char *ui_xml =
 "  </menu>"
 "  <menu action='ViewMenu'>"
 "   <menuitem action='ZoomIn'/><menuitem action='ZoomOut'/><menuitem action='Fit'/><menuitem action='One'/>"
-"   <separator/><menuitem action='AutoStretch'/>"
+"   <separator/><menuitem action='AutoStretch'/><menuitem action='IsoView'/>"
 "   <separator/><menuitem action='Night'/><menuitem action='Classic'/><menuitem action='Panels'/><menuitem action='Fullscreen'/><menuitem action='ImageOnly'/>"
 "  </menu>"
 "  <menu action='AnalyzeMenu'>"
@@ -1183,6 +1202,9 @@ static const char *ui_xml =
 "   <menuitem action='FMin'/><menuitem action='FMax'/><separator/>"
 "   <menuitem action='FHigh'/><menuitem action='FUnsharp'/><menuitem action='FLaplace'/><menuitem action='FSobel'/>"
 "   <separator/><menuitem action='FKernel'/>"
+"   <separator/><menuitem action='FBands'/>"
+"   <separator/><menuitem action='FLS'/><menuitem action='FRho'/><menuitem action='FAz'/>"
+"   <separator/><menuitem action='FRL'/>"
 "  </menu>"
 "  <menu action='WindowMenu'>"
 "   <menuitem action='Cascade'/><menuitem action='Tile'/><menuitem action='TileH'/><menuitem action='TileV'/>"
