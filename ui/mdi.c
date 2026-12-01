@@ -35,6 +35,15 @@ static void apply_geometry(PmWin *w)
     gtk_widget_set_size_request(w->frame, w->w, w->shaded ? -1 : w->h);
 }
 
+void pm_win_set_shaded(PmWin *w, int on)
+{
+    on = !!on;
+    if (w->shaded == on) return;
+    w->shaded = on;
+    if (on) gtk_widget_hide(w->body); else gtk_widget_show(w->body);
+    apply_geometry(w);
+}
+
 void pm_win_set_title(PmWin *w)
 {
     char t[512];
@@ -270,11 +279,11 @@ PmWin *pm_win_new(PmDoc *doc)
     return w;
 }
 
-void pm_win_close(PmWin *w)
+static void win_close(PmWin *w, int force, int activate)
 {
     if (!w) return;
     PmDoc *doc = w->doc;
-    if (doc->img->modified && doc->nviews == 1) {
+    if (!force && doc->img->modified && doc->nviews == 1) {
         GtkWidget *d = gtk_message_dialog_new(GTK_WINDOW(A.window), GTK_DIALOG_MODAL,
             GTK_MESSAGE_QUESTION, GTK_BUTTONS_NONE,
             "«%s» tiene cambios sin guardar.", pm_image_name(doc->img));
@@ -290,6 +299,7 @@ void pm_win_close(PmWin *w)
     A.wins = g_list_remove(A.wins, w);
     if (A.active == w) A.active = NULL;
     pm_cut_forget(w);
+    pm_isophote_forget(w);
     gtk_widget_destroy(w->frame);
     g_free(w->buf);
     if (w->has_srect) pm_region_show(NULL);
@@ -303,8 +313,36 @@ void pm_win_close(PmWin *w)
         pm_session_refresh();
     }
     g_free(w);
+    if (!activate) return;
     if (A.wins) pm_win_activate(g_list_last(A.wins)->data);
     else pm_active_changed();
+}
+
+void pm_win_close(PmWin *w) { win_close(w, 0, 1); }
+
+/* Cierra todas las ventanas de una imagen (y la imagen). Con force no
+ * pregunta por cambios sin guardar: quien llama ya preguntó. */
+void pm_doc_close(PmDoc *doc, int force)
+{
+    if (!doc || !g_list_find(A.docs, doc)) return;
+    GList *ws = NULL;
+    for (GList *l = A.wins; l; l = l->next) if (((PmWin *)l->data)->doc == doc) ws = g_list_append(ws, l->data);
+    for (GList *l = ws; l; l = l->next) {
+        if (!force && !g_list_find(A.docs, doc)) break;
+        win_close(l->data, force, 0);
+    }
+    if (!ws) {   /* imagen sin ventanas */
+        pm_log("close", "file=%s", doc->img->path ? doc->img->path : "-");
+        A.docs = g_list_remove(A.docs, doc);
+        pm_image_free(doc->img);
+        g_free(doc->kind);
+        g_free(doc);
+        pm_session_refresh();
+    }
+    g_list_free(ws);
+    if (A.active && !g_list_find(A.wins, A.active)) A.active = NULL;
+    if (!A.active && A.wins) pm_win_activate(g_list_last(A.wins)->data);
+    else if (!A.wins) pm_active_changed();
 }
 
 void pm_mdi_maximize(PmWin *w, int on)

@@ -10,7 +10,7 @@ o BSD que tenga GTK 2.24. El núcleo (lectura FITS, estadística, fotometría) n
 
 ![Photometria 0.1](docs/captura.png)
 
-## Qué hace (versión 0.8)
+## Qué hace (versión 0.9)
 
 - **Abre FITS** de cualquier BITPIX (8, 16, 32, 64, −32, −64), con BZERO, BSCALE y BLANK. También abre FITS en color
   (NAXIS3 = 3) y **BMP** de 8, 24 y 32 bits, para secuencias planetarias. Un archivo truncado se lee igual: lo que
@@ -45,6 +45,38 @@ o BSD que tenga GTK 2.24. El núcleo (lectura FITS, estadística, fotometría) n
 - **Visión nocturna** (N o F12): rojo sobre negro en toda la ventana, incluida la imagen.
 - **Tema clásico Unix**, opcional.
 
+### Nuevo en la 0.9.1: menú de la sesión y panel derecho más angosto
+
+- **Clic derecho en un grupo de la sesión** (Light, Dark, Flat, Bias, Master) o en varias imágenes elegidas con
+  Ctrl o Mayús:
+  - **Mostrar**, **Minimizar** y **Dejar solo estas a la vista**.
+  - **Combinar en master bias / dark / flat**: arma el master con exactamente esas imágenes, con los parámetros de
+    la ventana de calibración, y lo abre como imagen nueva. Para el dark usa el master bias; para el flat, el bias y
+    el dark (los arma antes con lo que haya en la sesión).
+  - En las Light: **Calibrar…**, **Alinear…** y **Combinar (apilar)…**, con esas imágenes ya marcadas.
+  - **Guardar las modificadas en una carpeta…** (masters y calibradas sin guardar, en FITS de 32 bits flotante).
+  - **Cerrar** el grupo entero: pregunta una sola vez si hay cambios sin guardar.
+- **La región reemplaza a la apertura:** por defecto la mirilla muestra la medición de la apertura que sigue al
+  cursor; al arrastrar con el botón izquierdo, ese lugar pasa a la estadística del rectángulo, con **Copiar** y
+  **Exportar a texto…** (.txt con imagen, sección FITS, tamaño en ″, media, mediana, σ, mín, máx, fondo y
+  suma sobre el fondo). Un clic en la imagen o ✕ vuelve a la apertura.
+- Panel derecho unos 50 px más angosto: lupa, histograma y casillas más chicos.
+
+### Nuevo en la 0.9: isofotas, filtros para cometas y deconvolución
+
+- **Isofotas alrededor del cursor** (tecla O, o clic derecho → Isofotas): curvas de nivel de una caja alrededor de la
+  estrella, núcleo o galaxia, con niveles logarítmicos (igual paso en magnitudes) o lineales desde k·σ del fondo,
+  suavizado opcional y bandas de color. Para cada isofota: nivel sobre el fondo, área, radio equivalente,
+  elipticidad y ángulo de posición. Se exporta a PNG.
+- **Isofotas sobre la imagen** (Mayús+O, o Ver → Isofotas sobre la imagen): curvas de color sobre toda la imagen,
+  con suavizado gaussiano para que las débiles queden limpias.
+- **Filtros → Isofotas en bandas**: la imagen en escalones de brillo.
+- **Filtros → Larson-Sekanina** (gradiente rotacional y radial alrededor del núcleo), **Normalización 1/ρ** y
+  **División por el perfil azimutal**: para chorros, colas y asimetrías de cometas. El núcleo sale de la medición
+  fijada con clic o del centro de brillo.
+- **Filtros → Deconvolución de Richardson-Lucy** con FFT: PSF gaussiana, de Moffat o tomada de la estrella fijada
+  con clic. Sirve para ver detalle (planetas, Luna, dobles, núcleos); no para medir.
+
 ### Nuevo en la 0.8: WCS con la placa de Astrographia, y región con estadística
 
 **Analizar → Resolver placa (WCS)** (Ctrl+P) agrega el WCS a la cabecera con la reducción de placa de Astrographia
@@ -58,8 +90,8 @@ o BSD que tenga GTK 2.24. El núcleo (lectura FITS, estadística, fotometría) n
   referencia usadas y deja una línea HISTORY. Se puede resolver la imagen activa o todas las abiertas.
 - Con WCS, la mirilla muestra también α y δ, y la escala de placa sale del WCS.
 
-**Región con estadística:** arrastrar con el botón izquierdo dibuja un rectángulo, que queda fijo, y el panel
-**Región** del costado muestra su tamaño (en píxeles y en segundos o minutos de arco), media, mediana, σ, mínimo y
+**Región con estadística:** arrastrar con el botón izquierdo dibuja un rectángulo, que queda fijo, y la mirilla
+muestra (desde la 0.9.1, en lugar de los valores de la apertura) su tamaño (en píxeles y en segundos o minutos de arco), media, mediana, σ, mínimo y
 máximo, fondo con sigma-clip, la suma por encima del fondo y, en color, la media de R, G y B. Un clic lo borra. La
 imagen ya no se mueve al arrastrar con el izquierdo: se mueve con el botón del medio o con las flechas.
 
@@ -264,7 +296,7 @@ F1 muestra la lista completa. Las teclas de una letra no actúan mientras se esc
 | Ctrl+R | Serie de imágenes | X (en la serie) | Excluir el cuadro mostrado |
 | Ctrl+M | Magnitud límite | Mayús+F1 | Referencias y métodos |
 | Ctrl+P | Resolver placa (WCS) | Arrastrar (izq.) | Región con estadística; clic la borra |
-| Arrastrar (medio) | Mover la imagen | | |
+| Arrastrar (medio) | Mover la imagen | O / Mayús+O | Isofotas aquí / en toda la imagen |
 
 ## Pruebas
 
@@ -309,6 +341,10 @@ También se prueban:
 
 - la solución de placa: campo sintético con 400 estrellas de un catálogo CSV, girado 12°, con el centro de la
   cabecera corrido 3′; el centro sale a menos de 0,3″ y la escala a 0,002″/px.
+
+- isofotas de una gaussiana (radio con error < 0,15 px), niveles logarítmicos, bandas; filtros de cometa sobre una coma
+  1/ρ con un chorro (perfil azimutal ≈ 1 fuera del chorro, 1/ρ parejo, Larson-Sekanina realza el chorro y anula lo
+  redondo); FFT de ida y vuelta; Richardson-Lucy separa una doble de 4 px borroneada con σ = 2 y conserva su flujo.
 
 `tests/mkseries DIR [N]` genera una serie larga (120 cuadros por defecto, uno cada 2 minutos) con deriva, rotación
 lenta, seeing variable, una nube que pasa, extinción, una variable y un asteroide que cruza el campo.

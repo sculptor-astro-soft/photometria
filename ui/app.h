@@ -11,7 +11,7 @@
 #include "../core/stretch.h"
 #include "../core/calib.h"
 
-#define PM_VERSION "0.8"
+#define PM_VERSION "0.9.1"
 
 /* Telescopio, cámara y punto cero (ui/config.c). */
 typedef struct {
@@ -75,6 +75,9 @@ typedef struct PmWin {
     /* Región de estadística (arrastrar con el botón izquierdo). */
     int        has_srect;
     double     sx0, sy0, sx1, sy1;
+    /* Isofotas sobre la imagen. */
+    struct PmContours *iso;
+    int        iso_nl;
 } PmWin;
 
 enum { PM_TOOL_NONE = 0, PM_TOOL_LINE_NEW, PM_TOOL_LINE_P0, PM_TOOL_LINE_P1, PM_TOOL_LINE_MOVE,
@@ -127,8 +130,10 @@ int  pm_typing(void);
 /* mdi.c */
 PmWin *pm_win_new(PmDoc *doc);
 void   pm_win_close(PmWin *w);
+void   pm_doc_close(PmDoc *doc, int force);   /* todas sus ventanas; force: sin preguntar */
 void   pm_win_activate(PmWin *w);
 void   pm_win_set_title(PmWin *w);
+void   pm_win_set_shaded(PmWin *w, int on);
 void   pm_mdi_cascade(void);
 void   pm_mdi_tile(int mode);      /* 0 grilla, 1 horizontal, 2 vertical */
 void   pm_mdi_maximize(PmWin *w, int on);
@@ -161,6 +166,7 @@ GtkWidget *pm_region_new(void);
 void       pm_region_show(PmWin *w);   /* NULL o sin región: limpia */
 void   pm_mirilla_update(PmWin *w);
 void   pm_mirilla_params_changed(void);
+void   pm_mirilla_show_region(int on);   /* la región reemplaza a los valores de la apertura */
 
 /* headedit.c */
 GtkWidget *pm_headedit_new(void);
@@ -190,6 +196,7 @@ void   pm_context_menu(PmWin *w, GdkEventButton *ev);
 void   pm_filter_dialog(int type);
 void   pm_align_dialog(void);
 void   pm_combine_dialog(void);
+void   pm_process_preselect(GList *docs);   /* marca estas en el próximo Alinear/Combinar */
 PmWin *pm_open_image(PmImage *img, int preset);   /* imagen nueva en memoria */
 
 /* seeing.c */
@@ -199,12 +206,21 @@ extern int pm_show_seeing_marks;
 /* calibui.c */
 void   pm_calib_window(void);
 int    pm_calib_current(const PmMasters **m, PmCalibParams *p);
+void   pm_calib_make_master(int kind, GList *docs);   /* 0 bias, 1 dark, 2 flat */
+void   pm_calib_window_page(int page);               /* 3 = Light */
 void   pm_growth_window(void);
 double pm_growth_correction(const PmImage *img, double r);   /* Δm, o NaN si no hay curva de esa imagen */
 void   pm_series_window(void);
 void   pm_limmag_window(void);
 void   pm_stdcal_window(void);
 void   pm_solve_dialog(void);
+void   pm_isophote_show(PmWin *w, double x, double y);
+void   pm_isophote_overlay_dialog(void);
+void   pm_isophote_draw(PmWin *w, cairo_t *cr);
+void   pm_isophote_forget(PmWin *w);
+void   pm_bands_dialog(void);
+void   pm_comet_dialog(int kind);
+void   pm_deconv_dialog(void);
 void   pm_solve_cli(const char *csv);
 void   pm_stdcal_load_args(char **a, int n);
 void   pm_help_refs(void);
