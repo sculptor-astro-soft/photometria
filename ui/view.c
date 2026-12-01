@@ -269,6 +269,7 @@ static gboolean on_expose(GtkWidget *wd, GdkEventExpose *ev, PmWin *w)
         cairo_stroke(cr);
         cairo_set_dash(cr, NULL, 0, 0);
     }
+    pm_isophote_draw(w, cr);
     if (w->see_n && pm_show_seeing_marks) {
         double rr = MAX(3, w->see_r * w->view.zoom);
         cairo_set_line_width(cr, 1);

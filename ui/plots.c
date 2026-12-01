@@ -510,6 +510,7 @@ static Ctx ctx;
 static int ctx_ok(void) { return ctx.w && g_list_find(A.wins, ctx.w); }
 
 static void m_radial(GtkMenuItem *i, gpointer d) { if (ctx_ok()) pm_radial_show(ctx.w, ctx.x, ctx.y); }
+static void m_iso(GtkMenuItem *i, gpointer d) { if (ctx_ok()) pm_isophote_show(ctx.w, ctx.x, ctx.y); }
 static void m_measure(GtkMenuItem *i, gpointer d)
 {
     if (!ctx_ok()) return;
@@ -560,6 +561,7 @@ void pm_context_menu(PmWin *w, GdkEventButton *ev)
     GtkWidget *menu = gtk_menu_new();
     int in = w->cur_in;
     mitem(menu, "_Perfil radial de la estrella", G_CALLBACK(m_radial), in);
+    mitem(menu, "_Isofotas alrededor (O)", G_CALLBACK(m_iso), in);
     mitem(menu, "_Medir aquí (fijar)", G_CALLBACK(m_measure), in);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), gtk_separator_menu_item_new());
     mitem(menu, "Gráfico _3D alrededor (64×64)", G_CALLBACK(m_3d_here), in);

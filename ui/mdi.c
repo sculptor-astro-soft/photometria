@@ -290,6 +290,7 @@ void pm_win_close(PmWin *w)
     A.wins = g_list_remove(A.wins, w);
     if (A.active == w) A.active = NULL;
     pm_cut_forget(w);
+    pm_isophote_forget(w);
     gtk_widget_destroy(w->frame);
     g_free(w->buf);
     if (w->has_srect) pm_region_show(NULL);
