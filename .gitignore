@@ -5,3 +5,4 @@
 /tests/fuzz
 /tests/mkfield
 *.tmp[0-9]*
+tests/mkseries

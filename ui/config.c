@@ -44,6 +44,7 @@ void pm_config_load(void)
         GETD("telescopio", "focal_mm", c->focal_mm);
         GETD("telescopio", "apertura_mm", c->aperture_mm);
         GETD("camara", "pixel_um", c->pixel_um);
+        GETD("camara", "escala_arcsec_px", c->plate_scale);
         GETD("camara", "ganancia", c->gain);
         GETD("camara", "ruido_lectura", c->rdnoise);
         GETD("camara", "saturacion", c->saturation);
@@ -79,6 +80,7 @@ void pm_config_save(void)
     g_key_file_set_double(k, "telescopio", "focal_mm", c->focal_mm);
     g_key_file_set_double(k, "telescopio", "apertura_mm", c->aperture_mm);
     g_key_file_set_double(k, "camara", "pixel_um", c->pixel_um);
+    g_key_file_set_double(k, "camara", "escala_arcsec_px", c->plate_scale);
     g_key_file_set_integer(k, "camara", "binning", c->binning);
     g_key_file_set_double(k, "camara", "ganancia", c->gain);
     g_key_file_set_double(k, "camara", "ruido_lectura", c->rdnoise);
@@ -103,26 +105,46 @@ void pm_config_save(void)
     g_key_file_free(k);
 }
 
-/* Escala en ″/píxel: de la cabecera (FOCALLEN y XPIXSZ, convención MaxIm:
- * XPIXSZ ya incluye el binning) o de la configuración. 0 si no se sabe. */
+/* Escala en ″/píxel, en este orden:
+ *   1. WCS de la cabecera (CD1_1… o CDELT1/2): la más exacta, viene de una
+ *      reducción astrométrica.
+ *   2. FOCALLEN y XPIXSZ de la cabecera (convención MaxIm: XPIXSZ ya incluye
+ *      el binning), o PIXSCALE / SECPIX.
+ *   3. La escala escrita a mano en Telescopio, cámara y escala.
+ *   4. Focal y píxel de la configuración (por el binning de la imagen).
+ * Las dos primeras solo si está marcado "usar la cabecera". 0 si no se sabe. */
 double pm_arcsec_per_px(const PmImage *img, const char **source)
 {
-    double f, px, bin;
+    double f, px, bin, a, b, c, d;
     if (source) *source = NULL;
-    if (img && A.cfg.prefer_header && pm_header_get_double(img->hdr, "FOCALLEN", &f) && f > 0 &&
-        pm_header_get_double(img->hdr, "XPIXSZ", &px) && px > 0) {
-        if (source) *source = "cabecera";
-        return 206.264806 * px / f;
-    }
     if (img && A.cfg.prefer_header) {
-        double s;
-        if (pm_header_get_double(img->hdr, "PIXSCALE", &s) && s > 0) { if (source) *source = "cabecera"; return s; }
-        if (pm_header_get_double(img->hdr, "SECPIX", &s) && s > 0) { if (source) *source = "cabecera"; return s; }
+        if (pm_header_get_double(img->hdr, "CD1_1", &a) && pm_header_get_double(img->hdr, "CD2_2", &d)) {
+            b = c = 0;
+            pm_header_get_double(img->hdr, "CD1_2", &b);
+            pm_header_get_double(img->hdr, "CD2_1", &c);
+            double det = fabs(a * d - b * c);
+            if (det > 0) { if (source) *source = "WCS de la cabecera"; return sqrt(det) * 3600; }
+        }
+        if (pm_header_get_double(img->hdr, "CDELT1", &a) && pm_header_get_double(img->hdr, "CDELT2", &d) && a != 0 && d != 0) {
+            if (source) *source = "WCS de la cabecera";
+            return sqrt(fabs(a * d)) * 3600;
+        }
+        if (pm_header_get_double(img->hdr, "FOCALLEN", &f) && f > 0 && pm_header_get_double(img->hdr, "XPIXSZ", &px) && px > 0) {
+            if (source) *source = "FOCALLEN y XPIXSZ de la cabecera";
+            return 206.264806 * px / f;
+        }
+        double sc;
+        if (pm_header_get_double(img->hdr, "PIXSCALE", &sc) && sc > 0) { if (source) *source = "PIXSCALE de la cabecera"; return sc; }
+        if (pm_header_get_double(img->hdr, "SECPIX", &sc) && sc > 0) { if (source) *source = "SECPIX de la cabecera"; return sc; }
+    }
+    if (A.cfg.plate_scale > 0) {
+        if (source) *source = "escala escrita a mano";
+        return A.cfg.plate_scale;
     }
     if (A.cfg.focal_mm > 0 && A.cfg.pixel_um > 0) {
         bin = A.cfg.binning > 0 ? A.cfg.binning : 1;
         if (img && pm_header_get_double(img->hdr, "XBINNING", &f) && f >= 1) bin = f;
-        if (source) *source = "configuración";
+        if (source) *source = "focal y píxel de la configuración";
         return 206.264806 * A.cfg.pixel_um * bin / A.cfg.focal_mm;
     }
     return 0;
@@ -178,7 +200,7 @@ static GtkWidget *row_spin(GtkWidget *t, int row, const char *label, double lo, 
     return s;
 }
 
-static struct { GtkWidget *focal, *ap, *pix, *bin, *info; } D;
+static struct { GtkWidget *focal, *ap, *pix, *bin, *info, *scale; } D;
 
 static void update_info(GtkWidget *w, gpointer d)
 {
@@ -186,8 +208,12 @@ static void update_info(GtkWidget *w, gpointer d)
     double a = gtk_spin_button_get_value(GTK_SPIN_BUTTON(D.ap));
     double px = gtk_spin_button_get_value(GTK_SPIN_BUTTON(D.pix));
     double b = gtk_spin_button_get_value(GTK_SPIN_BUTTON(D.bin));
-    char t[300] = "Completá focal y tamaño de píxel para ver la escala.";
-    if (f > 0 && px > 0) {
+    double direct = gtk_spin_button_get_value(GTK_SPIN_BUTTON(D.scale));
+    char t[300] = "Completá focal y tamaño de píxel, o escribí la escala directamente.";
+    if (direct > 0) {
+        int n = snprintf(t, sizeof t, "Escala: %.3f ″/px (escrita a mano)", direct);
+        if (a > 0) snprintf(t + n, sizeof t - (size_t)n, "\n%.1f píxeles por disco de Rayleigh", 138.0 / a / direct);
+    } else if (f > 0 && px > 0) {
         double s = 206.264806 * px * b / f;
         int n = snprintf(t, sizeof t, "Escala: %.3f ″/px", s);
         if (a > 0) {
@@ -203,7 +229,7 @@ static void update_info(GtkWidget *w, gpointer d)
 void pm_config_dialog(void)
 {
     PmConfig *c = &A.cfg;
-    GtkWidget *dlg = gtk_dialog_new_with_buttons("Telescopio y cámara", GTK_WINDOW(A.window),
+    GtkWidget *dlg = gtk_dialog_new_with_buttons("Telescopio, cámara y escala", GTK_WINDOW(A.window),
         GTK_DIALOG_MODAL | GTK_DIALOG_DESTROY_WITH_PARENT,
         GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL, GTK_STOCK_OK, GTK_RESPONSE_OK, NULL);
     gtk_dialog_set_default_response(GTK_DIALOG(dlg), GTK_RESPONSE_OK);
@@ -229,6 +255,25 @@ void pm_config_dialog(void)
     gtk_container_add(GTK_CONTAINER(f2), t2);
     gtk_box_pack_start(GTK_BOX(vb), f2, FALSE, FALSE, 4);
 
+    GtkWidget *f3 = gtk_frame_new("Escala de placa");
+    GtkWidget *v3 = gtk_vbox_new(FALSE, 2);
+    gtk_container_set_border_width(GTK_CONTAINER(v3), 4);
+    GtkWidget *t3 = gtk_table_new(1, 3, FALSE);
+    D.scale = row_spin(t3, 0, "Escala directa", 0, 1000, 0.001, 4, c->plate_scale, "″/px",
+                       "0 = calcularla con la focal y el píxel. Útil si la medís con una astrometría o con una estrella doble conocida");
+    gtk_box_pack_start(GTK_BOX(v3), t3, FALSE, FALSE, 0);
+    GtkWidget *ord = gtk_label_new(NULL);
+    gtk_label_set_markup(GTK_LABEL(ord), "<small>Orden en que se busca la escala de cada imagen:\n"
+        "1. WCS de la cabecera (CD o CDELT, de una astrometría)\n"
+        "2. FOCALLEN y XPIXSZ, PIXSCALE o SECPIX de la cabecera\n"
+        "3. La escala directa de acá\n"
+        "4. Focal × píxel × binning de acá\n"
+        "(1 y 2 solo con «usar los valores de la cabecera» marcado)</small>");
+    gtk_misc_set_alignment(GTK_MISC(ord), 0, 0.5);
+    gtk_box_pack_start(GTK_BOX(v3), ord, FALSE, FALSE, 0);
+    gtk_container_add(GTK_CONTAINER(f3), v3);
+    gtk_box_pack_start(GTK_BOX(vb), f3, FALSE, FALSE, 4);
+
     GtkWidget *ph = gtk_check_button_new_with_label("Usar los valores de la cabecera FITS cuando estén (FOCALLEN, XPIXSZ, EGAIN, RDNOISE, SATURATE)");
     gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(ph), c->prefer_header);
     gtk_box_pack_start(GTK_BOX(vb), ph, FALSE, FALSE, 4);
@@ -239,6 +284,7 @@ void pm_config_dialog(void)
     g_signal_connect(D.ap, "value-changed", G_CALLBACK(update_info), NULL);
     g_signal_connect(D.pix, "value-changed", G_CALLBACK(update_info), NULL);
     g_signal_connect(D.bin, "value-changed", G_CALLBACK(update_info), NULL);
+    g_signal_connect(D.scale, "value-changed", G_CALLBACK(update_info), NULL);
     update_info(NULL, NULL);
 
     gtk_widget_show_all(dlg);
@@ -246,14 +292,15 @@ void pm_config_dialog(void)
         c->focal_mm = gtk_spin_button_get_value(GTK_SPIN_BUTTON(D.focal));
         c->aperture_mm = gtk_spin_button_get_value(GTK_SPIN_BUTTON(D.ap));
         c->pixel_um = gtk_spin_button_get_value(GTK_SPIN_BUTTON(D.pix));
+        c->plate_scale = gtk_spin_button_get_value(GTK_SPIN_BUTTON(D.scale));
         c->binning = gtk_spin_button_get_value_as_int(GTK_SPIN_BUTTON(D.bin));
         c->gain = gtk_spin_button_get_value(GTK_SPIN_BUTTON(gain));
         c->rdnoise = gtk_spin_button_get_value(GTK_SPIN_BUTTON(rn));
         c->saturation = gtk_spin_button_get_value(GTK_SPIN_BUTTON(sat));
         c->prefer_header = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(ph));
         pm_config_save();
-        pm_log("config", "focal=%.1f apertura=%.1f pixel=%.3f bin=%d gain=%.3f rn=%.2f sat=%.0f cabecera=%d",
-               c->focal_mm, c->aperture_mm, c->pixel_um, c->binning, c->gain, c->rdnoise, c->saturation, c->prefer_header);
+        pm_log("config", "escala=%.4f focal=%.1f apertura=%.1f pixel=%.3f bin=%d gain=%.3f rn=%.2f sat=%.0f cabecera=%d",
+               c->plate_scale, c->focal_mm, c->aperture_mm, c->pixel_um, c->binning, c->gain, c->rdnoise, c->saturation, c->prefer_header);
         pm_mirilla_update(A.active);
     }
     gtk_widget_destroy(dlg);

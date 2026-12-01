@@ -209,7 +209,7 @@ void pm_mirilla_update(PmWin *w)
     }
 
     {
-        char t[300];
+        char t[460];
         int n;
         if (p.gain > 0) n = snprintf(t, sizeof t, "Ruido: ecuación CCD · g = %.3g e⁻/ADU · R = %.3g e⁻ · t = %g s",
                                      p.gain, p.rdnoise, p.exptime > 0 ? p.exptime : 1);
@@ -217,8 +217,11 @@ void pm_mirilla_update(PmWin *w)
                           p.exptime > 0 ? "" : " · sin EXPTIME: t = 1 s");
         const char *src;
         double sc = pm_arcsec_per_px(img, &src);
-        if (sc > 0) snprintf(t + n, sizeof t - (size_t)n, "\nEscala %.3f ″/px (%s) · apertura %.1f″", sc, src, p.r_ap * sc);
-        else snprintf(t + n, sizeof t - (size_t)n, "\nSin escala: Analizar → Telescopio y cámara");
+        if (sc > 0) n += snprintf(t + n, sizeof t - (size_t)n, "\nEscala %.3f ″/px (%s) · apertura %.1f″", sc, src, p.r_ap * sc);
+        else n += snprintf(t + n, sizeof t - (size_t)n, "\nSin escala: Analizar → Telescopio, cámara y escala");
+        double corr = pm_growth_correction(img, p.r_ap);
+        if (isfinite(corr) && n < (int)sizeof t)
+            snprintf(t + n, sizeof t - (size_t)n, "\nCorrección de apertura %+.3f mag (pierde %.1f %%)", corr, 100 * (1 - pow(10, corr / 2.5)));
         gtk_label_set_text(GTK_LABEL(M.noise), t);
     }
 

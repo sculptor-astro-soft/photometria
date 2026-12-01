@@ -18,9 +18,9 @@ GTK_LIBS   := $(shell pkg-config --libs gtk+-2.0)
 
 APP  = photometria
 CORE = core/header.o core/image.o core/fits.o core/stats.o core/stretch.o \
-       core/phot.o core/bmp.o core/load.o core/filter.o core/profile.o core/align.o core/calib.o
+       core/phot.o core/bmp.o core/load.o core/filter.o core/profile.o core/align.o core/calib.o core/seeing.o core/growth.o core/series.o
 UI   = ui/main.o ui/app.o ui/mdi.o ui/view.o ui/histo.o ui/mirilla.o \
-       ui/headedit.o ui/export.o ui/cli.o ui/config.o ui/plot.o ui/plots.o ui/process.o ui/calibui.o
+       ui/headedit.o ui/export.o ui/cli.o ui/config.o ui/plot.o ui/plots.o ui/process.o ui/calibui.o ui/seeing.o ui/growth.o ui/series.o
 
 all: $(APP)
 
@@ -53,7 +53,7 @@ install: $(APP)
 	install -Dm644 README.md $(DESTDIR)$(PREFIX)/share/doc/photometria/README.md
 
 clean:
-	rm -f $(APP) core/*.o ui/*.o tests/test_core tests/test_core_asan tests/fuzz tests/mkfield
+	rm -f $(APP) core/*.o ui/*.o tests/test_core tests/test_core_asan tests/fuzz tests/mkfield tests/mkseries
 
 
 fuzz:
@@ -65,3 +65,6 @@ fuzz:
 
 tests/mkfield: tests/mkfield.c $(CORE:.o=.c) core/*.h
 	$(CC) $(CFLAGS) -o $@ tests/mkfield.c $(CORE:.o=.c) $(LDLIBS)
+
+tests/mkseries: tests/mkseries.c $(CORE:.o=.c) core/*.h
+	$(CC) $(CFLAGS) -o $@ tests/mkseries.c $(CORE:.o=.c) $(LDLIBS)

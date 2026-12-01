@@ -10,7 +10,7 @@ o BSD que tenga GTK 2.24. El núcleo (lectura FITS, estadística, fotometría) n
 
 ![Photometria 0.1](docs/captura.png)
 
-## Qué hace (versión 0.3)
+## Qué hace (versión 0.5)
 
 - **Abre FITS** de cualquier BITPIX (8, 16, 32, 64, −32, −64), con BZERO, BSCALE y BLANK. También abre FITS en color
   (NAXIS3 = 3) y **BMP** de 8, 24 y 32 bits, para secuencias planetarias. Un archivo truncado se lee igual: lo que
@@ -44,6 +44,51 @@ o BSD que tenga GTK 2.24. El núcleo (lectura FITS, estadística, fotometría) n
   `~/.local/share/photometria/logs/AAAA-MM-DD.log`.
 - **Visión nocturna** (N o F12): rojo sobre negro en toda la ventana, incluida la imagen.
 - **Tema clásico Unix**, opcional.
+
+### Nuevo en la 0.5: series largas y curva de crecimiento
+
+**Procesar → Serie de imágenes** (Ctrl+R), o `photometria --serie *.fits`:
+
+- Maneja 100 o 200 cuadros sin cargarlos: al agregarlos se leen solo las cabeceras y se ordenan por hora.
+- **Analizar** lee cada cuadro una vez (calibrado al vuelo con los masters de la ventana de calibración, si se
+  marca) y anota: estrellas emparejadas con la referencia y rms del alineado, FWHM, fondo y **transparencia
+  relativa** (para ver nubes). La transformación a la referencia se guarda, pero **no se remuestrea**: la fotometría
+  se va a hacer sobre los píxeles originales de cada cuadro.
+- Película de miniaturas (alineadas solo para mirar), gráficos de FWHM, transparencia, fondo y masa de aire en el
+  tiempo, exclusión de cuadros (casilla, tecla X o «Excluir malos»), abrir un cuadro completo o uno de cada N.
+- La serie se guarda en un archivo `.pmseries` y la tabla se exporta a CSV.
+
+**Procesar → Curva de crecimiento** (Ctrl+U): con las estrellas aisladas de la imagen activa calcula qué fracción
+del flujo entra en cada radio de apertura, la pérdida y la **corrección de apertura** Δm a 1, 1,5, 2, 2,5, 3 y
+4 FWHM, y el radio que maximiza la SNR para estrellas típicas y débiles. El radio elegido pasa a la mirilla, que
+muestra la corrección mientras se mide sobre esa imagen.
+
+### Nuevo en la 0.4: seeing y escala de placa
+
+**Procesar → Medir seeing** (Ctrl+G):
+
+- Detecta todas las estrellas y descarta:
+  - las saturadas o no lineales (pico mayor que el límite, 42 000 ADU por defecto);
+  - las de SNR baja (50 por defecto);
+  - las del borde;
+  - las que tienen vecinas cerca;
+  - las alargadas (dobles, galaxias, estrellas movidas).
+- Ajusta una Moffat a cada estrella que queda, promedia sus perfiles radiales normalizados en anillos de 0,25 px y
+  ajusta una Moffat (y una gaussiana) al **perfil promedio**.
+- Informa el **FWHM del perfil promedio** en segundos de arco, la mediana y la dispersión de las estrellas, y β.
+- Se mide en la imagen activa o en todas las Light abiertas, con un gráfico de **FWHM en el tiempo**.
+- Las estrellas usadas se marcan en verde y las descartadas en rojo. Los resultados se exportan a CSV.
+- Con la abertura configurada, muestra el FWHM de difracción y el seeing descontándolo en cuadratura (aproximado).
+- Avisa si la imagen está submuestreada (FWHM menor que 2 px).
+
+**Escala de placa:** está en *Analizar → Telescopio, cámara y escala*. Se busca en este orden:
+
+1. WCS de la cabecera (CD o CDELT, de una astrometría).
+2. FOCALLEN y XPIXSZ, PIXSCALE o SECPIX de la cabecera.
+3. Una **escala directa en ″/px** escrita a mano.
+4. Focal × píxel × binning de la configuración.
+
+El diálogo de seeing muestra qué escala se va a usar y de dónde sale.
 
 ### Nuevo en la 0.3: calibración
 
@@ -156,6 +201,8 @@ F1 muestra la lista completa. Las teclas de una letra no actúan mientras se esc
 | P | Perfil radial | F8 | Imagen a pantalla completa |
 | Ctrl+L / Ctrl+K | Alinear, combinar | Rueda en la lupa | Zoom de la lupa |
 | Ctrl+B | Calibración | F | Tabla de mediciones |
+| Ctrl+G | Medir seeing | Ctrl+U | Curva de crecimiento |
+| Ctrl+R | Serie de imágenes | X (en la serie) | Excluir el cuadro mostrado |
 
 ## Pruebas
 
@@ -181,7 +228,16 @@ También se prueban:
 - la combinación;
 - la calibración con cuadros sintéticos: overscan que deriva entre cuadros, patrón fijo de bias, corriente oscura
   con un píxel caliente y viñeteo. Se recupera la señal con un error relativo menor a 10⁻⁴, línea por línea o con
-  polinomio. También se prueban el caso sin bias (dark con bias incluido) y el rechazo de tamaños distintos.
+  polinomio. También se prueban el caso sin bias (dark con bias incluido) y el rechazo de tamaños distintos;
+- el seeing, sobre un campo de estrellas Moffat con una saturada y una doble cerrada: FWHM del perfil promedio con
+  error menor al 3 %;
+- la curva de crecimiento, contra la fracción encerrada analítica de una gaussiana integrada en el píxel (error
+  menor a 0,02), y el radio de SNR máxima;
+- la serie: ocho cuadros con deriva, rotación, seeing que empeora y uno con nubes; transformaciones con error menor
+  a 0,1 px, transparencia 0,5 ± 0,05 en el nublado, orden por hora y guardar/abrir la lista.
+
+`tests/mkseries DIR [N]` genera una serie larga (120 cuadros por defecto, uno cada 2 minutos) con deriva, rotación
+lenta, seeing variable, una nube que pasa, extinción, una variable y un asteroide que cruza el campo.
 
 `tests/mkfield DIR` genera imágenes de prueba:
 

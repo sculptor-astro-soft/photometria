@@ -753,3 +753,15 @@ void pm_calib_window(void)
     gtk_widget_show(K.win);
     gtk_window_present(GTK_WINDOW(K.win));
 }
+
+/* Para la serie: masters y parámetros actuales de la ventana de calibración.
+ * Devuelve 0 si hay algo con qué calibrar; −1 si no hay nada configurado. */
+int pm_calib_current(const PmMasters **m, PmCalibParams *p)
+{
+    if (!K.win) return -1;
+    if (read_params(p)) return -1;
+    if (ensure_masters()) return -1;
+    if (!K.m.bias && !K.m.dark && !K.m.flat && p->os_mode == PM_OS_OFF) return -1;
+    *m = &K.m;
+    return 0;
+}
