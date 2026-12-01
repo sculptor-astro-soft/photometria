@@ -1,0 +1,224 @@
+/* Photometria — editor de la cabecera FITS.
+ * Copyright (C) 2026 Sculptor Astro Soft. GPL v3 o posterior.
+ *
+ * Se edita una copia; "Aplicar" valida y la pasa a la imagen (que queda
+ * marcada como modificada). Las tarjetas estructurales (BITPIX, NAXIS...)
+ * no se muestran: las regenera el escritor al guardar. */
+#include "app.h"
+#include "../core/load.h"
+
+#include <ctype.h>
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
+
+enum { C_KEY, C_VAL, C_COM, C_STR, C_N };
+
+static struct {
+    GtkWidget *tree, *info, *apply, *revert;
+    GtkListStore *store;
+    PmWin *win;
+    int dirty;
+} E;
+
+static void set_dirty(int d)
+{
+    E.dirty = d;
+    gtk_widget_set_sensitive(E.apply, d);
+    gtk_widget_set_sensitive(E.revert, d);
+}
+
+void pm_headedit_load(PmWin *w)
+{
+    E.win = w;
+    gtk_list_store_clear(E.store);
+    set_dirty(0);
+    if (!w) {
+        gtk_label_set_text(GTK_LABEL(E.info), "Sin imagen");
+        return;
+    }
+    PmImage *img = w->doc->img;
+    char info[200];
+    snprintf(info, sizeof info, "%s · BITPIX %d · %d×%d%s · %d tarjetas",
+             pm_image_name(img), img->src_bitpix, img->w, img->h,
+             img->nchan == 3 ? "×3" : "", img->hdr->n);
+    gtk_label_set_text(GTK_LABEL(E.info), info);
+    for (int i = 0; i < img->hdr->n; i++) {
+        char key[9], val[80], com[80];
+        int is_str = 0;
+        int hasv = pm_card_parse(img->hdr->cards[i].card, key, val, sizeof val, com, sizeof com, &is_str);
+        GtkTreeIter it;
+        gtk_list_store_append(E.store, &it);
+        gtk_list_store_set(E.store, &it, C_KEY, key, C_VAL, hasv ? val : "", C_COM, com,
+                           C_STR, is_str, -1);
+    }
+}
+
+static void on_edited(GtkCellRendererText *cell, char *path, char *text, gpointer col)
+{
+    GtkTreeIter it;
+    if (!gtk_tree_model_get_iter_from_string(GTK_TREE_MODEL(E.store), &it, path)) return;
+    int c = GPOINTER_TO_INT(col);
+    if (c == C_KEY) {
+        char k[16];
+        int n = 0;
+        for (const char *p = text; *p && n < 8; p++) if (!isspace((unsigned char)*p)) k[n++] = (char)toupper((unsigned char)*p);
+        k[n] = '\0';
+        gtk_list_store_set(E.store, &it, C_KEY, k, -1);
+    } else {
+        gtk_list_store_set(E.store, &it, c, text, -1);
+    }
+    set_dirty(1);
+}
+
+static void on_add(GtkButton *b, gpointer d)
+{
+    if (!E.win) return;
+    GtkTreeIter it, sel;
+    GtkTreeSelection *s = gtk_tree_view_get_selection(GTK_TREE_VIEW(E.tree));
+    if (gtk_tree_selection_get_selected(s, NULL, &sel))
+        gtk_list_store_insert_after(E.store, &it, &sel);
+    else gtk_list_store_append(E.store, &it);
+    gtk_list_store_set(E.store, &it, C_KEY, "NUEVA", C_VAL, "", C_COM, "", C_STR, FALSE, -1);
+    GtkTreePath *p = gtk_tree_model_get_path(GTK_TREE_MODEL(E.store), &it);
+    gtk_tree_view_set_cursor(GTK_TREE_VIEW(E.tree), p, gtk_tree_view_get_column(GTK_TREE_VIEW(E.tree), 0), TRUE);
+    gtk_tree_path_free(p);
+    set_dirty(1);
+}
+
+static void on_del(GtkButton *b, gpointer d)
+{
+    GtkTreeIter it;
+    GtkTreeSelection *s = gtk_tree_view_get_selection(GTK_TREE_VIEW(E.tree));
+    if (gtk_tree_selection_get_selected(s, NULL, &it)) {
+        gtk_list_store_remove(E.store, &it);
+        set_dirty(1);
+    }
+}
+
+static void on_revert(GtkButton *b, gpointer d) { pm_headedit_load(E.win); }
+
+/* ¿El texto es un número o un lógico FITS? */
+static int looks_numeric(const char *v)
+{
+    while (*v == ' ') v++;
+    if (!*v) return 0;
+    if ((v[0] == 'T' || v[0] == 'F') && v[1] == '\0') return 1;
+    char *end;
+    strtod(v, &end);
+    while (*end == ' ') end++;
+    return *end == '\0';
+}
+
+static void on_apply(GtkButton *b, gpointer d)
+{
+    if (!E.win || !g_list_find(A.wins, E.win)) return;
+    PmImage *img = E.win->doc->img;
+    PmHeader *h = pm_header_new();
+    GtkTreeIter it;
+    gboolean ok = gtk_tree_model_get_iter_first(GTK_TREE_MODEL(E.store), &it);
+    int line = 0;
+    while (ok) {
+        char *key, *val, *com;
+        gboolean was_str;
+        line++;
+        gtk_tree_model_get(GTK_TREE_MODEL(E.store), &it, C_KEY, &key, C_VAL, &val, C_COM, &com, C_STR, &was_str, -1);
+        char card[PM_CARD_LEN + 1];
+        int bad = 0;
+        if (key[0] && !pm_key_valid(key)) bad = 1;
+        else if (key[0] && pm_key_structural(key)) bad = 2;
+        if (bad) {
+            pm_message(GTK_MESSAGE_ERROR, bad == 1 ?
+                "Renglón %d: «%s» no es una palabra clave FITS válida (hasta 8 caracteres: A-Z, 0-9, - y _)." :
+                "Renglón %d: «%s» la escribe el programa al guardar; no se puede editar.", line, key);
+            g_free(key); g_free(val); g_free(com);
+            pm_header_free(h);
+            return;
+        }
+        if (!key[0] || !strcmp(key, "COMMENT") || !strcmp(key, "HISTORY"))
+            pm_card_make(card, key, NULL, 0, com[0] ? com : val);
+        else {
+            /* Una cadena sigue siendo cadena; un valor nuevo o numérico es
+             * número o lógico si lo parece y cadena si no. */
+            int is_str = was_str || !looks_numeric(val);
+            pm_card_make(card, key, val, is_str, com);
+        }
+        pm_header_append_card(h, card);
+        g_free(key); g_free(val); g_free(com);
+        ok = gtk_tree_model_iter_next(GTK_TREE_MODEL(E.store), &it);
+    }
+    int before = img->hdr->n;
+    pm_header_free(img->hdr);
+    img->hdr = h;
+    img->modified = 1;
+    pm_log("header.edit", "file=%s cards=%d->%d", img->path ? img->path : "-", before, h->n);
+    for (GList *l = A.wins; l; l = l->next)
+        if (((PmWin *)l->data)->doc == E.win->doc) pm_win_set_title(l->data);
+    g_free(E.win->doc->kind);
+    E.win->doc->kind = g_strdup(pm_image_kind(img));
+    pm_session_refresh();
+    pm_headedit_load(E.win);
+    pm_mirilla_update(A.active);
+    pm_status(1, "Cabecera actualizada. Se escribe al guardar (Ctrl+S).");
+}
+
+static GtkTreeViewColumn *col(const char *title, int c, int width)
+{
+    GtkCellRenderer *r = gtk_cell_renderer_text_new();
+    g_object_set(r, "editable", TRUE, NULL);
+    g_signal_connect(r, "edited", G_CALLBACK(on_edited), GINT_TO_POINTER(c));
+    GtkTreeViewColumn *tc = gtk_tree_view_column_new_with_attributes(title, r, "text", c, NULL);
+    gtk_tree_view_column_set_resizable(tc, TRUE);
+    gtk_tree_view_column_set_sizing(tc, GTK_TREE_VIEW_COLUMN_FIXED);
+    gtk_tree_view_column_set_fixed_width(tc, width);
+    return tc;
+}
+
+GtkWidget *pm_headedit_new(void)
+{
+    memset(&E, 0, sizeof E);
+    GtkWidget *vb = gtk_vbox_new(FALSE, 3);
+    gtk_container_set_border_width(GTK_CONTAINER(vb), 3);
+    E.info = gtk_label_new("Sin imagen");
+    gtk_misc_set_alignment(GTK_MISC(E.info), 0, 0.5);
+    gtk_label_set_ellipsize(GTK_LABEL(E.info), PANGO_ELLIPSIZE_END);
+    gtk_box_pack_start(GTK_BOX(vb), E.info, FALSE, FALSE, 0);
+
+    E.store = gtk_list_store_new(C_N, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_BOOLEAN);
+    E.tree = gtk_tree_view_new_with_model(GTK_TREE_MODEL(E.store));
+    gtk_tree_view_set_rules_hint(GTK_TREE_VIEW(E.tree), TRUE);
+    gtk_tree_view_set_enable_search(GTK_TREE_VIEW(E.tree), TRUE);
+    gtk_tree_view_set_search_column(GTK_TREE_VIEW(E.tree), C_KEY);
+    gtk_tree_view_append_column(GTK_TREE_VIEW(E.tree), col("Clave", C_KEY, 74));
+    gtk_tree_view_append_column(GTK_TREE_VIEW(E.tree), col("Valor", C_VAL, 130));
+    gtk_tree_view_append_column(GTK_TREE_VIEW(E.tree), col("Comentario", C_COM, 200));
+    {
+        PangoFontDescription *fd = pango_font_description_from_string("Monospace 8");
+        gtk_widget_modify_font(E.tree, fd);
+        pango_font_description_free(fd);
+    }
+    GtkWidget *sw = gtk_scrolled_window_new(NULL, NULL);
+    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(sw), GTK_POLICY_AUTOMATIC, GTK_POLICY_AUTOMATIC);
+    gtk_scrolled_window_set_shadow_type(GTK_SCROLLED_WINDOW(sw), GTK_SHADOW_IN);
+    gtk_container_add(GTK_CONTAINER(sw), E.tree);
+    gtk_box_pack_start(GTK_BOX(vb), sw, TRUE, TRUE, 0);
+
+    GtkWidget *bb = gtk_hbox_new(FALSE, 4);
+    GtkWidget *add = gtk_button_new_with_label("Agregar");
+    GtkWidget *del = gtk_button_new_with_label("Borrar");
+    E.revert = gtk_button_new_with_label("Deshacer");
+    E.apply = gtk_button_new_with_label("Aplicar");
+    gtk_widget_set_tooltip_text(add, "Agregar una tarjeta debajo de la seleccionada");
+    gtk_widget_set_tooltip_text(E.apply, "Validar y pasar los cambios a la imagen (se escriben al guardar)");
+    g_signal_connect(add, "clicked", G_CALLBACK(on_add), NULL);
+    g_signal_connect(del, "clicked", G_CALLBACK(on_del), NULL);
+    g_signal_connect(E.revert, "clicked", G_CALLBACK(on_revert), NULL);
+    g_signal_connect(E.apply, "clicked", G_CALLBACK(on_apply), NULL);
+    gtk_box_pack_start(GTK_BOX(bb), add, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(bb), del, FALSE, FALSE, 0);
+    gtk_box_pack_end(GTK_BOX(bb), E.apply, FALSE, FALSE, 0);
+    gtk_box_pack_end(GTK_BOX(bb), E.revert, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(vb), bb, FALSE, FALSE, 0);
+    set_dirty(0);
+    return vb;
+}
