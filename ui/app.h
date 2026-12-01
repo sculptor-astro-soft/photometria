@@ -11,7 +11,7 @@
 #include "../core/stretch.h"
 #include "../core/calib.h"
 
-#define PM_VERSION "0.5"
+#define PM_VERSION "0.6"
 
 /* Telescopio, cámara y punto cero (ui/config.c). */
 typedef struct {
@@ -196,6 +196,8 @@ int    pm_calib_current(const PmMasters **m, PmCalibParams *p);
 void   pm_growth_window(void);
 double pm_growth_correction(const PmImage *img, double r);   /* Δm, o NaN si no hay curva de esa imagen */
 void   pm_series_window(void);
+void   pm_limmag_window(void);
+int    pm_phot_cal_stars(const PmImage *img, double *xym, int max);
 void   pm_series_add_paths(char **paths, int n, int analyze_now);
 void   pm_phot_window(void);
 

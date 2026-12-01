@@ -9,6 +9,7 @@
 #include "../core/seeing.h"
 #include "../core/growth.h"
 #include "../core/series.h"
+#include "../core/limmag.h"
 #include "../core/filter.h"
 #include "../core/profile.h"
 #include "../core/fits.h"
@@ -706,6 +707,102 @@ static void test_series(void)
     pm_series_free(&s);
 }
 
+static void test_limmag(void)
+{
+    /* Campo con función de luminosidad N(m) ∝ 10^(0.35 m) entre m = 9 y 19,
+     * ZP verdadero 21.3 (F/t = 10^(−0.4 (m − ZP))), t = 60 s, ruido de Poisson
+     * y de lectura. Se calibra con tres estrellas y se compara con la
+     * completitud verdadera (fracción de las inyectadas que se recuperan). */
+    const int W = 900, H = 700, NS = 3000;
+    const double ZP = 21.3, T = 60, sig = 1.3, sl = 0.35;
+    PmImage *img = pm_image_new(W, H, 1);
+    pm_header_set_double(img->hdr, "EXPTIME", T, NULL);
+    pm_header_set_double(img->hdr, "GAIN", 1.5, NULL);
+    pm_header_set_double(img->hdr, "RDNOISE", 6, NULL);
+    for (int i = 0; i < W * H; i++) img->data[i] = 600;
+    double *mx = malloc(sizeof(double) * NS), *my = malloc(sizeof(double) * NS), *mm = malloc(sizeof(double) * NS);
+    double a = pow(10, sl * 9), b = pow(10, sl * 19);
+    for (int k = 0; k < NS; k++) {
+        mx[k] = 15 + (W - 30) * urand();
+        my[k] = 15 + (H - 30) * urand();
+        mm[k] = log10(a + (b - a) * urand()) / sl;      /* muestreo de la ley de potencias */
+        add_gauss_star(img, mx[k], my[k], T * pow(10, -0.4 * (mm[k] - ZP)), sig);
+    }
+    for (int i = 0; i < W * H; i++) {
+        double v = img->data[i];
+        img->data[i] = (float)(v + sqrt(v / 1.5) * gauss() + 6 / 1.5 * gauss());
+    }
+    /* Dos estrellas saturadas (cima plana en 60000 ADU), sin límite configurado. */
+    add_gauss_star(img, 300.3, 200.6, 4e7, sig);
+    add_gauss_star(img, 640.8, 480.1, 2e7, sig);
+    for (int i = 0; i < W * H; i++) if (img->data[i] > 60000) img->data[i] = 60000;
+    /* Tres estrellas de calibración: las más brillantes que no saturan (no hay saturación acá). */
+    PmLimCal cal[80];
+    int nc = 0;
+    for (int k = 0; k < NS && nc < 3; k++)
+        if (mm[k] > 11 && mm[k] < 12.5 && mx[k] > 60 && my[k] > 60 && mx[k] < W - 60 && my[k] < H - 60) {
+            cal[nc].x = mx[k]; cal[nc].y = my[k]; cal[nc].mag = mm[k]; nc++;
+        }
+    PmLimParams p;
+    pm_limmag_defaults(&p);
+    p.cal = cal;
+    p.ncal = nc;
+    /* Además, un «catálogo» de 70 estrellas débiles (16 a 19.5) para la
+     * completitud directa, como en la práctica con SExtractor. */
+    PmLimCal cal2[80];
+    int nc2 = 0;
+    for (int k = 0; k < nc; k++) cal2[nc2++] = cal[k];
+    for (int k = 0; k < NS && nc2 < 73; k++)
+        if (mm[k] > 16 && mm[k] < 19.5 && mx[k] > 40 && my[k] > 40 && mx[k] < W - 40 && my[k] < H - 40) {
+            cal2[nc2].x = mx[k]; cal2[nc2].y = my[k]; cal2[nc2].mag = mm[k]; nc2++;
+        }
+    PmLimResult r;
+    char msg[300];
+    CHECK(pm_limmag_measure(img, 0, &p, &r, msg, sizeof msg) == 0, "magnitud límite: %s", msg);
+    if (r.n) {
+        CHECK(r.zp_mode == PM_ZP_STARS && fabs(r.zp + r.dm_big - ZP) < 0.03, "ZP con %d estrellas: %.3f + pérdida %.3f (verdadero %.3f)",
+              r.ncal_used, r.zp, r.dm_big, ZP);
+        CHECK(r.n_sat >= 2 && fabs(r.saturation - 58800) < 1, "saturación detectada sola: %d estrellas, nivel %.0f", r.n_sat, r.saturation);
+        CHECK(fabs(r.slope - sl) < 0.06 && !r.slope_fixed, "pendiente de log N: %.3f (verdadera %.2f)", r.slope, sl);
+        /* Completitud verdadera por intervalos de 0.25 mag. */
+        double comp[60], m50 = NAN;
+        for (int q = 0; q < 60; q++) {
+            double lo = 14 + q * 0.125, hi = lo + 0.25;
+            int ni = 0, nd = 0;
+            for (int k = 0; k < NS; k++) {
+                if (mm[k] < lo || mm[k] >= hi) continue;
+                ni++;
+                for (int i = 0; i < r.n; i++)
+                    if (r.s[i].status == PM_LIM_OK && fabs(r.s[i].x - mx[k]) < 1.5 && fabs(r.s[i].y - my[k]) < 1.5) { nd++; break; }
+            }
+            comp[q] = ni ? (double)nd / ni : NAN;
+            if (isnan(m50) && q > 0 && comp[q] < 0.5 && comp[q - 1] >= 0.5)
+                m50 = lo + 0.125 - 0.125 * (0.5 - comp[q]) / (comp[q - 1] - comp[q]) + 0.125;
+        }
+        CHECK(isfinite(r.m_50) && fabs(r.m_50 - m50) < 0.3, "50 %% de completitud: %.2f (verdadero %.2f), codo %.2f",
+              r.m_50, m50, r.m_turn);
+        CHECK(fabs(r.m_snr_meas - r.m_snr_ccd) < 0.25, "m(SNR=5): medida %.2f, ecuación CCD %.2f", r.m_snr_meas, r.m_snr_ccd);
+        printf("    %d fuentes (%d útiles); FWHM %.2f px, apertura %.2f px; m_lim: codo %.2f, 50%% %.2f, SNR5 %.2f / %.2f\n",
+               r.n, r.n_ok, r.fwhm, r.r_ap, r.m_turn, r.m_50, r.m_snr_meas, r.m_snr_ccd);
+        CHECK(r.snr_at_thr > 1.5 && r.snr_at_thr < 8, "SNR en apertura de lo que apenas pasa el umbral de 4σ filtrado: %.1f", r.snr_at_thr);
+        p.bin = 0.5;
+        pm_limmag_rebin(&r, &p);
+        CHECK(r.nb > 0 && fabs(r.bin - 0.5) < 1e-9, "reagrupar sin medir de nuevo");
+        PmLimResult r2;
+        p.bin = 0.25;
+        p.cal = cal2;
+        p.ncal = nc2;
+        CHECK(pm_limmag_measure(img, 0, &p, &r2, msg, sizeof msg) == 0 && fabs(r2.zp - r.zp) < 0.02,
+              "con %d estrellas de catálogo: ZP %.3f (con las de SNR ≥ %.0f)", nc2, r2.zp, r2.zp_snr_cut);
+        CHECK(isfinite(r2.m50_cat) && fabs(r2.m50_cat - m50) < 0.4, "completitud con el catálogo: 50 %% en %.2f (verdadero %.2f), "
+              "la más débil detectada %.2f", r2.m50_cat, m50, r2.m_cat_faint_det);
+        pm_limmag_free(&r2);
+    }
+    pm_limmag_free(&r);
+    free(mx); free(my); free(mm);
+    pm_image_free(img);
+}
+
 int main(void)
 {
     snprintf(tmpdir, sizeof tmpdir, "/tmp/pm_test_%ld", (long)getpid());
@@ -723,6 +820,7 @@ int main(void)
     test_seeing();
     test_growth();
     test_series();
+    test_limmag();
     printf("%d comprobaciones, %d fallas\n", checks, fails);
     char cmd[300];
     snprintf(cmd, sizeof cmd, "rm -rf %s", tmpdir);
