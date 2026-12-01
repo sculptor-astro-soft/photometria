@@ -67,7 +67,7 @@ void pm_config_load(void)
         char *f = g_key_file_get_string(k, "fotometria", "zp_filtro", NULL);
         if (f) { snprintf(c->zp_filter, sizeof c->zp_filter, "%s", f); g_free(f); }
         if (!(A.phot.r_ap > 0)) A.phot.r_ap = 5;
-        if (A.phot.r_in < A.phot.r_ap + 0.5) A.phot.r_in = A.phot.r_ap + 4;
+        if (A.phot.r_in < A.phot.r_ap) A.phot.r_in = A.phot.r_ap + 4;
         if (A.phot.r_out < A.phot.r_in + 1) A.phot.r_out = A.phot.r_in + 5;
         A.phot.zp = c->zp;
     }

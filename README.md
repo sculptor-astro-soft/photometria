@@ -60,6 +60,10 @@ o BSD que tenga GTK 2.24. El núcleo (lectura FITS, estadística, fotometría) n
   cursor; al arrastrar con el botón izquierdo, ese lugar pasa a la estadística del rectángulo, con **Copiar** y
   **Exportar a texto…** (.txt con imagen, sección FITS, tamaño en ″, media, mediana, σ, mín, máx, fondo y
   suma sobre el fondo). Un clic en la imagen o ✕ vuelve a la apertura.
+- **Apertura, gap y anillo:** la mirilla pide el radio de la apertura, el gap (separación entre el borde de la
+  apertura y el anillo de cielo) y el espesor del anillo, en lugar de los dos radios del anillo. Al cambiar la
+  apertura, el gap y el espesor se mantienen.
+- La casilla «centroide» (medir centrado en la estrella; antes «Centrar») pasó debajo de la lupa y libera una fila.
 - Panel derecho unos 50 px más angosto: lupa, histograma y casillas más chicos.
 
 ### Nuevo en la 0.9: isofotas, filtros para cometas y deconvolución
@@ -283,7 +287,7 @@ F1 muestra la lista completa. Las teclas de una letra no actúan mientras se esc
 | Tecla | Acción | Tecla | Acción |
 |---|---|---|---|
 | Ctrl+O / S / E | Abrir, guardar FITS, exportar | `+` `−` `0` `1` | Zoom, ajustar, 1:1 |
-| Clic / M | Fijar la medición | `[` `]` `{` `}` | Apertura y anillo |
+| Clic / M | Fijar la medición | `[` `]` `{` `}` | Apertura (el anillo la acompaña) y gap |
 | H | Histograma automático | A | Histograma en todas |
 | C / T / X | Cascada, mosaico, maximizar | L | Enlazar vistas |
 | Espacio / Tab | Ventana siguiente | S | Estadística |
