@@ -348,6 +348,79 @@ int pm_fits_read(const char *path, int hdu, PmImage **out, char *msg, size_t msg
     return PM_OK;
 }
 
+/* ---------- lectura por filas ---------- */
+
+int pm_fits_reader_open(PmFitsReader *r, const char *path, char *msg, size_t msglen)
+{
+    uint64_t fsize;
+    Hdu u;
+    memset(r, 0, sizeof *r);
+    if (msg && msglen) msg[0] = '\0';
+    FILE *f = open_sized(path, &fsize, msg, msglen);
+    if (!f) return PM_ERR_IO;
+    int e = locate(f, fsize, -1, 1, &u, msg, msglen);
+    if (e != PM_OK) { fclose(f); return e; }
+    hdu_dims(&u, &r->w, &r->h, &r->nchan, msg, msglen);
+    if (!pm_image_bytes(r->w, r->h, r->nchan)) {
+        fclose(f);
+        pm_header_free(u.hdr);
+        msgf(msg, msglen, "imagen demasiado grande%s", "");
+        return PM_ERR_MEM;
+    }
+    r->f = f;
+    r->data_offset = u.data_offset;
+    r->fsize = fsize;
+    r->bitpix = (int)u.bitpix;
+    r->has_blank = u.has_blank;
+    r->blank = u.blank;
+    r->bzero = u.bzero;
+    r->bscale = u.bscale;
+    r->hdr = u.hdr;
+    return PM_OK;
+}
+
+int pm_fits_reader_rows(PmFitsReader *r, int c, int y0, int ny, float *out)
+{
+    if (!r->f || c < 0 || c >= r->nchan || y0 < 0 || ny <= 0 || y0 + ny > r->h) return PM_ERR_IO;
+    FILE *f = r->f;
+    int bpp = (r->bitpix < 0 ? -r->bitpix : r->bitpix) / 8;
+    size_t n = (size_t)ny * (size_t)r->w;
+    uint64_t start = r->data_offset + ((uint64_t)c * r->h * r->w + (uint64_t)y0 * r->w) * (uint64_t)bpp;
+    unsigned char *buf = malloc(n * (size_t)bpp);
+    if (!buf) return PM_ERR_MEM;
+    size_t got = 0;
+    if (start < r->fsize && fseeko(f, (off_t)start, SEEK_SET) == 0)
+        got = fread(buf, (size_t)bpp, n, f);
+    for (size_t i = 0; i < n; i++) {
+        if (i >= got) { out[i] = NAN; continue; }
+        const unsigned char *p = buf + i * (size_t)bpp;
+        double v;
+        long raw = 0;
+        switch (r->bitpix) {
+        case 8:   raw = p[0]; break;
+        case 16:  raw = (int16_t)(((unsigned)p[0] << 8) | p[1]); break;
+        case 32:  raw = (int32_t)be_u32(p); break;
+        case 64:  raw = (long)(int64_t)be_u64(p); break;
+        case -32: { uint32_t t = be_u32(p); float fl; memcpy(&fl, &t, 4); v = fl; goto have; }
+        default:  { uint64_t t = be_u64(p); double d; memcpy(&d, &t, 8); v = d; goto have; }
+        }
+        if (r->has_blank && raw == r->blank) { out[i] = NAN; continue; }
+        v = (double)raw;
+    have:
+        v = r->bzero + r->bscale * v;
+        out[i] = isfinite(v) ? (float)v : NAN;
+    }
+    free(buf);
+    return PM_OK;
+}
+
+void pm_fits_reader_close(PmFitsReader *r)
+{
+    if (r->f) fclose(r->f);
+    pm_header_free(r->hdr);
+    memset(r, 0, sizeof *r);
+}
+
 /* ---------- escritura ---------- */
 
 static void put_card(FILE *f, const char *card, int *ncards)

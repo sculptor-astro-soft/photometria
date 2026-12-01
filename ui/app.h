@@ -10,7 +10,7 @@
 #include "../core/stats.h"
 #include "../core/stretch.h"
 
-#define PM_VERSION "0.2"
+#define PM_VERSION "0.3"
 
 /* Telescopio, cámara y punto cero (ui/config.c). */
 typedef struct {
@@ -167,7 +167,8 @@ void   pm_phot_params_for(const PmImage *img, PmPhotParams *p);
 void   pm_fmt_length(char *out, size_t len, double px, const PmImage *img);
 
 /* plots.c: corte, perfil radial, gráfico 3D */
-void   pm_cut_update(PmWin *w);       /* la línea cambió */
+void   pm_cut_update(PmWin *w);       /* la línea cambió (abre el gráfico) */
+int    pm_cut_visible(void);
 void   pm_cut_forget(PmWin *w);       /* la ventana se cierra */
 void   pm_radial_show(PmWin *w, double x, double y);
 void   pm_surface_show(PmWin *w, double x0, double y0, double x1, double y1);
@@ -178,6 +179,10 @@ void   pm_filter_dialog(int type);
 void   pm_align_dialog(void);
 void   pm_combine_dialog(void);
 PmWin *pm_open_image(PmImage *img, int preset);   /* imagen nueva en memoria */
+
+/* calibui.c */
+void   pm_calib_window(void);
+void   pm_phot_window(void);
 
 /* cli.c */
 int    pm_cli_wants(int argc, char **argv);

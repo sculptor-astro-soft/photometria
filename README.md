@@ -10,7 +10,7 @@ o BSD que tenga GTK 2.24. El núcleo (lectura FITS, estadística, fotometría) n
 
 ![Photometria 0.1](docs/captura.png)
 
-## Qué hace (versión 0.2)
+## Qué hace (versión 0.3)
 
 - **Abre FITS** de cualquier BITPIX (8, 16, 32, 64, −32, −64), con BZERO, BSCALE y BLANK. También abre FITS en color
   (NAXIS3 = 3) y **BMP** de 8, 24 y 32 bits, para secuencias planetarias. Un archivo truncado se lee igual: lo que
@@ -44,6 +44,35 @@ o BSD que tenga GTK 2.24. El núcleo (lectura FITS, estadística, fotometría) n
   `~/.local/share/photometria/logs/AAAA-MM-DD.log`.
 - **Visión nocturna** (N o F12): rojo sobre negro en toda la ventana, incluida la imagen.
 - **Tema clásico Unix**, opcional.
+
+### Nuevo en la 0.3: calibración
+
+**Calibración → Calibrar imágenes** (Ctrl+B) abre una ventana con:
+
+- Una pestaña para cada tipo: **Bias, Dark, Flat y Light**. Se llenan con las imágenes abiertas según IMAGETYP o con
+  archivos del disco. Los archivos no se cargan enteros: los masters se combinan por franjas de filas, con 256 MB como
+  máximo.
+- **Overscan**, para cámaras sin bias:
+  - región tomada de `BIASSEC` o escrita a mano en formato `[x1:x2,y1:y2]`;
+  - nivel constante, línea por línea o un polinomio ajustado a lo largo de las filas con rechazo a 3σ;
+  - recorte a `TRIMSEC` o `DATASEC`. Si no están, se saca la franja de overscan pegada al borde.
+- **Masters:** mediana, promedio o promedio con sigma-clip (κ). El dark se escala por el tiempo de exposición y cada
+  flat se normaliza por su mediana (o media) antes de combinarlos.
+- **Calibrar la imagen activa** o **todas las Light**, abriéndolas en ventanas o guardándolas en una carpeta (prefijo
+  `c_`).
+- **Controles:** antes de calcular se verifica que todas las imágenes tengan el mismo tamaño después del recorte. Hay
+  avisos si no coinciden el filtro del flat, el binning o la exposición del dark.
+
+La cuenta es la estándar: **calibrada = (L − B − D·t_L/t_D) / F**. B es el master bias, D el master dark ya sin bias
+(solo corriente oscura, por eso se puede escalar) y F el master flat normalizado a 1. Sin bias ni overscan, el dark
+incluye el bias y se usa **(L − D) / F** con un dark de la misma exposición. La cabecera queda con `OVERSCAN`, `TRIM`,
+`ZEROCOR`, `DARKCOR` y `FLATCOR`, como en IRAF.
+
+Otros cambios de la 0.3:
+
+- El gráfico del corte se abre al soltar el botón, no mientras se traza, y lejos del cursor.
+- La tabla de mediciones pasa a una ventana propia (F).
+- El panel derecho es más angosto.
 
 ### Nuevo en la 0.2
 
@@ -126,6 +155,7 @@ F1 muestra la lista completa. Las teclas de una letra no actúan mientras se esc
 | Botón derecho | Menú; arrastrar: corte | Mayús + derecho | Gráfico 3D |
 | P | Perfil radial | F8 | Imagen a pantalla completa |
 | Ctrl+L / Ctrl+K | Alinear, combinar | Rueda en la lupa | Zoom de la lupa |
+| Ctrl+B | Calibración | F | Tabla de mediciones |
 
 ## Pruebas
 
@@ -148,7 +178,10 @@ También se prueban:
 - los filtros, por conservación del flujo y con resultados conocidos;
 - el ajuste de Moffat, con error de FWHM menor al 2 % y β recuperado;
 - el alineado por triángulos sobre un campo girado 1,7° y desplazado, con error menor a 0,05 px;
-- la combinación.
+- la combinación;
+- la calibración con cuadros sintéticos: overscan que deriva entre cuadros, patrón fijo de bias, corriente oscura
+  con un píxel caliente y viñeteo. Se recupera la señal con un error relativo menor a 10⁻⁴, línea por línea o con
+  polinomio. También se prueban el caso sin bias (dark con bias incluido) y el rechazo de tamaños distintos.
 
 `tests/mkfield DIR` genera imágenes de prueba:
 

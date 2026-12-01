@@ -37,6 +37,24 @@ int pm_fits_read_header(const char *path, PmHeader **hdr, int *w, int *h, int *n
  * renombra, así nunca queda un archivo a medias. */
 int pm_fits_write(const char *path, const PmImage *img, int bitpix, char *msg, size_t msglen);
 
+/* Lectura por filas, sin cargar la imagen entera (lotes, masters por
+ * franjas). Los valores salen ya con BZERO/BSCALE y BLANK → NaN. */
+typedef struct {
+    void    *f;              /* FILE* */
+    unsigned long long data_offset, fsize;
+    int      bitpix, has_blank;
+    long     blank;
+    double   bzero, bscale;
+    int      w, h, nchan;
+    PmHeader *hdr;           /* tarjetas no estructurales */
+} PmFitsReader;
+
+int  pm_fits_reader_open(PmFitsReader *r, const char *path, char *msg, size_t msglen);
+/* Filas [y0, y0+ny) del canal c, en out (ny·w floats). Lo que falta del
+ * archivo queda en NaN. */
+int  pm_fits_reader_rows(PmFitsReader *r, int c, int y0, int ny, float *out);
+void pm_fits_reader_close(PmFitsReader *r);
+
 /* 1 si el archivo empieza con "SIMPLE  =". */
 int pm_fits_probe(const char *path);
 

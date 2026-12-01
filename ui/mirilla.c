@@ -270,7 +270,7 @@ static GtkWidget *pspin(double lo, double hi, double step, int dig, double val, 
     GtkWidget *s = gtk_spin_button_new_with_range(lo, hi, step);
     gtk_spin_button_set_digits(GTK_SPIN_BUTTON(s), (guint)dig);
     gtk_spin_button_set_value(GTK_SPIN_BUTTON(s), val);
-    gtk_entry_set_width_chars(GTK_ENTRY(s), 5);
+    gtk_entry_set_width_chars(GTK_ENTRY(s), 4);
     gtk_widget_set_tooltip_text(s, tip);
     g_signal_connect(s, "value-changed", G_CALLBACK(on_param), NULL);
     return s;
@@ -284,7 +284,7 @@ GtkWidget *pm_mirilla_new(void)
 
     GtkWidget *hb = gtk_hbox_new(FALSE, 6);
     M.lupa = gtk_drawing_area_new();
-    gtk_widget_set_size_request(M.lupa, 120, 120);
+    gtk_widget_set_size_request(M.lupa, 110, 110);
     gtk_widget_set_tooltip_text(M.lupa, "Lupa alrededor del cursor. Rueda: más o menos píxeles");
     gtk_widget_add_events(M.lupa, GDK_SCROLL_MASK);
     g_signal_connect(M.lupa, "expose-event", G_CALLBACK(on_lupa_expose), NULL);
@@ -323,16 +323,23 @@ GtkWidget *pm_mirilla_new(void)
     gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(M.recenter), A.phot.recenter);
     gtk_widget_set_tooltip_text(M.recenter, "Buscar el centroide de la estrella antes de medir");
     g_signal_connect(M.recenter, "toggled", G_CALLBACK(on_param), NULL);
-    const char *pl[] = { "Apertura", "Anillo int.", "Anillo ext.", "Fondo", "ZP" };
+    const char *pl[] = { "Apert.", "Anillo", "hasta", "Fondo", "ZP" };
     GtkWidget *pw[] = { M.ap, M.in, M.out, M.sky, M.zp };
     for (int i = 0; i < 5; i++) {
         GtkWidget *l = gtk_label_new(pl[i]);
         gtk_misc_set_alignment(GTK_MISC(l), 0, 0.5);
         gtk_table_attach(GTK_TABLE(pt), l, 0, 1, (guint)i, (guint)i + 1, GTK_FILL, 0, 0, 0);
-        gtk_table_attach(GTK_TABLE(pt), pw[i], 1, 2, (guint)i, (guint)i + 1, GTK_FILL | GTK_EXPAND, 0, 0, 0);
+        gtk_table_attach(GTK_TABLE(pt), pw[i], 1, 2, (guint)i, (guint)i + 1, GTK_FILL, 0, 0, 0);
     }
     gtk_table_attach(GTK_TABLE(pt), M.recenter, 0, 2, 5, 6, GTK_FILL, 0, 0, 0);
-    gtk_box_pack_start(GTK_BOX(hb), pt, TRUE, TRUE, 0);
+    {
+        PangoFontDescription *sf = pango_font_description_from_string("Sans 8");
+        GList *ch = gtk_container_get_children(GTK_CONTAINER(pt));
+        for (GList *l = ch; l; l = l->next) gtk_widget_modify_font(GTK_WIDGET(l->data), sf);
+        g_list_free(ch);
+        pango_font_description_free(sf);
+    }
+    gtk_box_pack_start(GTK_BOX(hb), pt, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(vb), hb, FALSE, FALSE, 0);
 
     /* Valores. */
