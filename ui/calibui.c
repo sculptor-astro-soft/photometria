@@ -309,39 +309,67 @@ static int use_existing(int k, const PmCalSrc *s, int n)
     return 1;
 }
 
+static PmImage **master_slot(int k)
+{
+    return k == K_BIAS ? &K.m.bias : k == K_DARK ? &K.m.dark : &K.m.flat;
+}
+
+/* Arma un master con su lista (o toma el ya armado si es uno solo). */
+static int build_one(int k, const PmCalibParams *p)
+{
+    PmCalSrc *s;
+    char **paths;
+    int n = sources(k, &s, &paths);
+    if (n == 0) { g_free(s); g_strfreev(paths); return 0; }
+    pm_image_free(*master_slot(k));
+    *master_slot(k) = NULL;
+    if (!use_existing(k, s, n)) {
+        char msg[2048];
+        say("Armando el master %s con %d imágenes…", kname[k], n);
+        int r = pm_make_master(k, s, n, p, &K.m, progress_cb, NULL, msg, sizeof msg);
+        if (msg[0]) say("%s", msg);
+        if (r) {
+            say("No se pudo armar el master %s.", kname[k]);
+            g_free(s); g_strfreev(paths);
+            master_label(k);
+            return -1;
+        }
+        PmImage *mm = *master_slot(k);
+        PmStats st;
+        pm_stats_image(mm, mm->nchan == 3 ? 1 : 0, &st);
+        say("Master %s listo: %d×%d, mediana %.6g, σ %.4g.", kname[k], mm->w, mm->h, st.median, st.sigma);
+        pm_log("calib.master", "tipo=%s n=%d metodo=%s overscan=%d", kname[k], n, pm_combine_name(p->comb), p->os_mode);
+    }
+    master_label(k);
+    g_free(s);
+    g_strfreev(paths);
+    return 0;
+}
+
 static int build_masters(void)
 {
     PmCalibParams p;
     if (read_params(&p)) return -1;
     pm_masters_free(&K.m);
     for (int k = 0; k < 3; k++) master_label(k);
-    for (int k = K_BIAS; k <= K_FLAT; k++) {
-        PmCalSrc *s;
-        char **paths;
-        int n = sources(k, &s, &paths);
-        if (n == 0) { g_free(s); g_strfreev(paths); continue; }
-        if (!use_existing(k, s, n)) {
-            char msg[2048];
-            say("Armando el master %s con %d imágenes…", kname[k], n);
-            int r = pm_make_master(k, s, n, &p, &K.m, progress_cb, NULL, msg, sizeof msg);
-            if (msg[0]) say("%s", msg);
-            if (r) {
-                say("No se pudo armar el master %s.", kname[k]);
-                g_free(s); g_strfreev(paths);
-                return -1;
-            }
-            PmImage *mm = k == 0 ? K.m.bias : k == 1 ? K.m.dark : K.m.flat;
-            PmStats st;
-            pm_stats_image(mm, mm->nchan == 3 ? 1 : 0, &st);
-            say("Master %s listo: %d×%d, mediana %.6g, σ %.4g.", kname[k], mm->w, mm->h, st.median, st.sigma);
-            pm_log("calib.master", "tipo=%s n=%d metodo=%s overscan=%d", kname[k], n, pm_combine_name(p.comb), p.os_mode);
-        }
-        master_label(k);
-        g_free(s);
-        g_strfreev(paths);
-    }
+    for (int k = K_BIAS; k <= K_FLAT; k++)
+        if (build_one(k, &p)) return -1;
     K.dirty = 0;
     return 0;
+}
+
+/* Abre una copia del master k como imagen nueva (sin guardar). */
+static void open_master(int k, const char *dir)
+{
+    static const char *const names[3] = { "master_bias.fits", "master_dark.fits", "master_flat.fits" };
+    PmImage *m = *master_slot(k);
+    if (!m) return;
+    PmImage *c = pm_image_copy(m);
+    char *p = g_build_filename(dir && dir[0] ? dir : A.last_dir[0] ? A.last_dir : ".", names[k], NULL);
+    pm_image_set_path(c, p);
+    g_free(p);
+    c->modified = 1;
+    pm_open_image(c, k == K_FLAT ? PM_PRESET_BRIGHT : PM_PRESET_AUTO);
 }
 
 static void on_masters(GtkButton *b, gpointer d)
@@ -360,17 +388,7 @@ static void on_show_masters(GtkButton *b, gpointer d)
         set_busy(0);
         if (r) return;
     }
-    PmImage *ms[3] = { K.m.bias, K.m.dark, K.m.flat };
-    static const char *const names[3] = { "master_bias.fits", "master_dark.fits", "master_flat.fits" };
-    for (int k = 0; k < 3; k++) {
-        if (!ms[k]) continue;
-        PmImage *c = pm_image_copy(ms[k]);
-        char *p = g_build_filename(A.last_dir[0] ? A.last_dir : ".", names[k], NULL);
-        pm_image_set_path(c, p);
-        g_free(p);
-        c->modified = 1;
-        pm_open_image(c, k == 2 ? PM_PRESET_BRIGHT : PM_PRESET_AUTO);
-    }
+    for (int k = 0; k < 3; k++) open_master(k, NULL);
 }
 
 /* ---------- calibrar ---------- */
@@ -764,4 +782,44 @@ int pm_calib_current(const PmMasters **m, PmCalibParams *p)
     if (!K.m.bias && !K.m.dark && !K.m.flat && p->os_mode == PM_OS_OFF) return -1;
     *m = &K.m;
     return 0;
+}
+
+void pm_calib_window_page(int page)
+{
+    pm_calib_window();
+    gtk_notebook_set_current_page(GTK_NOTEBOOK(K.nb), CLAMP(page, 0, K_N - 1));
+}
+
+/* Desde la sesión (clic derecho en un grupo): arma el master del tipo k con
+ * exactamente esas imágenes. Si hacen falta, arma antes los masters
+ * anteriores (bias para el dark; bias y dark para el flat) con lo que haya
+ * en sus listas. El resultado se abre como imagen nueva. */
+void pm_calib_make_master(int k, GList *docs)
+{
+    if (k < K_BIAS || k > K_FLAT || !docs) return;
+    if (!K.win) build();
+    if (K.busy) return;
+    from_session(-1);
+    gtk_list_store_clear(K.store[k]);
+    for (GList *l = docs; l; l = l->next) {
+        PmDoc *d = l->data;
+        list_add(k, pm_image_name(d->img), d->img->hdr, d->img->w, d->img->h, d->img->nchan, NULL, d);
+    }
+    gtk_notebook_set_current_page(GTK_NOTEBOOK(K.nb), k);
+    gtk_widget_show(K.win);
+    gtk_window_present(GTK_WINDOW(K.win));
+    PmCalibParams p;
+    if (read_params(&p)) return;
+    set_busy(1);
+    int r = 0;
+    for (int kk = K_BIAS; kk < k && !r; kk++) r = build_one(kk, &p);
+    if (!r) r = build_one(k, &p);
+    set_busy(0);
+    /* Las listas posteriores quedan con masters viejos: se rearman al calibrar. */
+    K.dirty = k != K_FLAT;
+    if (r) return;
+    PmDoc *d0 = docs->data;
+    char *dir = d0->img->path ? g_path_get_dirname(d0->img->path) : NULL;
+    open_master(k, dir);
+    g_free(dir);
 }

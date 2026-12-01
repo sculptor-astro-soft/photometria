@@ -407,7 +407,7 @@ GtkWidget *pm_histo_new(void)
     gtk_container_set_border_width(GTK_CONTAINER(vb), 4);
 
     H.area = gtk_drawing_area_new();
-    gtk_widget_set_size_request(H.area, 220, 100);
+    gtk_widget_set_size_request(H.area, 180, 64);
     gtk_widget_set_tooltip_text(H.area,
         "Arrastrar: mover negro o blanco · Rueda: zoom en el histograma · "
         "Botón del medio: correr · Doble clic: todo el rango");
@@ -467,7 +467,7 @@ GtkWidget *pm_histo_new(void)
     GtkWidget *hb = gtk_hbox_new(FALSE, 6);
     H.all = gtk_check_button_new_with_label("Aplicar a todas");
     gtk_widget_set_tooltip_text(H.all, "El mismo ajuste en todas las ventanas (A)");
-    H.rel = gtk_check_button_new_with_label("Relativo (fondo, σ)");
+    H.rel = gtk_check_button_new_with_label("Relativo");
     gtk_widget_set_tooltip_text(H.rel, "Copiar el ajuste en unidades de fondo y σ de cada imagen, "
                                 "así todas se ven igual aunque cambie el cielo (recomendado para blink)");
     gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(H.rel), TRUE);
@@ -478,6 +478,26 @@ GtkWidget *pm_histo_new(void)
     gtk_box_pack_start(GTK_BOX(hb), H.rel, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(vb), hb, FALSE, FALSE, 0);
     A.apply_relative = 1;
+    /* Controles en letra chica y angostos, para que el panel derecho no ocupe tanto. */
+    {
+        PangoFontDescription *f = pango_font_description_from_string("Sans 8");
+        GList *ch = gtk_container_get_children(GTK_CONTAINER(t));
+        for (GList *l = ch; l; l = l->next) {
+            GtkWidget *wd = l->data;
+            gtk_widget_modify_font(wd, f);
+            if (GTK_IS_BIN(wd) && gtk_bin_get_child(GTK_BIN(wd))) gtk_widget_modify_font(gtk_bin_get_child(GTK_BIN(wd)), f);
+        }
+        g_list_free(ch);
+        GtkWidget *cks[] = { H.all, H.rel };
+        for (int i = 0; i < 2; i++) gtk_widget_modify_font(gtk_bin_get_child(GTK_BIN(cks[i])), f);
+        pango_font_description_free(f);
+        gtk_table_set_col_spacings(GTK_TABLE(t), 3);
+        gtk_widget_set_size_request(H.black, 60, -1);
+        gtk_widget_set_size_request(H.white, 60, -1);
+        gtk_widget_set_size_request(H.gamma, 60, -1);
+        gtk_widget_set_size_request(H.preset, 60, -1);
+        gtk_widget_set_size_request(H.transfer, 60, -1);
+    }
 
     pm_histo_refresh_values();
     return vb;

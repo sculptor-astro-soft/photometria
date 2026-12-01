@@ -167,6 +167,264 @@ static gboolean session_tooltip(GtkWidget *wd, gint x, gint y, gboolean kb, GtkT
     return TRUE;
 }
 
+/* ---------- menú contextual de la sesión ---------- */
+
+static GList *ctx_docs;   /* PmDoc* sobre los que actúa el menú */
+
+static void ctx_add_children(GtkTreeModel *m, GtkTreeIter *parent)
+{
+    GtkTreeIter ch;
+    gboolean ok = gtk_tree_model_iter_children(m, &ch, parent);
+    while (ok) {
+        PmDoc *d = NULL;
+        gtk_tree_model_get(m, &ch, S_DOC, &d, -1);
+        if (d && !g_list_find(ctx_docs, d)) ctx_docs = g_list_append(ctx_docs, d);
+        ok = gtk_tree_model_iter_next(m, &ch);
+    }
+}
+
+static void ctx_collect(GtkTreeView *tv)
+{
+    g_list_free(ctx_docs);
+    ctx_docs = NULL;
+    GtkTreeModel *m;
+    GList *rows = gtk_tree_selection_get_selected_rows(gtk_tree_view_get_selection(tv), &m);
+    for (GList *r = rows; r; r = r->next) {
+        GtkTreeIter it;
+        if (!gtk_tree_model_get_iter(m, &it, r->data)) continue;
+        PmDoc *d = NULL;
+        gtk_tree_model_get(m, &it, S_DOC, &d, -1);
+        if (d) { if (!g_list_find(ctx_docs, d)) ctx_docs = g_list_append(ctx_docs, d); }
+        else ctx_add_children(m, &it);
+    }
+    for (GList *r = rows; r; r = r->next) gtk_tree_path_free(r->data);
+    g_list_free(rows);
+}
+
+/* Quita del conjunto las imágenes que se cerraron mientras el menú estaba abierto. */
+static void ctx_prune(void)
+{
+    GList *keep = NULL;
+    for (GList *l = ctx_docs; l; l = l->next) if (g_list_find(A.docs, l->data)) keep = g_list_append(keep, l->data);
+    g_list_free(ctx_docs);
+    ctx_docs = keep;
+}
+
+static PmWin *doc_window(PmDoc *d)
+{
+    for (GList *l = g_list_last(A.wins); l; l = l->prev) if (((PmWin *)l->data)->doc == d) return l->data;
+    return NULL;
+}
+
+static void ctx_show(GtkMenuItem *mi, gpointer data)
+{
+    ctx_prune();
+    for (GList *l = ctx_docs; l; l = l->next) {
+        PmDoc *d = l->data;
+        PmWin *w = doc_window(d);
+        if (w) { pm_win_set_shaded(w, 0); pm_win_activate(w); }
+        else {
+            w = pm_win_new(d);
+            pm_win_auto_stretch(w, d->img->src_bitpix == 8 ? PM_PRESET_MINMAX : PM_PRESET_AUTO);
+        }
+    }
+    pm_histo_reset();
+}
+
+static void ctx_shade(GtkMenuItem *mi, gpointer data)
+{
+    int shade = GPOINTER_TO_INT(data);
+    ctx_prune();
+    for (GList *l = A.wins; l; l = l->next) {
+        PmWin *w = l->data;
+        int in = g_list_find(ctx_docs, w->doc) != NULL;
+        /* 1: minimizar estas · 2: dejar solo estas (minimizar las demás) */
+        int want = shade == 1 ? in : !in;
+        if (want) pm_win_set_shaded(w, 1);
+        else if (shade == 2) pm_win_set_shaded(w, 0);
+    }
+    gtk_widget_queue_draw(A.mesa);
+}
+
+static void ctx_close(GtkMenuItem *mi, gpointer data)
+{
+    ctx_prune();
+    int nmod = 0, n = g_list_length(ctx_docs);
+    for (GList *l = ctx_docs; l; l = l->next) if (((PmDoc *)l->data)->img->modified) nmod++;
+    if (nmod) {
+        GtkWidget *d = gtk_message_dialog_new(GTK_WINDOW(A.window), GTK_DIALOG_MODAL,
+            GTK_MESSAGE_QUESTION, GTK_BUTTONS_NONE,
+            nmod == 1 ? "Una de las %d imágenes tiene cambios sin guardar." : "%d de las %d imágenes tienen cambios sin guardar.",
+            nmod == 1 ? n : nmod, n);
+        gtk_message_dialog_format_secondary_text(GTK_MESSAGE_DIALOG(d),
+            "Si las cerrás, se descargan y los cambios se pierden. "
+            "Para conservarlas: clic derecho → Guardar las modificadas en una carpeta.");
+        gtk_dialog_add_buttons(GTK_DIALOG(d), "Cancelar", GTK_RESPONSE_CANCEL,
+                               "Cerrar solo las guardadas", 1,
+                               "Cerrar todas y descartar", GTK_RESPONSE_ACCEPT, NULL);
+        gtk_dialog_set_default_response(GTK_DIALOG(d), GTK_RESPONSE_CANCEL);
+        int r = gtk_dialog_run(GTK_DIALOG(d));
+        gtk_widget_destroy(d);
+        if (r != GTK_RESPONSE_ACCEPT && r != 1) return;
+        if (r == 1) {
+            GList *keep = NULL;
+            for (GList *l = ctx_docs; l; l = l->next) if (!((PmDoc *)l->data)->img->modified) keep = g_list_append(keep, l->data);
+            g_list_free(ctx_docs);
+            ctx_docs = keep;
+        }
+    }
+    int closed = 0;
+    for (GList *l = ctx_docs; l; l = l->next) { pm_doc_close(l->data, 1); closed++; }
+    g_list_free(ctx_docs);
+    ctx_docs = NULL;
+    pm_log("session.close", "n=%d", closed);
+    pm_status(1, "Se cerraron %d imágenes.", closed);
+    pm_session_refresh();
+}
+
+static void ctx_master(GtkMenuItem *mi, gpointer data)
+{
+    ctx_prune();
+    if (ctx_docs) pm_calib_make_master(GPOINTER_TO_INT(data), ctx_docs);
+}
+
+static void ctx_calibrate(GtkMenuItem *mi, gpointer data) { pm_calib_window_page(3); }
+static void ctx_align(GtkMenuItem *mi, gpointer data) { ctx_prune(); pm_process_preselect(ctx_docs); pm_align_dialog(); }
+static void ctx_combine(GtkMenuItem *mi, gpointer data) { ctx_prune(); pm_process_preselect(ctx_docs); pm_combine_dialog(); }
+
+static void ctx_save(GtkMenuItem *mi, gpointer data)
+{
+    ctx_prune();
+    GList *mod = NULL;
+    for (GList *l = ctx_docs; l; l = l->next) if (((PmDoc *)l->data)->img->modified) mod = g_list_append(mod, l->data);
+    if (!mod) { pm_message(GTK_MESSAGE_INFO, "No hay cambios sin guardar en esas imágenes."); return; }
+    GtkWidget *fc = gtk_file_chooser_dialog_new("Guardar las imágenes modificadas en la carpeta…", GTK_WINDOW(A.window),
+        GTK_FILE_CHOOSER_ACTION_SELECT_FOLDER, GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL, GTK_STOCK_SAVE, GTK_RESPONSE_ACCEPT, NULL);
+    PmDoc *d0 = mod->data;
+    if (d0->img->path) {
+        char *dir = g_path_get_dirname(d0->img->path);
+        gtk_file_chooser_set_current_folder(GTK_FILE_CHOOSER(fc), dir);
+        g_free(dir);
+    } else if (A.last_dir[0]) gtk_file_chooser_set_current_folder(GTK_FILE_CHOOSER(fc), A.last_dir);
+    char *dir = NULL;
+    if (gtk_dialog_run(GTK_DIALOG(fc)) == GTK_RESPONSE_ACCEPT) dir = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(fc));
+    gtk_widget_destroy(fc);
+    if (!dir) { g_list_free(mod); return; }
+    /* Si alguno ya existe, se pregunta una sola vez. */
+    int exist = 0;
+    for (GList *l = mod; l; l = l->next) {
+        char *p = g_build_filename(dir, pm_image_name(((PmDoc *)l->data)->img), NULL);
+        if (g_file_test(p, G_FILE_TEST_EXISTS)) exist++;
+        g_free(p);
+    }
+    if (exist) {
+        GtkWidget *q = gtk_message_dialog_new(GTK_WINDOW(A.window), GTK_DIALOG_MODAL, GTK_MESSAGE_WARNING, GTK_BUTTONS_NONE,
+            "%d de los %d archivos ya existen en esa carpeta.", exist, g_list_length(mod));
+        gtk_message_dialog_format_secondary_text(GTK_MESSAGE_DIALOG(q), "Photometria no toca los originales salvo que lo confirmes.");
+        gtk_dialog_add_buttons(GTK_DIALOG(q), "Cancelar", GTK_RESPONSE_CANCEL, "Reemplazarlos", GTK_RESPONSE_ACCEPT, NULL);
+        gtk_dialog_set_default_response(GTK_DIALOG(q), GTK_RESPONSE_CANCEL);
+        int r = gtk_dialog_run(GTK_DIALOG(q));
+        gtk_widget_destroy(q);
+        if (r != GTK_RESPONSE_ACCEPT) { g_free(dir); g_list_free(mod); return; }
+    }
+    int ok = 0, bad = 0;
+    for (GList *l = mod; l; l = l->next) {
+        PmDoc *d = l->data;
+        PmImage *img = d->img;
+        char *p = g_build_filename(dir, pm_image_name(img), NULL);
+        char hist[700], msg[256];
+        snprintf(hist, sizeof hist, "Photometria %s: guardado desde %s", PM_VERSION, img->path ? img->path : "(memoria)");
+        pm_header_add_history(img->hdr, hist);
+        if (pm_fits_write(p, img, -32, msg, sizeof msg) != 0) {
+            pm_status(1, "No se pudo guardar %s: %s", p, msg);
+            bad++;
+        } else {
+            pm_log("save", "file=%s out=%s bitpix=-32", img->path ? img->path : "-", p);
+            pm_image_set_path(img, p);
+            img->modified = 0;
+            img->src_bitpix = -32;
+            for (GList *w = A.wins; w; w = w->next) if (((PmWin *)w->data)->doc == d) pm_win_set_title(w->data);
+            ok++;
+        }
+        g_free(p);
+    }
+    snprintf(A.last_dir, sizeof A.last_dir, "%s", dir);
+    g_free(dir);
+    g_list_free(mod);
+    pm_session_refresh();
+    pm_headedit_load(A.active);
+    if (bad) pm_message(GTK_MESSAGE_WARNING, "Se guardaron %d imágenes; %d no se pudieron guardar (ver el registro).", ok, bad);
+    else pm_status(1, "Se guardaron %d imágenes (FITS de 32 bits en punto flotante).", ok);
+}
+
+static GtkWidget *ctx_item(GtkWidget *menu, const char *label, GCallback cb, gpointer data, gboolean sens)
+{
+    GtkWidget *mi = gtk_menu_item_new_with_mnemonic(label);
+    gtk_widget_set_sensitive(mi, sens);
+    if (cb) g_signal_connect(mi, "activate", cb, data);
+    gtk_menu_shell_append(GTK_MENU_SHELL(menu), mi);
+    return mi;
+}
+
+static void ctx_sep(GtkWidget *menu) { gtk_menu_shell_append(GTK_MENU_SHELL(menu), gtk_separator_menu_item_new()); }
+
+static gboolean on_session_button(GtkWidget *tv, GdkEventButton *ev, gpointer data)
+{
+    if (ev->type != GDK_BUTTON_PRESS || ev->button != 3) return FALSE;
+    GtkTreePath *path = NULL;
+    if (!gtk_tree_view_get_path_at_pos(GTK_TREE_VIEW(tv), (int)ev->x, (int)ev->y, &path, NULL, NULL, NULL)) return TRUE;
+    GtkTreeSelection *sel = gtk_tree_view_get_selection(GTK_TREE_VIEW(tv));
+    if (!gtk_tree_selection_path_is_selected(sel, path)) {
+        gtk_tree_selection_unselect_all(sel);
+        gtk_tree_selection_select_path(sel, path);
+    }
+    gtk_tree_path_free(path);
+    ctx_collect(GTK_TREE_VIEW(tv));
+    int n = g_list_length(ctx_docs);
+    if (!n) return TRUE;
+    /* Tipo común (para el master) y cuántas tienen cambios. */
+    const char *kind = ((PmDoc *)ctx_docs->data)->kind;
+    int nmod = 0;
+    for (GList *l = ctx_docs; l; l = l->next) {
+        PmDoc *d = l->data;
+        if (kind && strcmp(kind, d->kind)) kind = NULL;
+        if (d->img->modified) nmod++;
+    }
+    int mk = !kind ? -1 : !strcmp(kind, "Bias") ? 0 : !strcmp(kind, "Dark") ? 1 : !strcmp(kind, "Flat") ? 2 : -1;
+    char t[160];
+    GtkWidget *menu = gtk_menu_new();
+    snprintf(t, sizeof t, n == 1 ? "%d imagen%s%s" : "%d imágenes%s%s", n, kind ? " · " : "", kind ? kind : "");
+    ctx_item(menu, t, NULL, NULL, FALSE);
+    ctx_sep(menu);
+    ctx_item(menu, "_Mostrar", G_CALLBACK(ctx_show), NULL, TRUE);
+    ctx_item(menu, "M_inimizar", G_CALLBACK(ctx_shade), GINT_TO_POINTER(1), TRUE);
+    ctx_item(menu, "Dejar _solo estas a la vista", G_CALLBACK(ctx_shade), GINT_TO_POINTER(2), TRUE);
+    ctx_sep(menu);
+    if (mk >= 0) {
+        static const char *const ml[3] = { "Combinar en master _bias", "Combinar en master _dark", "Combinar en master _flat" };
+        snprintf(t, sizeof t, "%s (%d)…", ml[mk], n);
+        ctx_item(menu, t, G_CALLBACK(ctx_master), GINT_TO_POINTER(mk), n >= 1);
+        ctx_sep(menu);
+    } else if (kind && !strcmp(kind, "Light")) {
+        ctx_item(menu, "_Calibrar…", G_CALLBACK(ctx_calibrate), NULL, TRUE);
+        ctx_item(menu, "_Alinear…", G_CALLBACK(ctx_align), NULL, n >= 2);
+        ctx_item(menu, "C_ombinar (apilar)…", G_CALLBACK(ctx_combine), NULL, n >= 2);
+        ctx_sep(menu);
+    } else if (n >= 2) {
+        ctx_item(menu, "C_ombinar (apilar)…", G_CALLBACK(ctx_combine), NULL, TRUE);
+        ctx_sep(menu);
+    }
+    snprintf(t, sizeof t, "_Guardar las modificadas en una carpeta… (%d)", nmod);
+    ctx_item(menu, t, G_CALLBACK(ctx_save), NULL, nmod > 0);
+    snprintf(t, sizeof t, n == 1 ? "_Cerrar" : "_Cerrar las %d", n);
+    ctx_item(menu, t, G_CALLBACK(ctx_close), NULL, TRUE);
+    gtk_widget_show_all(menu);
+    gtk_menu_popup(GTK_MENU(menu), NULL, NULL, NULL, NULL, ev->button, ev->time);
+    g_object_ref_sink(menu);
+    g_signal_connect(menu, "selection-done", G_CALLBACK(g_object_unref), NULL);
+    return TRUE;
+}
+
 /* ---------- abrir, guardar, exportar ---------- */
 
 void pm_open_file(const char *path)
@@ -902,6 +1160,7 @@ void pm_active_changed(void)
     pm_histo_update();
     pm_headedit_load(w);
     pm_mirilla_update(w);
+    pm_region_show(w);
     gboolean on = w != NULL;
     const char *need[] = { "Save", "Export", "Close", "ZoomIn", "ZoomOut", "Fit", "One", "Max", "Measure", "Stats", "AutoStretch",
                            "Radial", "FGauss", "FBox", "FMedian", "FMin", "FMax", "FHigh", "FUnsharp", "FLaplace", "FSobel", "FKernel", NULL };
@@ -1314,6 +1573,8 @@ void pm_app_build(void)
             gtk_tree_view_column_new_with_attributes("Info", r2, "text", S_INFO, NULL));
     }
     g_signal_connect(A.session, "row-activated", G_CALLBACK(on_session_activate), NULL);
+    g_signal_connect(A.session, "button-press-event", G_CALLBACK(on_session_button), NULL);
+    gtk_tree_selection_set_mode(gtk_tree_view_get_selection(GTK_TREE_VIEW(A.session)), GTK_SELECTION_MULTIPLE);
     gtk_widget_set_has_tooltip(A.session, TRUE);
     g_signal_connect(A.session, "query-tooltip", G_CALLBACK(session_tooltip), NULL);
     GtkWidget *ssw = gtk_scrolled_window_new(NULL, NULL);
@@ -1338,7 +1599,6 @@ void pm_app_build(void)
     /* Derecha: mirilla, histograma y pestañas. */
     GtkWidget *rtop = gtk_vbox_new(FALSE, 0);
     gtk_box_pack_start(GTK_BOX(rtop), framed("Mirilla", pm_mirilla_new()), FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(rtop), framed("Región", pm_region_new()), FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(rtop), framed("Histograma", pm_histo_new()), TRUE, TRUE, 0);
     A.notebook = gtk_notebook_new();
     gtk_notebook_append_page(GTK_NOTEBOOK(A.notebook), pm_headedit_new(), gtk_label_new("Cabecera"));
@@ -1361,7 +1621,6 @@ void pm_app_build(void)
     gtk_widget_set_size_request(A.notebook, -1, 120);
     g_object_set_data(G_OBJECT(rpaned), "top", rtop);
     A.right_panel = rpaned;
-    gtk_widget_set_size_request(A.right_panel, 290, -1);
 
     GtkWidget *p2 = gtk_hpaned_new();
     gtk_paned_pack1(GTK_PANED(p2), mesa_frame, TRUE, FALSE);

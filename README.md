@@ -45,6 +45,23 @@ o BSD que tenga GTK 2.24. El núcleo (lectura FITS, estadística, fotometría) n
 - **Visión nocturna** (N o F12): rojo sobre negro en toda la ventana, incluida la imagen.
 - **Tema clásico Unix**, opcional.
 
+### Nuevo en la 0.9.1: menú de la sesión y panel derecho más angosto
+
+- **Clic derecho en un grupo de la sesión** (Light, Dark, Flat, Bias, Master) o en varias imágenes elegidas con
+  Ctrl o Mayús:
+  - **Mostrar**, **Minimizar** y **Dejar solo estas a la vista**.
+  - **Combinar en master bias / dark / flat**: arma el master con exactamente esas imágenes, con los parámetros de
+    la ventana de calibración, y lo abre como imagen nueva. Para el dark usa el master bias; para el flat, el bias y
+    el dark (los arma antes con lo que haya en la sesión).
+  - En las Light: **Calibrar…**, **Alinear…** y **Combinar (apilar)…**, con esas imágenes ya marcadas.
+  - **Guardar las modificadas en una carpeta…** (masters y calibradas sin guardar, en FITS de 32 bits flotante).
+  - **Cerrar** el grupo entero: pregunta una sola vez si hay cambios sin guardar.
+- **La región reemplaza a la apertura:** por defecto la mirilla muestra la medición de la apertura que sigue al
+  cursor; al arrastrar con el botón izquierdo, ese lugar pasa a la estadística del rectángulo, con **Copiar** y
+  **Exportar a texto…** (.txt con imagen, sección FITS, tamaño en ″, media, mediana, σ, mín, máx, fondo y
+  suma sobre el fondo). Un clic en la imagen o ✕ vuelve a la apertura.
+- Panel derecho unos 50 px más angosto: lupa, histograma y casillas más chicos.
+
 ### Nuevo en la 0.9: isofotas, filtros para cometas y deconvolución
 
 - **Isofotas alrededor del cursor** (tecla O, o clic derecho → Isofotas): curvas de nivel de una caja alrededor de la
@@ -73,8 +90,8 @@ o BSD que tenga GTK 2.24. El núcleo (lectura FITS, estadística, fotometría) n
   referencia usadas y deja una línea HISTORY. Se puede resolver la imagen activa o todas las abiertas.
 - Con WCS, la mirilla muestra también α y δ, y la escala de placa sale del WCS.
 
-**Región con estadística:** arrastrar con el botón izquierdo dibuja un rectángulo, que queda fijo, y el panel
-**Región** del costado muestra su tamaño (en píxeles y en segundos o minutos de arco), media, mediana, σ, mínimo y
+**Región con estadística:** arrastrar con el botón izquierdo dibuja un rectángulo, que queda fijo, y la mirilla
+muestra (desde la 0.9.1, en lugar de los valores de la apertura) su tamaño (en píxeles y en segundos o minutos de arco), media, mediana, σ, mínimo y
 máximo, fondo con sigma-clip, la suma por encima del fondo y, en color, la media de R, G y B. Un clic lo borra. La
 imagen ya no se mueve al arrastrar con el izquierdo: se mueve con el botón del medio o con las flechas.
 

@@ -19,7 +19,7 @@ static const char *const row_names[R_N] = {
 static struct {
     PmWin *win;
     GtkWidget *box_lbl, *lupa_lbl;
-    GtkWidget *lupa, *val[R_N], *ap, *in, *out, *recenter, *sky, *zp, *noise;
+    GtkWidget *lupa, *val[R_N], *ap, *in, *out, *recenter, *sky, *zp, *noise, *stack;
     int updating;
     PmPhotResult res;
     int have;
@@ -85,7 +85,7 @@ static void lupa_labels(void)
     char t[64];
     snprintf(t, sizeof t, "Caja %d×%d", LUPA_PX, LUPA_PX);
     if (M.box_lbl) gtk_label_set_text(GTK_LABEL(M.box_lbl), t);
-    snprintf(t, sizeof t, "Lupa %d×%d px · rueda: zoom", LUPA_PX, LUPA_PX);
+    snprintf(t, sizeof t, "Lupa %d×%d · rueda", LUPA_PX, LUPA_PX);
     if (M.lupa_lbl) gtk_label_set_text(GTK_LABEL(M.lupa_lbl), t);
 }
 
@@ -230,7 +230,8 @@ void pm_mirilla_update(PmWin *w)
         else n += snprintf(t + n, sizeof t - (size_t)n, "\nSin escala: Analizar → Telescopio, cámara y escala");
         double corr = pm_growth_correction(img, p.r_ap);
         if (isfinite(corr) && n < (int)sizeof t)
-            snprintf(t + n, sizeof t - (size_t)n, "\nCorrección de apertura %+.3f mag (pierde %.1f %%)", corr, 100 * (1 - pow(10, corr / 2.5)));
+            n += snprintf(t + n, sizeof t - (size_t)n, "\nCorrección de apertura %+.3f mag (pierde %.1f %%)", corr, 100 * (1 - pow(10, corr / 2.5)));
+        if (n < (int)sizeof t) snprintf(t + n, sizeof t - (size_t)n, "\nArrastrar: estadística de una región · botón del medio: mover");
         gtk_label_set_text(GTK_LABEL(M.noise), t);
     }
 
@@ -283,6 +284,8 @@ static GtkWidget *pspin(double lo, double hi, double step, int dig, double val, 
     gtk_spin_button_set_digits(GTK_SPIN_BUTTON(s), (guint)dig);
     gtk_spin_button_set_value(GTK_SPIN_BUTTON(s), val);
     gtk_entry_set_width_chars(GTK_ENTRY(s), 4);
+    /* GTK 2 calcula el ancho por el rango (400.0, 40.00): se fija a mano. */
+    gtk_widget_set_size_request(s, 54, -1);
     gtk_widget_set_tooltip_text(s, tip);
     g_signal_connect(s, "value-changed", G_CALLBACK(on_param), NULL);
     return s;
@@ -296,7 +299,7 @@ GtkWidget *pm_mirilla_new(void)
 
     GtkWidget *hb = gtk_hbox_new(FALSE, 6);
     M.lupa = gtk_drawing_area_new();
-    gtk_widget_set_size_request(M.lupa, 110, 110);
+    gtk_widget_set_size_request(M.lupa, 96, 96);
     gtk_widget_set_tooltip_text(M.lupa, "Lupa alrededor del cursor. Rueda: más o menos píxeles");
     gtk_widget_add_events(M.lupa, GDK_SCROLL_MASK);
     g_signal_connect(M.lupa, "expose-event", G_CALLBACK(on_lupa_expose), NULL);
@@ -319,8 +322,8 @@ GtkWidget *pm_mirilla_new(void)
 
     /* Parámetros de la apertura al costado de la lupa. */
     GtkWidget *pt = gtk_table_new(6, 2, FALSE);
-    gtk_table_set_row_spacings(GTK_TABLE(pt), 1);
-    gtk_table_set_col_spacings(GTK_TABLE(pt), 4);
+    gtk_table_set_row_spacings(GTK_TABLE(pt), 0);
+    gtk_table_set_col_spacings(GTK_TABLE(pt), 3);
     M.ap  = pspin(0.5, 200, 0.5, 1, A.phot.r_ap, "Radio de la apertura en píxeles ([ y ])");
     M.in  = pspin(1, 300, 0.5, 1, A.phot.r_in, "Radio interior del anillo de cielo ({ y })");
     M.out = pspin(2, 400, 0.5, 1, A.phot.r_out, "Radio exterior del anillo de cielo");
@@ -330,6 +333,7 @@ GtkWidget *pm_mirilla_new(void)
     gtk_combo_box_append_text(GTK_COMBO_BOX(M.sky), "Modo");
     gtk_combo_box_set_active(GTK_COMBO_BOX(M.sky), 0);
     gtk_widget_set_tooltip_text(M.sky, "Estimador del fondo en el anillo (con sigma-clip a 3σ)");
+    gtk_widget_set_size_request(M.sky, 70, -1);
     g_signal_connect(M.sky, "changed", G_CALLBACK(on_param), NULL);
     M.recenter = gtk_check_button_new_with_label("Centrar");
     gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(M.recenter), A.phot.recenter);
@@ -367,13 +371,16 @@ GtkWidget *pm_mirilla_new(void)
         M.val[r] = gtk_label_new("—");
         gtk_misc_set_alignment(GTK_MISC(M.val[r]), 0, 0.5);
         gtk_label_set_selectable(GTK_LABEL(M.val[r]), FALSE);
+        /* Recortados: los valores largos no ensanchan el panel. */
+        gtk_label_set_ellipsize(GTK_LABEL(M.val[r]), PANGO_ELLIPSIZE_END);
         gtk_widget_modify_font(M.val[r], mono);
         gtk_table_attach(GTK_TABLE(t), l, 0, 1, (guint)r, (guint)r + 1, GTK_FILL, 0, 0, 0);
         gtk_table_attach(GTK_TABLE(t), M.val[r], 1, 2, (guint)r, (guint)r + 1, GTK_FILL | GTK_EXPAND, 0, 0, 0);
     }
     pango_font_description_free(mono);
     pango_font_description_free(small);
-    gtk_box_pack_start(GTK_BOX(vb), t, FALSE, FALSE, 0);
+    GtkWidget *apv = gtk_vbox_new(FALSE, 2);
+    gtk_box_pack_start(GTK_BOX(apv), t, FALSE, FALSE, 0);
 
     M.noise = gtk_label_new("");
     gtk_misc_set_alignment(GTK_MISC(M.noise), 0, 0.5);
@@ -383,7 +390,21 @@ GtkWidget *pm_mirilla_new(void)
         gtk_widget_modify_font(M.noise, fd);
         pango_font_description_free(fd);
     }
-    gtk_box_pack_start(GTK_BOX(vb), M.noise, FALSE, FALSE, 0);
+    gtk_widget_set_size_request(M.noise, 200, -1);
+    gtk_box_pack_start(GTK_BOX(apv), M.noise, FALSE, FALSE, 0);
+
+    /* Valores de la apertura o, si hay una región arrastrada, su estadística. */
+    M.stack = gtk_notebook_new();
+    gtk_notebook_set_show_tabs(GTK_NOTEBOOK(M.stack), FALSE);
+    gtk_notebook_set_show_border(GTK_NOTEBOOK(M.stack), FALSE);
+    gtk_notebook_append_page(GTK_NOTEBOOK(M.stack), apv, NULL);
+    gtk_notebook_append_page(GTK_NOTEBOOK(M.stack), pm_region_new(), NULL);
+    gtk_box_pack_start(GTK_BOX(vb), M.stack, FALSE, FALSE, 0);
     lupa_labels();
     return vb;
+}
+
+void pm_mirilla_show_region(int on)
+{
+    if (M.stack) gtk_notebook_set_current_page(GTK_NOTEBOOK(M.stack), on ? 1 : 0);
 }
