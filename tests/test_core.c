@@ -7,6 +7,8 @@
 #include "../core/bmp.h"
 #include "../core/calib.h"
 #include "../core/seeing.h"
+#include "../core/growth.h"
+#include "../core/series.h"
 #include "../core/filter.h"
 #include "../core/profile.h"
 #include "../core/fits.h"
@@ -602,6 +604,108 @@ static void test_seeing(void)
     pm_image_free(img);
 }
 
+static void test_growth(void)
+{
+    const int W = 500, H = 400;
+    double sig = 1.4;
+    PmImage *img = pm_image_new(W, H, 1);
+    for (int i = 0; i < W * H; i++) img->data[i] = 500;
+    uint64_t keep = rng;
+    for (int k = 0; k < 40; k++)
+        add_gauss_star(img, 30 + (W - 60) * urand(), 30 + (H - 60) * urand(), 20000 + 200000 * urand(), sig);
+    rng = keep;
+    for (int i = 0; i < W * H; i++) img->data[i] += (float)(sqrt(img->data[i] / 1.5) * gauss());
+    PmSeeingParams sp;
+    pm_seeing_defaults(&sp);
+    sp.min_snr = 30;
+    sp.saturation = 1e9;
+    PmGrowth g;
+    char msg[300];
+    CHECK(pm_growth_measure(img, 0, &sp, 1.5, 5, &g, msg, sizeof msg) == 0, "curva de crecimiento: %s", msg);
+    if (g.nr) {
+        /* Las estrellas están integradas en el píxel: σ² efectiva = σ² + 1/12. */
+        double se2 = sig * sig + 1.0 / 12, F = 2.35482 * sqrt(se2), R = g.r_ref;
+        double norm = 1 - exp(-R * R / (2 * se2));
+        double worst = 0;
+        for (int k = 0; k < g.nr; k++) {
+            double e = (1 - exp(-g.r[k] * g.r[k] / (2 * se2))) / norm;
+            if (g.r[k] >= 0.75 * F && fabs(g.frac[k] - e) > worst) worst = fabs(g.frac[k] - e);
+        }
+
+        CHECK(worst < 0.02, "f(r) gaussiana: error máximo %.4f con %d estrellas", worst, g.n_stars);
+        double f1 = pm_growth_frac(&g, F);
+        CHECK(fabs(f1 - (1 - exp(-F * F / (2 * se2))) / norm) < 0.015, "a 1 FWHM encierra %.3f", f1);
+        CHECK(g.r_opt_faint <= g.r_opt_typ && g.r_opt_faint > 0.5 * F && g.r_opt_faint < 2 * F,
+              "radio óptimo débil %.2f px ≤ típico %.2f px", g.r_opt_faint, g.r_opt_typ);
+    }
+    pm_growth_free(&g);
+    pm_image_free(img);
+}
+
+static void test_series(void)
+{
+    /* 8 cuadros: deriva y rotación, uno con nubes (flujo × 0.5). */
+    const int W = 400, H = 300, N = 8;
+    double xs[60], ys[60], fl[60];
+    uint64_t keep = rng;
+    for (int k = 0; k < 60; k++) { xs[k] = 20 + (W - 40) * urand(); ys[k] = 20 + (H - 40) * urand(); fl[k] = 3000 * pow(10, 1.5 * urand()); }
+    rng = keep;
+    PmSeries s;
+    pm_series_init(&s);
+    char name[64], msg[300];
+    double rot[N], dx[N], dy[N];
+    for (int i = 0; i < N; i++) {
+        rot[i] = 0.15 * i; dx[i] = 2.3 * i; dy[i] = -1.1 * i;
+        PmImage *img = pm_image_new(W, H, 1);
+        for (int q = 0; q < W * H; q++) img->data[q] = 400 + 4 * gauss();
+        double th = rot[i] * M_PI / 180, c = cos(th), sn = sin(th);
+        double trans = i == 5 ? 0.5 : 1.0;
+        for (int k = 0; k < 60; k++) {
+            /* posición en el cuadro i = R·(p − centro) + centro + d */
+            double x = 200 + c * (xs[k] - 200) - sn * (ys[k] - 150) + dx[i];
+            double y = 150 + sn * (xs[k] - 200) + c * (ys[k] - 150) + dy[i];
+            add_gauss_star(img, x, y, fl[k] * trans, 1.3 + 0.05 * i);
+        }
+        char date[40];
+        snprintf(date, sizeof date, "2026-12-01T0%d:%02d:00", 1 + i / 6, (i * 10) % 60);
+        pm_header_set_str(img->hdr, "DATE-OBS", date, NULL);
+        pm_header_set_double(img->hdr, "EXPTIME", 30, NULL);
+        snprintf(name, sizeof name, "serie_%02d.fits", N - 1 - i);   /* nombres al revés: se ordena por hora */
+        pm_fits_write(tmp(name), img, -32, msg, sizeof msg);
+        pm_image_free(img);
+        CHECK(pm_series_add(&s, tmp(name), msg, sizeof msg) == 0, "agregar %s", name);
+    }
+    pm_series_sort(&s);
+    CHECK(s.n == N && s.f[0].jd < s.f[N - 1].jd, "ordenada por hora");
+    s.ref = 0;
+    CHECK(pm_series_analyze(&s, NULL, NULL, 0, NULL, NULL, msg, sizeof msg) == 0, "análisis: %s", msg);
+    double worst = 0;
+    for (int i = 0; i < N; i++) {
+        PmFrame *f = &s.f[i];
+        CHECK(f->state == PM_FR_OK, "cuadro %d analizado (%s)", i, f->why);
+        /* La transformación del cuadro i a la referencia debe llevar la
+         * estrella 0 a su lugar en la referencia. */
+        double th = rot[i] * M_PI / 180, c = cos(th), sn = sin(th);
+        double x = 200 + c * (xs[0] - 200) - sn * (ys[0] - 150) + dx[i];
+        double y = 150 + sn * (xs[0] - 200) + c * (ys[0] - 150) + dy[i];
+        double X, Y;
+        pm_xform_apply(&f->xf, x, y, &X, &Y);
+        double e = hypot(X - xs[0], Y - ys[0]);
+        if (e > worst) worst = e;
+    }
+    CHECK(worst < 0.1, "transformaciones sin remuestrear: error máximo %.3f px", worst);
+    CHECK(fabs(s.f[5].transp - 0.5) < 0.05 && fabs(s.f[3].transp - 1) < 0.05, "transparencia: nubes %.2f, despejado %.2f",
+          s.f[5].transp, s.f[3].transp);
+    CHECK(s.f[N - 1].fwhm > s.f[0].fwhm, "el FWHM sigue el seeing (%.2f → %.2f)", s.f[0].fwhm, s.f[N - 1].fwhm);
+    CHECK(s.f[0].thumb && s.f[0].tw == W && s.f[0].th == H, "miniaturas");
+    CHECK(pm_series_save(&s, tmp("serie.pmseries")) == 0, "guardar la serie");
+    PmSeries s2;
+    pm_series_init(&s2);
+    CHECK(pm_series_load(&s2, tmp("serie.pmseries"), msg, sizeof msg) == 0 && s2.n == N && s2.ref == 0, "abrir la serie");
+    pm_series_free(&s2);
+    pm_series_free(&s);
+}
+
 int main(void)
 {
     snprintf(tmpdir, sizeof tmpdir, "/tmp/pm_test_%ld", (long)getpid());
@@ -617,6 +721,8 @@ int main(void)
     test_align();
     test_calib();
     test_seeing();
+    test_growth();
+    test_series();
     printf("%d comprobaciones, %d fallas\n", checks, fails);
     char cmd[300];
     snprintf(cmd, sizeof cmd, "rm -rf %s", tmpdir);

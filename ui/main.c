@@ -77,13 +77,19 @@ int main(int argc, char **argv)
     pm_app_build();
     pm_log("start", "Photometria %s datadir=%s", PM_VERSION, A.datadir);
 
-    int n = 0;
+    /* photometria --serie a.fits b.fits …  → ventana de serie, analizada. */
+    int n = 0, serie = 0, ns = 0;
+    char **sp = g_new0(char *, argc + 1);
     for (int i = 1; i < argc; i++) {
+        if (!strcmp(argv[i], "--serie")) { serie = 1; continue; }
         if (argv[i][0] == '-') continue;
+        if (serie) { sp[ns++] = argv[i]; continue; }
         pm_open_file(argv[i]);
         n++;
     }
     if (n > 1) pm_mdi_tile(0);
+    if (serie) pm_series_add_paths(sp, ns, ns > 0);
+    g_free(sp);
     gtk_main();
     return 0;
 }

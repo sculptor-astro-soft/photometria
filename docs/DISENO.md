@@ -443,9 +443,47 @@ Las operaciones de esta versión todavía no pasan por la tabla de operaciones (
 - **Medir seeing** (`core/seeing.c`): detección, descarte de saturadas (pico ≥ límite), SNR baja, borde, vecinas a menos de 4 FWHM, elipticidad alta, ajustes malos y atípicos (3 MAD); Moffat por estrella; perfil promedio normalizado en anillos de 0.25 px con ajuste de Moffat y gauss. Resultado principal: FWHM del perfil promedio. Por imagen o para todas las Light (FWHM en función de la hora). Marcas en la imagen, CSV, registro.
 - **Escala de placa** (`pm_arcsec_per_px`): WCS (CD/CDELT) → FOCALLEN·XPIXSZ, PIXSCALE, SECPIX → escala directa de la configuración → focal y píxel de la configuración. La app de astrometría escribirá el WCS, que pasa a ser la fuente preferida.
 
+### Estado de la 0.5 (1-dic-2026): series y curva de crecimiento
+
+- **Serie de imágenes** (`core/series.c`, `ui/series.c`, Procesar → Serie, Ctrl+R; o `photometria --serie *.fits`): al agregar se leen solo las cabeceras y se ordena por hora. «Analizar» lee cada cuadro una vez (calibrado al vuelo con los masters de la ventana de calibración, si se marca) y guarda: miniatura de 8 bits reducida a ≤ 400 px (120 KB; 200 cuadros ≈ 25 MB), transformación a la referencia por triángulos (sin remuestrear), estrellas emparejadas y rms, FWHM (Moffat de las 15 más brillantes), fondo y transparencia relativa (mediana del cociente de flujos de las 20 estrellas más brillantes de la referencia, por segundo de exposición). La imagen completa se libera antes de pasar a la siguiente.
+- Tabla con exclusión por cuadro (casilla o tecla X), «Excluir malos» por transparencia, FWHM relativo a la mediana o falla de alineado; película de miniaturas (alineadas solo para la vista, vecino más cercano), gráfico de FWHM, transparencia, fondo, masa de aire o rms en función de la hora UT; abrir un cuadro completo (doble clic) o uno de cada N (hasta 24 ventanas); guardar y abrir la lista (`.pmseries`, texto); exportar la tabla con las transformaciones a CSV.
+- Velocidad: unos 0,3 s por cuadro de 800×600 (120 cuadros en 37 s en la máquina de prueba). Lo que más pesa es el ajuste de Moffat por estrella para el FWHM.
+- **Curva de crecimiento** (`core/growth.c`, `ui/growth.c`, Procesar → Curva de crecimiento, Ctrl+U): con las estrellas que pasan los filtros del seeing y además están aisladas (ninguna detección a menos de 9 FWHM), fracción del flujo encerrada en radios de 0,25 a 5 FWHM, normalizada a la apertura de 5 FWHM con fondo en el anillo de 6 a 9 FWHM. Mediana y 1,4826·MAD entre estrellas; tabla a 1, 1,5, 2, 2,5, 3 y 4 FWHM con fracción, pérdida y corrección Δm = 2,5·log₁₀ f; SNR en función del radio para la estrella típica y para una 10 veces más débil (ecuación CCD, o σ del anillo si no hay ganancia) y el radio que la maximiza (Howell 1989). El radio elegido pasa a la mirilla, que muestra la corrección de apertura mientras se mide sobre esa imagen.
+
 ## 14. Decisiones pendientes
 
 - Nombre del visor de campos tipo Aladin y de la app de astrometría (Astrographia es propuesta, no definitiva).
 - Dónde vive el núcleo común: repo propio o subárbol.
 - Formato del perfil de cámara: compartido con Astrographia o propio.
 - Si el registro de sesión se guarda junto a las imágenes o en `~/.local/share`.
+
+## 15. Plan: series, fotometría diferencial y períodos (0.5 a 0.7)
+
+### 0.5 · Series de 100 a 200 imágenes sin cargarlas
+- **Serie:** lista de archivos con solo las cabeceras leídas (hora a mitad de exposición, exposición, filtro, masa de aire). Se guarda en un archivo de texto para reabrirla.
+- **Película en baja resolución:** cada cuadro se lee una vez y se guarda reducido en 8 bits (unos 120 KB; 200 cuadros ≈ 25 MB) para hacer blink de toda la noche. Los cuadros a resolución completa se cargan a pedido (primero, último, uno de cada N o los elegidos en la película).
+- **Calibración al vuelo:** si la serie tiene masters asociados se aplican al leer cada cuadro; si no, se trabaja sobre los `c_` ya calibrados.
+- **Alineado sin remuestrear:** por cada cuadro se guarda la transformación a la referencia (6 números); las posiciones definidas en la referencia se llevan a cada cuadro y se mide sobre los píxeles originales.
+- **Tabla de calidad por cuadro:** estrellas emparejadas, rms del alineado, FWHM (seeing a lo largo de la noche sin correr nada aparte), fondo, transparencia relativa y marcas para excluir los cuadros malos.
+
+### 0.6 · Fotometría diferencial por lote
+- **Objetos** definidos una vez sobre la referencia: variables o asteroides, estrellas de comparación (ensamble) y de chequeo. Un asteroide se marca en el primero y el último y se interpola por la hora (después, por efeméride).
+- **Recortes:** en la pasada de medición se guarda un recorte de unos 64×64 px de cada objeto en cada cuadro (200 × 10 × 16 KB ≈ 33 MB). Cambiar aperturas o comparaciones se recalcula al instante, sin releer los archivos.
+- **Apertura por cuadro:** k·FWHM del cuadro, con opciones 1.5, 2 y 3 FWHM o un valor fijo en píxeles. Las aperturas chicas dan mejor SNR en campos poblados.
+- **Corrección de apertura** con la curva de crecimiento de estrellas brillantes aisladas: se mide con apertura chica y se corrige a una grande (Howell 1989; Stetson 1990). En la diferencial se cancela si todas las estrellas tienen la misma PSF; para la absoluta hace falta.
+- **Ensamble:** m_ens = −2.5·log10(Σ F_comp); Δm = m_var − m_ens; m_var = Δm + m_ens,cat con m_ens,cat = −2.5·log10(Σ 10^(−0.4·m_cat,i)). Errores por la ecuación CCD de la variable y del ensamble; la estrella de chequeo es el control de calidad, y se puede sacar del ensamble una comparación variable.
+- **Tiempos:** JD, HJD y BJD_TDB; para asteroides, corrección por tiempo de luz.
+- **Salidas:** gráficos de la variable, el chequeo y las comparaciones; exportación a AAVSO Extended, ALCDEF (curvas de luz de asteroides) y CSV con masa de aire y FWHM.
+
+### 0.6 · Períodos y curvas de fase
+- **Periodogramas:**
+  - **Lomb-Scargle** generalizado, rápido, para una primera mirada.
+  - **PDM** (Stellingwerf 1978), que no supone forma sinusoidal.
+  - **Barrido de series de Fourier** (Harris et al. 1989): para cada período de prueba se ajusta una serie de Fourier de orden m (4 a 6) por mínimos cuadrados y se grafica el χ² o el rms contra el período. Es el método estándar para asteroides.
+- **Sugerencias:** los mejores mínimos, con sus alias. En asteroides la curva suele ser bimodal (dos máximos y dos mínimos por rotación), así que el período real suele ser el doble del pico más fuerte de Lomb-Scargle; se ofrecen siempre P y 2P.
+- **Curva de fase** con el período elegido, el ajuste de Fourier superpuesto y la **amplitud pico a pico** con su error. Se puede refinar el período con el ajuste no lineal y obtener su incertidumbre.
+- **Varias noches:** desplazamientos de punto cero por sesión, ajustables o ajustados junto con la serie de Fourier (los «zero point shifts» de Harris).
+
+### 0.7 · Catálogos y extinción
+- **Fuentes:** secuencias de comparación de AAVSO (VSP) para variables, y APASS o Gaia DR3 (con sus transformaciones) para campos genéricos, según el filtro de las imágenes. Para identificar las estrellas hace falta el WCS, que escribe la app de astrometría; mientras tanto, a mano o desde un CSV.
+- **Fotometría absoluta:** extinción k′ y k″ y transformación al sistema estándar (§10.6).
