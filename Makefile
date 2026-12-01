@@ -48,6 +48,8 @@ install: $(APP)
 	install -Dm755 $(APP) $(DESTDIR)$(PREFIX)/bin/$(APP)
 	install -Dm644 data/themes/classic.gtkrc $(DESTDIR)$(PREFIX)/share/photometria/themes/classic.gtkrc
 	install -Dm644 data/themes/night.gtkrc $(DESTDIR)$(PREFIX)/share/photometria/themes/night.gtkrc
+	install -d $(DESTDIR)$(PREFIX)/share/photometria/fonts
+	install -m 644 data/fonts/* $(DESTDIR)$(PREFIX)/share/photometria/fonts/
 	install -Dm644 photometria.desktop $(DESTDIR)$(PREFIX)/share/applications/photometria.desktop
 	install -Dm644 docs/DISENO.md $(DESTDIR)$(PREFIX)/share/doc/photometria/DISENO.md
 	install -Dm644 README.md $(DESTDIR)$(PREFIX)/share/doc/photometria/README.md
