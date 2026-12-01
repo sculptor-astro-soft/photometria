@@ -11,6 +11,8 @@
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General
  * Public License for more details. */
 #include "app.h"
+#include "splash.h"
+#include "splash_img.h"
 #include "../core/load.h"
 
 #include <locale.h>
@@ -70,11 +72,20 @@ int main(int argc, char **argv)
     gtk_init(&argc, &argv);
     setlocale(LC_NUMERIC, "C");
 
+    /* the presentation window, while the window is built */
+    static const SplashText st = { "Photometria", "Starlight, calibrated and measured",
+        "Calibración, alineado, apilado y fotometría de imágenes FITS, liviana y libre, para el trabajo en el "
+        "observatorio.", PM_VERSION };
+    splash_show(splash_png, sizeof splash_png, &st);
+    splash_step(0.2, "Leyendo la configuración…");
+
     memset(&A, 0, sizeof A);
     pm_phot_defaults(&A.phot);
     pm_config_load();
     find_datadir();
+    splash_step(0.6, "Armando la ventana…");
     pm_app_build();
+    splash_close();
     pm_log("start", "Photometria %s datadir=%s", PM_VERSION, A.datadir);
 
     /* photometria --serie a.fits b.fits …  → ventana de serie, analizada. */
