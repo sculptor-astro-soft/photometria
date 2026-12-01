@@ -490,6 +490,14 @@ Las operaciones de esta versión todavía no pasan por la tabla de operaciones (
 - Mirilla: apertura, gap y espesor del anillo en la ventana (por dentro siguen r_ap, r_in = r_ap + gap, r_out = r_in + espesor; la configuración y la línea de comandos usan los radios). `[` `]` mueven la apertura conservando gap y espesor; `{` `}` cambian el gap. La casilla del centroide va debajo de la lupa.
 - Panel derecho: sin ancho mínimo fijo; los spin buttons de GTK 2 piden ancho según el rango, así que se fija con `gtk_widget_set_size_request`. Queda en unos 240 px.
 
+### Estado de la 0.9.2 (1-dic-2026): portabilidad
+
+- Objetivo: compilar en Slackware 15.0 de 32 bits y en los BSD (NetBSD en particular), con gcc o clang.
+- `CPPFLAGS += -D_FILE_OFFSET_BITS=64 -D_LARGEFILE_SOURCE` (off_t de 64 bits en 32 bits); offsets de archivo siempre en off_t o uint64_t, nunca en long ni size_t.
+- FITS con BITPIX 64 y BLANK en int64_t (long es de 32 bits en i386). Lectura byte a byte en big-endian: independiente del orden de bytes de la máquina.
+- `install` sin `-D` (GNU); el Makefile necesita GNU make en los BSD. Carpeta de datos: /proc/self/exe, /proc/curproc/exe, PHOTOMETRIA_DATA o DATADIR.
+- Revisión con clang -Wall -Wextra: sin avisos. Falta probar en una máquina i386 y en NetBSD reales.
+
 ## 14. Decisiones pendientes
 
 - Nombre del visor de campos tipo Aladin y de la app de astrometría (Astrographia es propuesta, no definitiva).

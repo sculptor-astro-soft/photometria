@@ -35,8 +35,11 @@ static void find_datadir(void)
 {
     const char *env = getenv("PHOTOMETRIA_DATA");
     if (env && has_data(env)) { snprintf(A.datadir, sizeof A.datadir, "%s", env); return; }
+    /* Ejecutable: /proc/self/exe en Linux, /proc/curproc/exe en NetBSD y
+     * FreeBSD (si /proc está montado). Si no, PREFIX/share/photometria. */
     char exe[1024];
     ssize_t n = readlink("/proc/self/exe", exe, sizeof exe - 1);
+    if (n <= 0) n = readlink("/proc/curproc/exe", exe, sizeof exe - 1);
     if (n > 0) {
         exe[n] = 0;
         char *dir = g_path_get_dirname(exe);
