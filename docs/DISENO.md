@@ -1,0 +1,423 @@
+# Photometria — documento de diseño y lineamientos
+
+*Sculptor Astro Soft · procesamiento y fotometría de imágenes astronómicas · GPL v3 o posterior*
+*Versión del documento: 0.3 (30-nov-2026). Repo: github.com/sculptor-astro-soft/photometria*
+
+---
+
+## 1. Qué es y qué no es
+
+Photometria es un programa de escritorio para Linux para **ver, medir, calibrar y procesar imágenes astronómicas**, en la línea de MaxIm DL pero libre, liviano y robusto. Atiende dos mundos:
+
+- **Imagen de cielo profundo y fotometría**: calibración, apilado, fotometría de apertura, diferencial, extinción, curvas de luz y blink.
+- **Imagen planetaria**: secuencias de cuadros, medición de calidad, alineado, selección y apilado, wavelets y color.
+
+**No es** un programa de captura ni de control de cámara o montura. Tampoco hace astrometría ni reportes al MPC: eso es de Astrographia, con la que comparte el núcleo.
+
+### Familia Sculptor Astro Soft de escritorio (probablemente cuatro programas)
+
+| Programa | Función |
+|---|---|
+| **Uranographia** | Atlas clásico, mapas generados por región, fichas sincronizadas con la app Android |
+| **Visor de campos** (nombre pendiente) | Tipo Aladin: imágenes de fondo DSS/survey, catálogos online superpuestos |
+| **Astrometría** (nombre pendiente; propuesta Astrographia) | Astrometría tipo Astrometrica, reportes ADES al MPC |
+| **Photometria** | Este programa: procesamiento y fotometría tipo MaxIm DL |
+
+El nombre viene de *Photometria* (1760), de Johann Heinrich Lambert, obra fundadora de la fotometría, y acompaña a Uranographia en la serie de nombres latinos (la app de astrometría tiene como propuesta Astrographia). Se escribe *Photometria*; el binario y el repo van en minúsculas (`photometria`).
+
+---
+
+## 2. Principios de diseño
+
+1. **Que se banque mucho palo.** Un archivo raro, una cabecera mal escrita o un lote de 5000 cuadros nunca deben colgar ni cerrar el programa. Si un dato es malo, se avisa en el registro y se sigue.
+2. **Memoria mínima.** Lo que no se está mirando no está en RAM. La meta es trabajar cómodo con 4 GB y que los lotes grandes no dependan de la RAM.
+3. **Los originales no se tocan nunca.** Toda operación escribe archivos nuevos. La edición de cabecera de un original pide confirmación y deja copia.
+4. **Todo queda registrado.** Cada operación queda en el registro de sesión y como `HISTORY` en la cabecera FITS del resultado.
+5. **Todo lo que hace la ventana se puede hacer con un comando.** Las operaciones tienen una forma textual, y el registro es a la vez un script que se puede volver a correr en lote.
+6. **Agregar una operación es fácil.** Una función en C más una entrada en el registro de operaciones; el diálogo se arma solo a partir de la descripción de los parámetros (§9).
+7. **Pocas dependencias.** GTK 2.24 (que ya trae GLib, GdkPixbuf, Cairo y Pango) y libm. Nada más es obligatorio.
+8. **La interfaz es una cáscara fina.** El núcleo y las operaciones no conocen GTK, así que un frente Motif futuro o la línea de comandos usan exactamente el mismo código.
+9. **Números confiables.** Datos en float32, acumulaciones en double, convenciones FITS estándar y validación contra programas conocidos (§12).
+
+---
+
+## 3. Técnica
+
+- **Lenguaje:** C (gnu99). Interfaz con GTK 2.24 + Cairo + Pango, igual que Uranographia.
+- **Plataforma objetivo:** Slackware 15.0; portable a cualquier Linux/BSD con GTK2.
+- **Compilación:** `Makefile` simple con `pkg-config gtk+-2.0`, sin autotools, CMake ni Meson.
+- **Hilos:** pthreads en el núcleo para operaciones largas y paralelas. La interfaz nunca se congela: barra de progreso y botón Cancelar en todo lo que dure más de medio segundo.
+- **Dependencias opcionales** (se detectan al compilar):
+  - cfitsio: solo para leer FITS comprimidos (fpack, `.fz`).
+  - FFTW: solo si se quiere más velocidad; hay una FFT propia por defecto.
+- **Configuración:** `~/.config/photometria/photometria.conf` (formato INI con GKeyFile). Datos y presets en `~/.local/share/photometria/`.
+
+---
+
+## 4. Formatos
+
+### Entrada
+- **FITS** (formato principal), con lector propio:
+  - BITPIX 8, 16, 32, −32 y −64, con BZERO/BSCALE (así 16 bits sin signo se lee bien).
+  - HDU primaria y extensiones IMAGE; cubos NAXIS3 = 3 se leen como color RGB.
+  - Se conservan todas las tarjetas, incluidas las desconocidas, en su orden.
+- **BMP** de 8 y 24 bits, con lector propio, para secuencias planetarias.
+- **SER** (versión 0.9 en adelante): es el formato de video de SharpCap y FireCapture, y el lector es simple. Las secuencias se leen cuadro a cuadro, nunca enteras.
+- **Más adelante:** PNG/TIFF de 16 bits y AVI sin comprimir.
+
+### Salida
+- **FITS**: siempre es el formato de trabajo. BITPIX −32 por defecto; 16 bits sin signo opcional.
+- **PNG, JPG y BMP**: exportación de lo que se ve, con el estiramiento del histograma aplicado, usando GdkPixbuf. Son de 8 bits y sirven para mostrar, no para medir.
+- **Gráficos**: PNG, PDF o SVG (Cairo lo da gratis), más los datos en CSV.
+
+### Convenciones (importante para que los números coincidan con DS9, MaxIm o IRAF)
+- Coordenadas de píxel según FITS: el centro del primer píxel es (1, 1).
+- La fila 1 se dibuja abajo, como en DS9; hay opción de invertir la vista.
+- Una imagen en color se guarda internamente como tres planos separados (R, G, B), no intercalados.
+
+---
+
+## 5. Uso de memoria
+
+| Elemento | Estrategia |
+|---|---|
+| Imagen cargada | float32 (4 bytes por píxel). Un cuadro de 3264 × 2448 ocupa unos 32 MB |
+| Vista | Solo un búfer de 8 bits RGB del área visible, más miniaturas chicas |
+| Mesa (imágenes cargadas) | Límite por presupuesto en MB (por defecto 1 GB), no por cantidad. Al superarlo se sugiere el modo lote |
+| Deshacer | Copias a disco temporal, no a RAM; niveles configurables |
+| Lote | Streaming: se lee un cuadro, se procesa, se escribe y se libera |
+| Mediana y sigma-clip de K cuadros | Por franjas: alto de franja = presupuesto ÷ (K × ancho × 4 bytes). Cada archivo se lee por filas con `fseek`, sin cargarlo entero |
+| Planetaria | Primera pasada: calidad y posición de cada cuadro, guardando solo números. Segunda pasada: un único acumulador en double |
+
+---
+
+## 6. La ventana
+
+Misma estética que Uranographia: sobria, tipo Sylpheed o "clásico Unix", con el tema del sistema y visión nocturna roja en toda la ventana (tecla N).
+
+```
+┌──────────────────────────────────────────────────────────────────────┐
+│ Archivo  Editar  Ver  Imagen  Calibrar  Procesar  Filtros  Analizar   │
+│ Fotometría  Planetaria  Lote  Ayuda                                  │
+│ [barra de herramientas clásica]                                      │
+├────────────┬─────────────────────────────────────┬───────────────────┤
+│ SESIÓN     │  ┌─ M42_001 ──┐ ┌─ M42_002 ──┐     │ MIRILLA           │
+│ ▸ Lights   │  │            │ │            │     │  lupa 15×15 px    │
+│   M42_001  │  │  ventanas  │ │  internas  │     │  x, y, valor      │
+│   M42_002  │  └────────────┘ └────────────┘     │  centroide, FWHM  │
+│ ▸ Darks    │                                     │  fondo, σ, SNR    │
+│ ▸ Flats    │                                     ├───────────────────┤
+│ ▸ Bias     │                                     │ HISTOGRAMA        │
+│ ▸ Masters  │                                     │  [zoom] presets   │
+│ ─────────  │                                     │  ☐ aplicar a todas│
+│ LOTES      │                                     ├───────────────────┤
+│  noche_01  │                                     │ Cabecera│Fot│Reg  │
+├────────────┴─────────────────────────────────────┴───────────────────┤
+│ x 1024.0  y 768.0  valor 1532.4 ADU │ centro 1024.37, 768.12  FWHM 2.84 │
+│ fondo 412.1 ± 11.3  flujo 48211 ADU  SNR 156.2  m_inst −11.72 ± 0.007 │
+│ M42_L_001.fits  60 s  V  X = 1.183  2026-12-01 01:12:30 UTC (mitad)  │
+└──────────────────────────────────────────────────────────────────────┘
+```
+
+- **Izquierda, Sesión:** imágenes cargadas agrupadas por `IMAGETYP` (Light, Dark, Flat, Bias, Master). Cada ficha muestra filtro, exposición, fecha, temperatura y marcas de estado (calibrada, alineada, modificada sin guardar). Doble clic abre o trae al frente su ventana. Debajo, los **lotes**: listas de archivos que no se cargan.
+- **Centro, la mesa:** cada imagen es una **ventana interna** (§6.1), con su propio zoom, encuadre y ajuste de histograma.
+- **Derecha, Mirilla:** lupa ampliada alrededor del cursor y números en tiempo real (§7).
+- **Derecha, Histograma:** siempre visible (§8).
+- **Derecha, pestañas:** Cabecera, Fotometría (tabla de mediciones), Registro y Gráficos.
+- **Abajo:** información en tres renglones:
+  1. Posición y valor del píxel.
+  2. Medición de la estrella bajo la mirilla.
+  3. Datos de la imagen: archivo, exposición, filtro, masa de aire y hora a mitad de exposición.
+- **Teclado:** una tecla por control y F1 las lista. Las teclas de una letra nunca actúan mientras se escribe en un campo. Pantalla completa con F11; F9 oculta los paneles.
+
+### 6.1 Ventanas internas (mesa)
+
+- Cada ventana tiene barra de título (archivo y filtro), botones para **enrollar**, **maximizar** y **cerrar**, y una esquina para cambiar el tamaño. Doble clic en el título la enrolla, como en Window Maker.
+- **Disposición:** cascada (C), mosaico en grilla (T), mosaico horizontal o vertical, maximizar en la mesa (X).
+- **Cada ventana tiene su zoom, su encuadre y su histograma.** El panel de la derecha muestra el histograma de la ventana activa; la mirilla mide en la ventana que está bajo el cursor.
+- Mientras no se toque el zoom, la imagen se mantiene ajustada a la ventana al cambiar su tamaño, en cascada o en mosaico.
+- **Enlazar vistas** (L): mover o acercar una ventana mueve todas. Sirve para comparar el mismo campo (filtros, noches, antes y después).
+- **Aplicar a todas** en el histograma (A), en modo absoluto o relativo (§8).
+- **Blink a mano:** Espacio o Tab pasa a la ventana siguiente en el orden en que se abrieron.
+- **Memoria:** los datos de una imagen se cargan una vez. Cada ventana solo guarda la imagen de 8 bits de lo que muestra. Al cerrar la última ventana de una imagen, la imagen se descarga (si tiene cambios sin guardar, se pregunta).
+- Implementación: un `GtkEventBox` con ventana propia por imagen, sobre un `GtkLayout`. GTK2 no trae MDI; esta lógica es chica y se puede pasar a Motif.
+
+---
+
+## 7. La mirilla
+
+Un cursor en cruz con tres círculos superpuestos: **apertura**, **anillo interior** y **anillo exterior**. Los radios se ajustan con teclas o en el panel, en píxeles o en segundos de arco si hay escala.
+
+### En tiempo real, al mover el cursor
+- x, y y valor del píxel (en color, R, G y B).
+- Máximo, mínimo, media y mediana en la caja alrededor del cursor.
+- **Centroide** por momentos con umbral sobre el fondo, iterado hasta converger.
+- **FWHM** por segundos momentos (rápido).
+- **Fondo** del anillo (mediana con sigma-clip, o modo ≈ 3·mediana − 2·media) y su desviación σ.
+- **Flujo neto**, **SNR** y **magnitud instrumental** (fórmulas abajo).
+- Aviso de **saturación** si algún píxel de la apertura supera el límite configurado de la cámara.
+
+El cálculo se hace en un callback de inactividad, así que si el cursor se mueve rápido se descartan las mediciones intermedias. La caja es chica y el costo despreciable.
+
+### Al hacer clic
+Queda fijada una medición: se agrega a la tabla de Fotometría y se puede abrir el perfil radial con ajuste de Moffat (§11).
+
+### Fórmulas estándar (Merline y Howell 1995; Howell, *Handbook of CCD Astronomy*)
+
+Notación:
+- *S* = suma de los valores (ADU) dentro de la apertura, con **fracción exacta de píxel** en el borde del círculo.
+- *n*_pix = área de la apertura en píxeles; *n*_cielo = píxeles usados del anillo.
+- *B* = fondo por píxel (ADU); *g* = ganancia (e⁻/ADU); *R* = ruido de lectura (e⁻); *D* = corriente oscura (e⁻/píxel/s); *t* = tiempo de exposición (s).
+
+Fórmulas:
+
+    N  = S − n_pix · B                                  (flujo neto, ADU)
+    σ² = g·N + n_pix · (1 + n_pix/n_cielo) · (g·B + D·t + R²)   (en e⁻²)
+    SNR = g·N / σ
+    m_inst = −2.5 · log10(N / t) + ZP                   (ZP = 25 por defecto)
+    σ_m ≈ 1.0857 / SNR
+
+Si la imagen ya tiene restado el dark, el término *D·t* se pone en 0. Los parámetros *g*, *R* y *D* salen de la cabecera (`EGAIN`/`GAIN`, `RDNOISE`) o del perfil de cámara de la configuración.
+
+---
+
+## 8. Histograma
+
+El histograma ajusta **solo la vista**; nunca cambia los datos.
+
+- **Puntos negro y blanco** con manijas arrastrables, y **medios tonos** (gamma).
+- **Funciones de transferencia:** lineal, raíz, logarítmica, asinh y ecualización.
+- **Zoom en el histograma:** rueda sobre el gráfico o arrastrar un rango. Eje Y lineal o logarítmico.
+- **Presets:**
+
+  | Preset | Rango |
+  |---|---|
+  | Mín/Máx | Todo el rango |
+  | Auto | Fondo − 2σ a fondo + 10σ |
+  | Débil | Fondo − 1σ a fondo + 3σ |
+  | Brillante | Percentiles 0.5 % a 99.95 % |
+  | Planetario | Percentiles 1 % a 99.9 % |
+  | Luna | Percentiles 0.1 % a 99.99 % |
+  | Usuario | Guardados por nombre |
+
+- **Interruptor "Aplicar a todas"** en dos variantes:
+  - **Absoluto:** los mismos ADU de negro y blanco en todas las imágenes.
+  - **Relativo:** el mismo rango en unidades de fondo y σ de cada imagen. Es el modo recomendado para blink, porque cada imagen se ve igual aunque cambie el cielo.
+- Doble clic en el histograma o tecla H vuelve a Auto.
+
+---
+
+## 9. Operaciones: el registro y el lenguaje de comandos
+
+Toda transformación de imagen es una **operación** registrada en una tabla:
+
+```c
+typedef struct {
+    const char  *name;      /* "filter.median"                     */
+    const char  *label;     /* "Filtro de mediana"                 */
+    const char  *menu;      /* "Filtros/Suavizado"                 */
+    const Param *params;    /* nombre, tipo, rango, defecto, unidad */
+    int (*run)(OpContext *ctx, Image *in, Image **out, const ParamValues *v);
+} Operation;
+```
+
+A partir de esto se obtiene automáticamente:
+- El **diálogo** con controles generados según los tipos de parámetro, más vista previa.
+- La **línea de registro** y la tarjeta `HISTORY` en la cabecera.
+- El **comando de texto** para scripts y para la línea de comandos.
+- La aplicación a la imagen activa, a todas las de la Mesa o a un lote.
+
+`OpContext` lleva el progreso, la bandera de cancelación y el presupuesto de memoria.
+
+### Ejemplo de registro, que también funciona como script
+
+```
+# Photometria 0.3 — sesión 2026-12-01, El Pinar
+2026-12-01T22:14:03  calib.apply  in=lights/M42_V_*.fits bias=MasterBias.fits dark=MasterDark_60s.fits flat=MasterFlat_V.fits scale_dark=auto out=calib/
+2026-12-01T22:15:40  align.stars  in=calib/*.fits ref=calib/M42_V_007.fits method=triangles out=align/
+2026-12-01T22:16:55  stack.combine in=align/*.fits method=sigmaclip kappa=3.0 iter=3 out=M42_V_stack.fits
+```
+
+Para ejecutarlo sin ventana:
+
+```
+photometria --run noche.log
+photometria --batch calib.apply in=... out=...
+```
+
+### Pasos para agregar una operación
+1. Escribir la función en `proc/`: C puro, sin GTK, que reciba float32, tolere NaN, consulte `ctx->cancel` y reporte progreso.
+2. Describir sus parámetros (tipo, rango, valor por defecto, unidad).
+3. Agregar la entrada a la tabla de operaciones.
+4. Escribir una prueba con una imagen sintética de resultado conocido (§12).
+5. Documentarla en `docs/operaciones.md`, con fórmula y referencia.
+6. Si corresponde, asignarle tecla y menú.
+
+---
+
+## 10. Funciones (catálogo general)
+
+### 10.1 Imagen y cabecera
+- **Cabecera** en una tabla editable: agregar, editar y borrar tarjetas.
+  - Se validan la palabra clave (hasta 8 caracteres, mayúsculas, dígitos, `-` y `_`), el tipo de valor y la longitud de 80 columnas.
+  - Se conservan `COMMENT`, `HISTORY` y el orden de las tarjetas.
+- Al guardar una imagen modificada se actualizan `BITPIX`, `NAXISn`, `BZERO`/`BSCALE`, `DATAMIN`/`DATAMAX` y `DATE` (fecha de escritura), y se agrega `HISTORY` por cada operación.
+- **Palabras clave usadas**, compatibles con la convención de MaxIm DL y ACP:
+  - `EXPTIME`/`EXPOSURE`, `DATE-OBS` (+ `TIME-OBS`), `FILTER`, `IMAGETYP`
+  - `OBJECT`, `OBJCTRA`/`OBJCTDEC` o `RA`/`DEC`
+  - `SITELAT`/`SITELONG`, `AIRMASS`
+  - `EGAIN`/`GAIN`, `RDNOISE`, `CCD-TEMP`, `SET-TEMP`
+  - `XBINNING`/`YBINNING`, `XPIXSZ`/`YPIXSZ`, `FOCALLEN`, `APTDIA`, `BAYERPAT`
+  - WCS: `CTYPE`, `CRVAL`, `CRPIX`, `CD`
+- **Calculadas si faltan:** hora a mitad de exposición; altura y masa de aire a partir de AR/Dec, sitio y hora (fórmula de Kasten y Young 1989, o Hardie 1962 para X < 4). Se escriben en la cabecera con un comentario que indica que fueron calculadas.
+
+### 10.2 Calibración
+- Masters de bias, dark y flat: media, mediana, sigma-clip o winsorizado, con estadística del master en el registro.
+- Escalado del dark por tiempo de exposición (bias aparte), con optimización opcional por mínimos cuadrados.
+- Flat normalizado por media o mediana, con su flat-dark o bias.
+- **Corrección por región de overscan**: la región se toma de `BIASSEC` y `TRIMSEC` o se define a mano. Se resta una constante, una mediana por fila o un ajuste polinómico, y después se recorta la región.
+- Mapa de píxeles malos y corrección cosmética de píxeles calientes y fríos por σ.
+- Asignación automática de masters por `IMAGETYP`, filtro, exposición, temperatura y binning, con tolerancias configurables.
+
+### 10.3 Geometría y aritmética
+- Recorte, binning, rotación de 90° y 180°, rotación arbitraria, espejo, desplazamiento subpíxel y remuestreo (bilineal, bicúbico, Lanczos-3).
+- Operaciones con constantes o entre imágenes: + − × ÷, normalizar, pedestal, recorte de valores y combinación de pesos.
+
+### 10.4 Alineado y apilado (cielo profundo)
+- Alineado por estrellas: detección, emparejado por triángulos y transformación por semejanza o afín. Usa el núcleo común con Astrographia.
+- Alineado por una estrella o por centroide manual.
+- Combinación: media, mediana, sigma-clip, kappa-sigma, winsorizado, rechazo de mín/máx y promedio pesado por SNR o por FWHM.
+
+### 10.5 Blink
+- Recorre la Mesa o una selección, previamente alineadas, con intervalo ajustable.
+- Teclas: espacio para el cuadro siguiente, B para reproducir o pausar.
+- Modo diferencia (imagen − referencia) para resaltar objetos que se mueven o varían.
+- Usa el histograma relativo para que todos los cuadros se vean igual.
+
+### 10.6 Fotometría
+- **Apertura:** radios fijos, o en múltiplos de la FWHM de cada imagen. Medición de una o varias estrellas en toda la serie. Tabla exportable.
+- **Diferencial y curvas de luz:**
+  - Una variable, un ensemble de comparaciones y una estrella de chequeo.
+  - Δm y su error propagado.
+  - Tiempos a mitad de exposición en JD_UTC, HJD y BJD_TDB.
+  - Gráfico de la curva con el chequeo debajo como control.
+  - Exportación a CSV y al formato extendido de AAVSO.
+- **Extinción y transformación**, con imágenes con filtro:
+  - Las magnitudes de catálogo de las estándares se ingresan a mano o se importan de CSV; más adelante, desde catálogos online por el núcleo común.
+  - Modelo por filtro, con *x* el índice de color (por ejemplo B − V) y *X* la masa de aire:
+
+        m_inst − M = Z + k′·X + k″·X·x + ε·x
+
+  - Ajuste por mínimos cuadrados con rechazo de valores atípicos.
+  - Gráfico de Bouguer (m_inst − M contra X), residuos y tabla de coeficientes con errores.
+  - Modo simple: solo k′ y Z con una o varias estrellas a distintas masas de aire.
+  - Los coeficientes de una noche se guardan y se aplican después para reducir la fotometría al sistema estándar.
+
+### 10.7 Filtros
+- **Paso bajo:** gaussiano (σ ajustable), caja y mediana (3×3 hasta 15×15).
+- **Paso alto:** original − paso bajo, máscara de enfoque (radio, cantidad, umbral), laplaciano y Sobel/gradiente.
+- **Morfológicos:** mínimo, máximo, apertura y cierre.
+- **Kernels del usuario:** matriz de hasta 15×15 escrita en una grilla o pegada como texto, con normalización opcional por la suma. Se guardan con nombre en `~/.local/share/photometria/kernels/`.
+- **Frecuencia (FFT):** paso bajo, paso alto y paso banda, ideal, Butterworth o gaussiano, con vista del espectro de potencia.
+- **Wavelets à trous** (B3-spline, 6 capas o más) con un deslizador de ganancia y otro de umbral de ruido por capa, como RegiStax.
+- **Otros:** Larson-Sekanina y gradiente rotacional (cometas), y deconvolución Richardson-Lucy con PSF gaussiana, de Moffat o medida de una estrella.
+
+### 10.8 Análisis gráfico
+- **Línea de corte:** se traza con el mouse y se grafica el perfil de intensidad, con ancho promediado ajustable. Exportable.
+- **Perfil radial** de una estrella con ajuste de gaussiana y de **Moffat** (FWHM, β, elipticidad, ángulo y residuos).
+- **Gráfico 3D** de un área: malla o superficie sombreada con Cairo, rotable con el mouse, con escala lineal o logarítmica.
+- **Contornos** del área o de toda la imagen.
+- **Estadística de región:** rectángulo o círculo, con media, mediana, σ, mín, máx y fondo con sigma-clip.
+
+Todos los gráficos usan un **único widget de gráficos propio** en Cairo: el mismo para histograma, perfiles, curvas de luz y Bouguer.
+
+### 10.9 Color y planetaria
+- **Color:** debayer (RGGB, BGGR, GRBG y GBRG, según `BAYERPAT` o configuración), bilineal primero y VNG después. Separar y unir canales, LRGB, balance de blanco y **alineado de canales R, G y B** para corregir la dispersión atmosférica en planetas.
+- **Secuencias planetarias (BMP, SER o FITS):**
+  1. **Calidad de cada cuadro:** varianza del laplaciano, Brenner o energía de gradiente, sobre el disco o una región. Gráfico de calidad por cuadro.
+  2. **Cuadro de referencia:** el mejor, o un promedio de los N mejores.
+  3. **Alineado:** centro de brillo con umbral (planeta entero) o correlación de fase por FFT. Más adelante, alineado multipunto.
+  4. **Selección:** mejor N % o mejores N cuadros.
+  5. **Apilado** con pesos por calidad y después wavelets.
+
+---
+
+## 11. Arquitectura del código
+
+```
+photometria/
+├── core/        ← común con Astrographia (C99 + libm, sin GTK ni GLib)
+│   ├── fits.c       lectura y escritura FITS defensiva
+│   ├── header.c     tarjetas, validación, HISTORY
+│   ├── image.c      Image { w, h, nchan, float *data, Header *hdr }
+│   ├── stats.c      estadística con NaN, sigma-clip, percentiles
+│   ├── detect.c     fondo por malla, detección y centroides
+│   ├── psf.c        momentos, gaussiana 2D y Moffat
+│   ├── wcs.c        TAN/TPV
+│   ├── timeconv.c   JD, UTC, TT, TDB, HJD, BJD
+│   └── site.c       altura, acimut y masa de aire
+├── proc/        ← operaciones (C puro, sin GTK)
+│   ├── calib.c  arith.c  geom.c  align.c  stack.c
+│   ├── filter.c  kernel.c  fft.c  wavelet.c  deconv.c
+│   ├── phot.c  diffphot.c  extinct.c
+│   ├── color.c  quality.c  planetary.c
+│   └── ops.c        tabla de operaciones y lenguaje de comandos
+├── io/          bmp.c  ser.c  export.c (PNG/JPG/BMP con GdkPixbuf)
+├── ui/          GTK2: ventana, lienzo, mirilla, histograma,
+│                widget de gráficos, editor de cabecera, diálogos
+├── cli/         main sin ventana: --run, --batch, --info, --export
+├── tests/       imágenes sintéticas y pruebas por operación
+└── docs/        DISEÑO.md, operaciones.md, teclas.md
+```
+
+- `core/` y `proc/` compilan y se prueban **sin GTK**. Eso deja abierta una interfaz en Motif y hace que la línea de comandos sea un binario chico.
+- El núcleo común se comparte con Astrographia como **subárbol git** de un repo `sculptor-astro-core`, o se copia del primer programa que lo tenga. La decisión se toma cuando arranque el segundo programa.
+
+---
+
+## 12. Robustez y validación
+
+- **Lector FITS defensivo:**
+  - Se verifica que *ancho × alto × bytes* no desborde y coincida con el tamaño del archivo.
+  - Se aceptan cabeceras con pequeñas violaciones del estándar (comillas, espacios o fin de bloque), con aviso en el registro.
+  - Nunca se lee fuera del archivo.
+- **Escritura atómica:** se escribe a un temporal y después se renombra, así una cancelación o un corte de luz no deja archivos a medio escribir.
+- **Sesión con autoguardado** y recuperación al abrir después de un cierre inesperado.
+- **NaN** como máscara: toda la estadística y todas las operaciones los respetan.
+- **Pruebas con imágenes sintéticas:**
+  - Estrellas gaussianas o de Moffat de flujo conocido con ruido de Poisson: se verifica que flujo, centroide, FWHM y SNR caigan dentro del error esperado.
+  - Ida y vuelta de lectura y escritura FITS sin cambios.
+- **Herramientas:** compilar las pruebas con `-fsanitize=address,undefined`, pasar valgrind, y hacer fuzzing del lector FITS y BMP con archivos corruptos.
+- **Validación externa:** medir las mismas imágenes con MaxIm DL, AstroImageJ o IRAF (`phot`) y comparar flujos, SNR, masa de aire y BJD (contra el calculador en línea de Eastman et al.).
+
+---
+
+## 13. Hoja de ruta
+
+| Versión | Contenido |
+|---|---|
+| **0.1 Visor** ✔ | Lectura y escritura FITS, lectura BMP, exportación PNG/JPG/BMP, lienzo con zoom y paneo, **histograma** completo (zoom, presets, aplicar a todas), **mirilla** en tiempo real, **editor de cabecera**, registro de sesión |
+| **0.2 Fotometría de apertura** | Herramienta de aperturas, tabla de mediciones, perfil de cámara (ganancia, ruido de lectura, saturación), estadística de región |
+| **0.3 Calibración y lote** | Masters, calibración, aritmética, geometría, **tabla de operaciones y scripts**, modo lote por streaming, deshacer |
+| **0.4 Alineado, apilado y blink** | Detección y triángulos, combinación por franjas, blink normal y de diferencia |
+| **0.5 Diferencial** | Ensembles, tiempos HJD y BJD, masa de aire, curvas de luz, AAVSO |
+| **0.6 Extinción** | Estándares, Bouguer, k′, k″, ε y Z, aplicación de coeficientes |
+| **0.7 Filtros** | Estándar, kernels del usuario, FFT, wavelets, deconvolución |
+| **0.8 Análisis** | Líneas de corte, perfiles radiales con Moffat, 3D, contornos |
+| **0.9 Color y planetaria** | Debayer, canales, SER, calidad, referencia, alineado, apilado, alineado de canales RGB |
+| **1.0** | Estabilización, manual y validación completa |
+
+---
+
+### Estado de la 0.1 (30-nov-2026)
+
+Hecho: lector y escritor FITS propios (−32, 16, 32; color NAXIS3 = 3; tolerante a archivos truncados), lector BMP 8/24/32 bits, exportación PNG/JPG/BMP, mesa con ventanas internas (cascada, mosaico, maximizar, enrollar, enlazar vistas), histograma con zoom, presets, curvas y "aplicar a todas" (absoluto o relativo), mirilla con lupa y medición en tiempo real (centroide, FWHM, elipticidad, fondo con sigma-clip por MAD, flujo, SNR por ecuación CCD o empírica, magnitud, saturación), tabla de mediciones con exportación CSV, editor de cabecera con validación, registro de sesión, visión nocturna, tema clásico, línea de comandos (`--info`, `--stats`, `--header`, `--phot`, `--export`, `--tofits`). Pruebas con imágenes sintéticas, AddressSanitizer y fuzzing de los lectores.
+
+Quedó para más adelante: la estadística de región con rectángulo, el modo lote y los scripts (0.3), el deshacer.
+
+## 14. Decisiones pendientes
+
+- Nombre del visor de campos tipo Aladin y de la app de astrometría (Astrographia es propuesta, no definitiva).
+- Dónde vive el núcleo común: repo propio o subárbol.
+- Formato del perfil de cámara: compartido con Astrographia o propio.
+- Si el registro de sesión se guarda junto a las imágenes o en `~/.local/share`.

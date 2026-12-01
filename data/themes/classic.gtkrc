@@ -1,0 +1,48 @@
+# Photometria: classic Unix look (Motif / NeXTSTEP / Window Maker).
+# Flat grey, raised bevels, no gradients, small type.
+
+style "pm-classic" {
+  font_name = "Sans 9"
+  xthickness = 2
+  ythickness = 2
+  GtkWidget::focus-line-width = 1
+  GtkButton::default-border = { 0, 0, 0, 0 }
+  GtkButton::inner-border = { 3, 3, 1, 1 }
+  GtkPaned::handle-size = 6
+  GtkToolbar::shadow-type = GTK_SHADOW_OUT
+  GtkMenuBar::shadow-type = GTK_SHADOW_OUT
+  GtkScrolledWindow::scrollbar-spacing = 0
+
+  bg[NORMAL]      = "#aeaeae"
+  bg[PRELIGHT]    = "#c4c4c4"
+  bg[ACTIVE]      = "#949494"
+  bg[SELECTED]    = "#525a6b"
+  bg[INSENSITIVE] = "#aeaeae"
+  fg[NORMAL]      = "#000000"
+  fg[PRELIGHT]    = "#000000"
+  fg[ACTIVE]      = "#000000"
+  fg[SELECTED]    = "#ffffff"
+  fg[INSENSITIVE] = "#6e6e6e"
+  base[NORMAL]    = "#e8e8e8"
+  base[ACTIVE]    = "#7d8494"
+  base[SELECTED]  = "#525a6b"
+  base[INSENSITIVE] = "#c8c8c8"
+  text[NORMAL]    = "#000000"
+  text[ACTIVE]    = "#ffffff"
+  text[SELECTED]  = "#ffffff"
+}
+
+style "pm-classic-menu" = "pm-classic" {
+  bg[PRELIGHT] = "#525a6b"
+  fg[PRELIGHT] = "#ffffff"
+}
+
+style "pm-classic-tree" = "pm-classic" {
+  GtkTreeView::odd-row-color = "#dcdcdc"
+  GtkTreeView::even-row-color = "#e8e8e8"
+}
+
+class "GtkWidget" style "pm-classic"
+widget_class "*Menu*" style "pm-classic-menu"
+class "GtkMenuItem" style "pm-classic-menu"
+class "GtkTreeView" style "pm-classic-tree"
