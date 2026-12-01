@@ -82,6 +82,10 @@ int main(int argc, char **argv)
     char **sp = g_new0(char *, argc + 1);
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--serie")) { serie = 1; continue; }
+        if (!strcmp(argv[i], "--estandar")) {   /* resto: catálogo.csv imágenes… [-- catálogo.csv imágenes…] */
+            pm_stdcal_load_args(argv + i + 1, argc - i - 1);
+            break;
+        }
         if (argv[i][0] == '-') continue;
         if (serie) { sp[ns++] = argv[i]; continue; }
         pm_open_file(argv[i]);

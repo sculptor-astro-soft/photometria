@@ -18,9 +18,9 @@ GTK_LIBS   := $(shell pkg-config --libs gtk+-2.0)
 
 APP  = photometria
 CORE = core/header.o core/image.o core/fits.o core/stats.o core/stretch.o \
-       core/phot.o core/bmp.o core/load.o core/filter.o core/profile.o core/align.o core/calib.o core/seeing.o core/growth.o core/series.o core/limmag.o
+       core/phot.o core/bmp.o core/load.o core/filter.o core/profile.o core/align.o core/calib.o core/seeing.o core/growth.o core/series.o core/limmag.o core/airmass.o core/stdcal.o
 UI   = ui/main.o ui/app.o ui/mdi.o ui/view.o ui/histo.o ui/mirilla.o \
-       ui/headedit.o ui/export.o ui/cli.o ui/config.o ui/plot.o ui/plots.o ui/process.o ui/calibui.o ui/seeing.o ui/growth.o ui/series.o ui/limmag.o
+       ui/headedit.o ui/export.o ui/cli.o ui/config.o ui/plot.o ui/plots.o ui/process.o ui/calibui.o ui/seeing.o ui/growth.o ui/series.o ui/limmag.o ui/stdcal.o ui/help.o
 
 all: $(APP)
 
@@ -68,3 +68,9 @@ tests/mkfield: tests/mkfield.c $(CORE:.o=.c) core/*.h
 
 tests/mkseries: tests/mkseries.c $(CORE:.o=.c) core/*.h
 	$(CC) $(CFLAGS) -o $@ tests/mkseries.c $(CORE:.o=.c) $(LDLIBS)
+
+# Las referencias se incluyen como texto en el programa.
+ui/refs.inc: docs/REFERENCIAS.md
+	sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' -e 's/^/"/' -e 's/$$/\\n"/' $< > $@
+
+ui/help.o: ui/refs.inc

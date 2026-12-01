@@ -1,0 +1,103 @@
+# Referencias y métodos
+
+Referencias básicas de cada operación de Photometria: los métodos que se usan, con su nombre, y dónde leer más. Primero van los libros generales y después los temas.
+
+## Libros y guías generales
+
+- Howell, S. B. 2006, *Handbook of CCD Astronomy*, 2.ª ed., Cambridge University Press. Ruido, ecuación CCD, calibración, fotometría.
+- Massey, P. & Davis, L. E. 1992, *A User's Guide to Stellar CCD Photometry with IRAF*, NOAO.
+- Massey, P. 1997, *A User's Guide to CCD Reductions with IRAF*, NOAO.
+- Buil, C. 1991, *CCD Astronomy: Construction and Use of an Astronomical CCD Camera*, Willmann-Bell.
+- Warner, B. D. 2006, *A Practical Guide to Lightcurve Photometry and Analysis*, Springer (2.ª ed. 2016).
+- Starck, J.-L. & Murtagh, F. 2006, *Astronomical Image and Data Analysis*, 2.ª ed., Springer.
+- Gonzalez, R. C. & Woods, R. E., *Digital Image Processing*, Pearson (cualquier edición reciente).
+- Press, W. H. et al. 2007, *Numerical Recipes*, 3.ª ed., Cambridge University Press.
+- Meeus, J. 1998, *Astronomical Algorithms*, 2.ª ed., Willmann-Bell.
+
+## Formato FITS y coordenadas
+
+- **FITS**: Wells, D. C., Greisen, E. W. & Harten, R. H. 1981, A&AS 44, 363. Norma 3.0: Pence, W. D. et al. 2010, A&A 524, A42.
+- **BZERO/BSCALE, BLANK, convención de píxeles** (el centro del primer píxel es 1, 1): Pence et al. 2010.
+- **WCS** (escala de placa desde CD/CDELT): Greisen, E. W. & Calabretta, M. R. 2002, A&A 395, 1061; Calabretta, M. R. & Greisen, E. W. 2002, A&A 395, 1077.
+- Palabras clave de cámara y observatorio (EXPTIME, XPIXSZ, FOCALLEN, SITELAT…): convención de MaxIm DL y ACP, y las de IRAF (BIASSEC, TRIMSEC, ZEROCOR, DARKCOR, FLATCOR).
+
+## Calibración: bias, dark, flat y overscan
+
+- Secuencia (L − B − D·t_L/t_D) / F y overscan por línea o polinomio: Massey 1997; tarea `ccdproc` de IRAF; Craig, M. et al., *ccdproc* (Astropy), y su guía *CCD Data Reduction Guide* (Astropy, 2020).
+- Fuentes de ruido y combinación de masters: Gilliland, R. L. 1992, en *Astronomical CCD Observing and Reduction Techniques*, ASP Conf. Ser. 23, 68. Newberry, M. V. 1991, PASP 103, 122.
+- **Combinación**: promedio, mediana y sigma-clipping (κσ), como `imcombine` de IRAF.
+- **Mediana rápida**: algoritmo de selección de Wirth, N. 1976, *Algorithms + Data Structures = Programs*, Prentice-Hall.
+
+## Estadística robusta
+
+- **Desviación absoluta mediana (MAD)** y el factor 1.4826 para pasarla a σ gaussiana: Rousseeuw, P. J. & Croux, C. 1993, J. Am. Stat. Assoc. 88, 1273.
+- **Moda del fondo** ≈ 3·mediana − 2·media (relación empírica de Pearson), usada para el cielo en DAOPHOT: Stetson, P. B. 1987, PASP 99, 191.
+
+## Fotometría de apertura y ruido
+
+- **Ecuación CCD** (SNR con Poisson de la fuente, cielo, oscura y lectura, y el término n_pix/n_cielo): Merline, W. J. & Howell, S. B. 1995, Experimental Astronomy 6, 163; Howell 2006.
+- **Aperturas con fracción exacta de píxel** en el borde: como en `phot` de IRAF/DAOPHOT (Stetson 1987).
+- **Centroide** por primeros momentos sobre el fondo, y **FWHM por segundos momentos**: Howell 2006, cap. 5.
+- **Curva de crecimiento, radio de SNR máxima y corrección de apertura**: Howell, S. B. 1989, PASP 101, 616; Stetson, P. B. 1990, PASP 102, 932. Tarea `mkapfile` de IRAF.
+- **Punto cero** con estrellas del campo: promedio pesado por 1/σ² con rechazo; Massey & Davis 1992.
+
+## Perfiles de estrellas y seeing
+
+- **Perfil de Moffat**: Moffat, A. F. J. 1969, A&A 3, 455. Relación entre β, FWHM y turbulencia: Trujillo, I. et al. 2001, MNRAS 328, 977.
+- **Ajuste no lineal de Levenberg-Marquardt**: Levenberg, K. 1944, Q. Appl. Math. 2, 164; Marquardt, D. W. 1963, J. SIAM 11, 431; Press et al. 2007.
+- **Perfil promedio de muchas estrellas** normalizadas (perfil apilado) para el seeing.
+- **Seeing y límite de difracción** (FWHM ≈ 1.03 λ/D del disco de Airy): Born, M. & Wolf, E., *Principles of Optics*; seeing y turbulencia: Fried, D. L. 1966, J. Opt. Soc. Am. 56, 1372; Sarazin, M. & Roddier, F. 1990, A&A 227, 294 (DIMM).
+
+## Detección de fuentes y magnitud límite
+
+- **Detección por filtro adaptado** (convolución con la PSF y umbral en σ): Stetson 1987 (DAOFIND); Bertin, E. & Arnouts, S. 1996, A&AS 117, 393 (SExtractor: FILTER, DETECT_THRESH, DETECT_MINAREA).
+- **Segunda pasada sobre el residuo** (restar las estrellas medidas y volver a buscar): Stetson 1987 (DAOPHOT, `allstar`).
+- **Cuentas de estrellas** log N(m), pendiente típica de 0.3 a 0.5 por magnitud: Bahcall, J. N. & Soneira, R. M. 1980, ApJS 44, 73.
+- **Completitud al 50 %** comparando con la extrapolación de la ley de potencias, y **magnitud con SNR = 5**: criterios usuales en catálogos (por ejemplo Bertin & Arnouts 1996).
+- **Brillo del cielo** en mag/″²: μ = −2.5·log₁₀(B / t / s²) + ZP.
+
+## Alineado y combinación
+
+- **Emparejado por triángulos** invariante a escala y rotación: Groth, E. J. 1986, AJ 91, 1244; Valdes, F. G. et al. 1995, PASP 107, 1119.
+- **Transformación de semejanza** por mínimos cuadrados con rechazo.
+- **Interpolación bicúbica de Keys**: Keys, R. G. 1981, IEEE Trans. ASSP 29, 1153. Para fotometría no se remuestrea: se llevan las posiciones a cada cuadro y se mide sobre los píxeles originales.
+- **Objeto en movimiento** (cometas y asteroides): las posiciones se interpolan con la hora a mitad de exposición.
+
+## Filtros de imagen
+
+- Gaussiano, media, mediana, mínimo y máximo, paso alto, máscara de enfoque (*unsharp mask*), laplaciano y Sobel: Gonzalez & Woods.
+- **Kernels del usuario**: convolución directa 2D.
+- **Wavelets à trous** (B3-spline), previstas: Starck & Murtagh 2006.
+
+## Series, fotometría diferencial y curvas de luz
+
+- **Fotometría diferencial con ensamble** de comparaciones: Gilliland, R. L. & Brown, T. M. 1988, PASP 100, 754; Honeycutt, R. K. 1992, PASP 104, 435.
+- **Transparencia relativa** por cuadro: mediana de los cocientes de flujo de las estrellas de la referencia.
+- **Tiempos**: hora a mitad de exposición en JD; HJD y BJD_TDB según Eastman, J., Siverd, R. & Gaudi, B. S. 2010, PASP 122, 935.
+- **Formatos de salida**: AAVSO Extended File Format; ALCDEF (Asteroid Lightcurve Data Exchange Format; Warner, B. D. et al., Minor Planet Bulletin).
+
+## Períodos (previstos)
+
+- **Lomb-Scargle**: Lomb, N. R. 1976, Ap&SS 39, 447; Scargle, J. D. 1982, ApJ 263, 835. Generalizado: Zechmeister, M. & Kürster, M. 2009, A&A 496, 577.
+- **Dispersión de fase (PDM)**: Stellingwerf, R. F. 1978, ApJ 224, 953.
+- **Series de Fourier para asteroides** (curvas bimodales, P y 2P, corrimientos de punto cero entre noches): Harris, A. W. et al. 1989, Icarus 77, 171.
+
+## Masa de aire, extinción y transformación al sistema estándar
+
+- **Masa de aire**: Hardie, R. H. 1962, en *Astronomical Techniques*, ed. W. A. Hiltner, Univ. of Chicago Press, cap. 8 (fórmula con sec z). Otras: Young, A. T. 1994, Applied Optics 33, 1108; Kasten, F. & Young, A. T. 1989, Applied Optics 28, 4735.
+- **Tiempo sidéreo** (GMST): Aoki, S. et al. 1982, A&A 105, 359; Meeus 1998.
+- **Ley de Bouguer** y extinción de primer y segundo orden (k′, k″), **reducción conjunta** con término de color: Hardie 1962; Harris, W. E., FitzGerald, M. P. & Reed, B. C. 1981, PASP 93, 507; Massey & Davis 1992 (tareas `photcal`: `mkimsets`, `mknobsfile`, `mkcatalog`, `mkconfig`, `fitparams`, `invertfit`).
+- **Sistemas fotométricos**: Johnson, H. L. & Morgan, W. W. 1953, ApJ 117, 313 (UBV); Cousins, A. W. J. 1976, MmRAS 81, 25 (RI); Bessell, M. S. 1990, PASP 102, 1181 (bandas UBVRI y longitudes de onda efectivas); Fukugita, M. et al. 1996, AJ 111, 1748 (ugriz de SDSS).
+- **Estrellas estándar**:
+  - Landolt, A. U. 1992, AJ 104, 340: zonas ecuatoriales, el conjunto que define en la práctica el sistema UBVRI de Johnson-Kron-Cousins.
+  - Landolt, A. U. 2009, AJ 137, 4186: actualización y estrellas nuevas (8.9 < V < 16.3).
+  - Clem, J. L. & Landolt, A. U. 2013, AJ 146, 88: campos de estándares más débiles.
+  - Stetson, P. B. 2000, PASP 112, 925, y la colección de estándares secundarias de Stetson, que llega a V ≈ 20.
+  - Henden, A. A. et al., APASS (AAVSO Photometric All-Sky Survey), DR9/DR10: B, V, g′, r′, i′ en todo el cielo, hasta V ≈ 16.
+  - Gaia Collaboration, Montegriffo, P. et al. 2023, A&A 674, A33: Gaia Synthetic Photometry Catalogue (GSPC), con UBVRI de Johnson-Kron-Cousins y ugriz estandarizados para unos 220 millones de estrellas, a partir de los espectros XP de Gaia DR3. Con ella cualquier campo puede servir de campo de estándares.
+  - Pancino, E. et al. 2022, A&A 664, A109: las colecciones de Landolt y Stetson revisadas con Gaia EDR3.
+
+## Catálogos para comparación y calibración (previstos)
+
+- AAVSO Variable Star Plotter (VSP): secuencias de comparación para variables.
+- APASS y Gaia DR3 (incluida la GSPC), por VizieR (CDS, Estrasburgo).

@@ -1045,6 +1045,8 @@ static void act_calib(GtkAction *a, gpointer d) { pm_calib_window(); }
 static void act_seeing(GtkAction *a, gpointer d) { pm_seeing_dialog(); }
 static void act_growth(GtkAction *a, gpointer d) { pm_growth_window(); }
 static void act_limmag(GtkAction *a, gpointer d) { pm_limmag_window(); }
+static void act_stdcal(GtkAction *a, gpointer d) { pm_stdcal_window(); }
+static void act_refs(GtkAction *a, gpointer d) { pm_help_refs(); }
 static void act_series(GtkAction *a, gpointer d) { pm_series_window(); }
 static void act_phot_table(GtkAction *a, gpointer d) { pm_phot_window(); }
 static void act_calzp(GtkAction *a, gpointer d) { pm_phot_calibrate_dialog(); }
@@ -1136,6 +1138,8 @@ static const GtkActionEntry entries[] = {
     { "Next", NULL, "_Siguiente", NULL, "Ventana siguiente (Espacio o Tab)", G_CALLBACK(act_next) },
     { "Prev", NULL, "_Anterior", NULL, "Ventana anterior (Mayús+Tab)", G_CALLBACK(act_prev) },
     { "Keys", NULL, "_Teclas", "F1", "Lista de teclas (F1)", G_CALLBACK(act_keys) },
+    { "Refs", NULL, "_Referencias y métodos", "<shift>F1", "Libros, artículos y nombres de los métodos de cada operación", G_CALLBACK(act_refs) },
+    { "StdCal", NULL, "Calibración fotométrica _estándar…", NULL, "Coeficientes de extinción, transformación y puntos cero con estándares: un campo a varias alturas o varios campos", G_CALLBACK(act_stdcal) },
     { "About", GTK_STOCK_ABOUT, "_Acerca de Photometria", NULL, NULL, G_CALLBACK(act_about) },
 };
 
@@ -1165,7 +1169,7 @@ static const char *ui_xml =
 "   <separator/><menuitem action='CalZP'/><menuitem action='Camera'/>"
 "  </menu>"
 "  <menu action='CalibMenu'>"
-"   <menuitem action='Calib'/>"
+"   <menuitem action='Calib'/><separator/><menuitem action='StdCal'/>"
 "  </menu>"
 "  <menu action='ProcessMenu'>"
 "   <menuitem action='Align'/><menuitem action='Combine'/><separator/><menuitem action='Series'/><separator/><menuitem action='Seeing'/><menuitem action='Growth'/><menuitem action='LimMag'/>"
@@ -1181,7 +1185,7 @@ static const char *ui_xml =
 "   <separator/><menuitem action='Max'/><menuitem action='Link'/>"
 "   <separator/><menuitem action='Next'/><menuitem action='Prev'/>"
 "  </menu>"
-"  <menu action='HelpMenu'><menuitem action='Keys'/><menuitem action='About'/></menu>"
+"  <menu action='HelpMenu'><menuitem action='Keys'/><menuitem action='Refs'/><separator/><menuitem action='About'/></menu>"
 " </menubar>"
 " <toolbar name='Tools'>"
 "  <toolitem action='Open'/><toolitem action='Save'/><toolitem action='Export'/><separator/>"

@@ -29,6 +29,7 @@ void pm_config_defaults(void)
     c->zp_err = NAN;
     c->zp_n = 0;
     c->zp_filter[0] = '\0';
+    c->site_lat = c->site_lon = NAN;
 }
 
 void pm_config_load(void)
@@ -50,6 +51,8 @@ void pm_config_load(void)
         GETD("camara", "saturacion", c->saturation);
         GETD("fotometria", "zp", c->zp);
         GETD("fotometria", "zp_error", c->zp_err);
+        GETD("sitio", "latitud", c->site_lat);
+        GETD("sitio", "longitud_este", c->site_lon);
         GETD("fotometria", "apertura", A.phot.r_ap);
         GETD("fotometria", "anillo_int", A.phot.r_in);
         GETD("fotometria", "anillo_ext", A.phot.r_out);
@@ -89,6 +92,8 @@ void pm_config_save(void)
     g_key_file_set_double(k, "fotometria", "zp", A.phot.zp);
     if (!isnan(c->zp_err)) g_key_file_set_double(k, "fotometria", "zp_error", c->zp_err);
     g_key_file_set_integer(k, "fotometria", "zp_estrellas", c->zp_n);
+    if (isfinite(c->site_lat)) g_key_file_set_double(k, "sitio", "latitud", c->site_lat);
+    if (isfinite(c->site_lon)) g_key_file_set_double(k, "sitio", "longitud_este", c->site_lon);
     g_key_file_set_string(k, "fotometria", "zp_filtro", c->zp_filter);
     g_key_file_set_double(k, "fotometria", "apertura", A.phot.r_ap);
     g_key_file_set_double(k, "fotometria", "anillo_int", A.phot.r_in);
