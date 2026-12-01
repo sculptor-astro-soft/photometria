@@ -18,9 +18,9 @@ GTK_LIBS   := $(shell pkg-config --libs gtk+-2.0)
 
 APP  = photometria
 CORE = core/header.o core/image.o core/fits.o core/stats.o core/stretch.o \
-       core/phot.o core/bmp.o core/load.o core/filter.o core/profile.o core/align.o core/calib.o core/seeing.o core/growth.o core/series.o
+       core/phot.o core/bmp.o core/load.o core/filter.o core/profile.o core/align.o core/calib.o core/seeing.o core/growth.o core/series.o core/limmag.o
 UI   = ui/main.o ui/app.o ui/mdi.o ui/view.o ui/histo.o ui/mirilla.o \
-       ui/headedit.o ui/export.o ui/cli.o ui/config.o ui/plot.o ui/plots.o ui/process.o ui/calibui.o ui/seeing.o ui/growth.o ui/series.o
+       ui/headedit.o ui/export.o ui/cli.o ui/config.o ui/plot.o ui/plots.o ui/process.o ui/calibui.o ui/seeing.o ui/growth.o ui/series.o ui/limmag.o
 
 all: $(APP)
 

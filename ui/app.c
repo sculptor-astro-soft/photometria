@@ -512,6 +512,7 @@ static const char *const keys_help[][2] = {
     { "Ctrl+B", "Calibración: bias, dark, flat y overscan" },
     { "Ctrl+G", "Medir el seeing con todas las estrellas útiles" },
     { "Ctrl+U", "Curva de crecimiento y corrección de apertura" },
+    { "Ctrl+M", "Análisis de magnitud límite" },
     { "Ctrl+R", "Serie de imágenes (cientos de cuadros)" },
     { "F8 (Esc)", "Imagen a pantalla completa" },
     { "N  F12", "Visión nocturna" },
@@ -618,6 +619,30 @@ static void phot_recompute(void)
         gtk_list_store_set(A.phot_store, &it, P_MAG, m0 + A.phot.zp, -1);
         ok = gtk_tree_model_iter_next(GTK_TREE_MODEL(A.phot_store), &it);
     }
+}
+
+/* Estrellas de la tabla medidas en esta imagen con magnitud de catálogo:
+ * x, y (memoria) y magnitud, de a tres. Devuelve cuántas. */
+int pm_phot_cal_stars(const PmImage *img, double *xym, int max)
+{
+    GtkTreeIter it;
+    int n = 0;
+    const char *name = pm_image_name(img);
+    if (!A.phot_store) return 0;
+    for (gboolean ok = gtk_tree_model_get_iter_first(GTK_TREE_MODEL(A.phot_store), &it); ok && n < max;
+         ok = gtk_tree_model_iter_next(GTK_TREE_MODEL(A.phot_store), &it)) {
+        char *file;
+        double x, y, cat;
+        gtk_tree_model_get(GTK_TREE_MODEL(A.phot_store), &it, P_FILE, &file, P_X, &x, P_Y, &y, P_CAT, &cat, -1);
+        if (file && !strcmp(file, name) && isfinite(cat)) {
+            xym[3 * n] = x - 0.5;
+            xym[3 * n + 1] = y - 0.5;
+            xym[3 * n + 2] = cat;
+            n++;
+        }
+        g_free(file);
+    }
+    return n;
 }
 
 /* ZP = promedio de (m_catálogo − m_instrumental) con rechazo a 3σ. */
@@ -1019,6 +1044,7 @@ static void act_camera(GtkAction *a, gpointer d) { pm_config_dialog(); }
 static void act_calib(GtkAction *a, gpointer d) { pm_calib_window(); }
 static void act_seeing(GtkAction *a, gpointer d) { pm_seeing_dialog(); }
 static void act_growth(GtkAction *a, gpointer d) { pm_growth_window(); }
+static void act_limmag(GtkAction *a, gpointer d) { pm_limmag_window(); }
 static void act_series(GtkAction *a, gpointer d) { pm_series_window(); }
 static void act_phot_table(GtkAction *a, gpointer d) { pm_phot_window(); }
 static void act_calzp(GtkAction *a, gpointer d) { pm_phot_calibrate_dialog(); }
@@ -1073,6 +1099,7 @@ static const GtkActionEntry entries[] = {
     { "Align", NULL, "_Alinear imágenes…", "<control>L", "Alinear por estrellas, por un punto marcado, siguiendo un objeto o por centro de brillo (Ctrl+L)", G_CALLBACK(act_align) },
     { "Seeing", NULL, "Medir _seeing…", "<control>G", "FWHM del perfil promedio de todas las estrellas útiles, en segundos de arco (Ctrl+G)", G_CALLBACK(act_seeing) },
     { "Growth", NULL, "Curva de _crecimiento…", "<control>U", "Flujo encerrado según el radio de apertura: pérdida, corrección de apertura y radio de SNR máxima (Ctrl+U)", G_CALLBACK(act_growth) },
+    { "LimMag", NULL, "Análisis de _magnitud límite…", "<control>M", "Cuentas de estrellas por magnitud, completitud, SNR y brillo del cielo, calibrado con estrellas del campo (Ctrl+M)", G_CALLBACK(act_limmag) },
     { "Series", NULL, "_Serie de imágenes…", "<control>R", "Cientos de cuadros sin cargarlos: alineado sin remuestrear, calidad, película y exclusión (Ctrl+R)", G_CALLBACK(act_series) },
     { "Combine", NULL, "_Combinar imágenes…", "<control>K", "Media, mediana, suma o sigma-clip de imágenes alineadas (Ctrl+K)", G_CALLBACK(act_combine) },
     { "FGauss", NULL, "_Gaussiano (paso bajo)…", NULL, NULL, G_CALLBACK(act_f_gauss) },
@@ -1141,7 +1168,7 @@ static const char *ui_xml =
 "   <menuitem action='Calib'/>"
 "  </menu>"
 "  <menu action='ProcessMenu'>"
-"   <menuitem action='Align'/><menuitem action='Combine'/><separator/><menuitem action='Series'/><separator/><menuitem action='Seeing'/><menuitem action='Growth'/>"
+"   <menuitem action='Align'/><menuitem action='Combine'/><separator/><menuitem action='Series'/><separator/><menuitem action='Seeing'/><menuitem action='Growth'/><menuitem action='LimMag'/>"
 "  </menu>"
 "  <menu action='FilterMenu'>"
 "   <menuitem action='FGauss'/><menuitem action='FBox'/><menuitem action='FMedian'/>"

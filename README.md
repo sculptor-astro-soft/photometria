@@ -10,7 +10,7 @@ o BSD que tenga GTK 2.24. El núcleo (lectura FITS, estadística, fotometría) n
 
 ![Photometria 0.1](docs/captura.png)
 
-## Qué hace (versión 0.5)
+## Qué hace (versión 0.6)
 
 - **Abre FITS** de cualquier BITPIX (8, 16, 32, 64, −32, −64), con BZERO, BSCALE y BLANK. También abre FITS en color
   (NAXIS3 = 3) y **BMP** de 8, 24 y 32 bits, para secuencias planetarias. Un archivo truncado se lee igual: lo que
@@ -44,6 +44,26 @@ o BSD que tenga GTK 2.24. El núcleo (lectura FITS, estadística, fotometría) n
   `~/.local/share/photometria/logs/AAAA-MM-DD.log`.
 - **Visión nocturna** (N o F12): rojo sobre negro en toda la ventana, incluida la imagen.
 - **Tema clásico Unix**, opcional.
+
+### Nuevo en la 0.6: análisis de magnitud límite
+
+**Procesar → Análisis de magnitud límite** (Ctrl+M), sobre la imagen activa (mejor calibrada, o un apilado):
+
+- Detecta todas las fuentes en la imagen filtrada con una gaussiana del tamaño de la PSF (filtro adaptado, el
+  equivalente al `FILTER` + `DETECT_THRESH` + `DETECT_MINAREA` de SExtractor), con una segunda pasada sobre el residuo
+  después de restar las brillantes, para no perder las débiles pegadas a una vecina. Las mide con apertura de
+  k·FWHM sobre la imagen original. La saturación se toma de la configuración o, si falta, del máximo repetido.
+- **Calibración** con una o varias estrellas del campo: las medidas con la mirilla en esa imagen con su magnitud en la
+  columna «Cat.» de la tabla, o un **catálogo importado** (CSV con x, y FITS y magnitud). El ZP se calcula con la
+  misma apertura (no hace falta corrección de apertura), pesado por SNR, con las de buena SNR y descartando las mal
+  emparejadas. Sin estrellas, usa el ZP de la mirilla llevado a esta apertura; sin nada, magnitudes relativas.
+- **Tres estimaciones del límite:** el 50 % de completitud (las cuentas log N(m) se ajustan con una recta en la parte
+  brillante y se ve dónde caen a la mitad), el codo de la distribución, y la magnitud con SNR = 5 (medida en las
+  estrellas y por la ecuación CCD con el fondo medido). Con muchas estrellas de catálogo, además, la completitud
+  directa (qué fracción se detecta según la magnitud).
+- Gráficos de cuentas por magnitud, acumulada N(< m) y SNR según la magnitud; **comparar umbrales** (el elegido y
+  ±1 σ, superpuestos, como variando `DETECT_THRESH`); la SNR real de lo que apenas pasa el umbral; brillo del cielo
+  en mag/″² si hay escala; marcas en la imagen; CSV con intervalos, estrellas de calibración y todas las fuentes.
 
 ### Nuevo en la 0.5: series largas y curva de crecimiento
 
@@ -203,6 +223,7 @@ F1 muestra la lista completa. Las teclas de una letra no actúan mientras se esc
 | Ctrl+B | Calibración | F | Tabla de mediciones |
 | Ctrl+G | Medir seeing | Ctrl+U | Curva de crecimiento |
 | Ctrl+R | Serie de imágenes | X (en la serie) | Excluir el cuadro mostrado |
+| Ctrl+M | Magnitud límite | | |
 
 ## Pruebas
 
@@ -235,6 +256,11 @@ También se prueban:
   menor a 0,02), y el radio de SNR máxima;
 - la serie: ocho cuadros con deriva, rotación, seeing que empeora y uno con nubes; transformaciones con error menor
   a 0,1 px, transparencia 0,5 ± 0,05 en el nublado, orden por hora y guardar/abrir la lista.
+
+- la magnitud límite, sobre un campo de 3000 estrellas con función de luminosidad conocida (log N ∝ 0,35 m), ZP
+  conocido y dos saturadas: ZP con tres estrellas (error < 0,03), pendiente (± 0,06), 50 % de completitud contra la
+  fracción verdadera de estrellas recuperadas (± 0,3 mag), SNR = 5 medida contra la ecuación CCD, saturación
+  detectada sola, y completitud directa con un «catálogo» de 70 estrellas débiles.
 
 `tests/mkseries DIR [N]` genera una serie larga (120 cuadros por defecto, uno cada 2 minutos) con deriva, rotación
 lenta, seeing variable, una nube que pasa, extinción, una variable y un asteroide que cruza el campo.
