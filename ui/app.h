@@ -11,7 +11,7 @@
 #include "../core/stretch.h"
 #include "../core/calib.h"
 
-#define PM_VERSION "0.9"
+#define PM_VERSION "0.9.1"
 
 /* Telescopio, cámara y punto cero (ui/config.c). */
 typedef struct {
@@ -130,8 +130,10 @@ int  pm_typing(void);
 /* mdi.c */
 PmWin *pm_win_new(PmDoc *doc);
 void   pm_win_close(PmWin *w);
+void   pm_doc_close(PmDoc *doc, int force);   /* todas sus ventanas; force: sin preguntar */
 void   pm_win_activate(PmWin *w);
 void   pm_win_set_title(PmWin *w);
+void   pm_win_set_shaded(PmWin *w, int on);
 void   pm_mdi_cascade(void);
 void   pm_mdi_tile(int mode);      /* 0 grilla, 1 horizontal, 2 vertical */
 void   pm_mdi_maximize(PmWin *w, int on);
@@ -164,6 +166,7 @@ GtkWidget *pm_region_new(void);
 void       pm_region_show(PmWin *w);   /* NULL o sin región: limpia */
 void   pm_mirilla_update(PmWin *w);
 void   pm_mirilla_params_changed(void);
+void   pm_mirilla_show_region(int on);   /* la región reemplaza a los valores de la apertura */
 
 /* headedit.c */
 GtkWidget *pm_headedit_new(void);
@@ -193,6 +196,7 @@ void   pm_context_menu(PmWin *w, GdkEventButton *ev);
 void   pm_filter_dialog(int type);
 void   pm_align_dialog(void);
 void   pm_combine_dialog(void);
+void   pm_process_preselect(GList *docs);   /* marca estas en el próximo Alinear/Combinar */
 PmWin *pm_open_image(PmImage *img, int preset);   /* imagen nueva en memoria */
 
 /* seeing.c */
@@ -202,6 +206,8 @@ extern int pm_show_seeing_marks;
 /* calibui.c */
 void   pm_calib_window(void);
 int    pm_calib_current(const PmMasters **m, PmCalibParams *p);
+void   pm_calib_make_master(int kind, GList *docs);   /* 0 bias, 1 dark, 2 flat */
+void   pm_calib_window_page(int page);               /* 3 = Light */
 void   pm_growth_window(void);
 double pm_growth_correction(const PmImage *img, double r);   /* Δm, o NaN si no hay curva de esa imagen */
 void   pm_series_window(void);

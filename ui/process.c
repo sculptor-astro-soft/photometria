@@ -263,6 +263,13 @@ static int doc_mark(PmDoc *d, double *x, double *y)
 }
 
 static GList *last_aligned;   /* PmDoc* de la última alineación, para Combinar */
+static GList *presel;         /* elegidas desde la sesión (clic derecho); se usa una vez */
+
+void pm_process_preselect(GList *docs)
+{
+    g_list_free(presel);
+    presel = g_list_copy(docs);
+}
 
 static GtkWidget *doc_list(GtkListStore **store, int preselect_aligned)
 {
@@ -273,13 +280,16 @@ static GtkWidget *doc_list(GtkListStore **store, int preselect_aligned)
         int mk = doc_mark(d, &mx, &my);
         char m[48] = "—";
         if (mk) snprintf(m, sizeof m, "%.1f, %.1f", mx + 0.5, my + 0.5);
-        gboolean use = preselect_aligned && last_aligned ? g_list_find(last_aligned, d) != NULL
+        gboolean use = presel ? g_list_find(presel, d) != NULL
+                     : preselect_aligned && last_aligned ? g_list_find(last_aligned, d) != NULL
                                                          : !strcmp(d->kind, "Light");
         GtkTreeIter it;
         gtk_list_store_append(*store, &it);
         gtk_list_store_set(*store, &it, L_USE, use, L_NAME, pm_image_name(d->img), L_MARK, m,
                            L_JD, pm_header_jd_mid(d->img->hdr, 0), L_DOC, d, -1);
     }
+    g_list_free(presel);
+    presel = NULL;
     return gtk_tree_view_new_with_model(GTK_TREE_MODEL(*store));
 }
 

@@ -219,6 +219,13 @@ GtkWidget *pm_headedit_new(void)
     gtk_box_pack_end(GTK_BOX(bb), E.apply, FALSE, FALSE, 0);
     gtk_box_pack_end(GTK_BOX(bb), E.revert, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(vb), bb, FALSE, FALSE, 0);
+    {
+        PangoFontDescription *f = pango_font_description_from_string("Sans 8");
+        GtkWidget *bs[] = { add, del, E.revert, E.apply };
+        for (int i = 0; i < 4; i++) gtk_widget_modify_font(gtk_bin_get_child(GTK_BIN(bs[i])), f);
+        pango_font_description_free(f);
+    }
+    gtk_box_set_spacing(GTK_BOX(bb), 2);
     set_dirty(0);
     return vb;
 }
