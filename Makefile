@@ -49,9 +49,10 @@ asan:
 # Sin «install -D» (GNU): así también anda con el install de los BSD.
 SHARE = $(DESTDIR)$(PREFIX)/share
 install: $(APP)
-	mkdir -p $(DESTDIR)$(PREFIX)/bin $(SHARE)/photometria/themes $(SHARE)/applications $(SHARE)/doc/photometria
+	mkdir -p $(DESTDIR)$(PREFIX)/bin $(SHARE)/photometria/themes $(SHARE)/photometria/fonts $(SHARE)/applications $(SHARE)/doc/photometria
 	install -m 755 $(APP) $(DESTDIR)$(PREFIX)/bin/$(APP)
 	install -m 644 data/themes/classic.gtkrc data/themes/night.gtkrc $(SHARE)/photometria/themes/
+	install -m 644 data/fonts/* $(SHARE)/photometria/fonts/
 	install -m 644 photometria.desktop $(SHARE)/applications/
 	install -m 644 docs/DISENO.md README.md $(SHARE)/doc/photometria/
 
