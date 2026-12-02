@@ -36,6 +36,8 @@ static void apply_geometry(PmWin *w)
     gtk_widget_set_size_request(w->frame, w->w, w->shaded ? -1 : w->h);
 }
 
+void pm_win_apply_geometry(PmWin *w) { apply_geometry(w); }
+
 void pm_win_set_shaded(PmWin *w, int on)
 {
     on = !!on;
@@ -424,13 +426,17 @@ void pm_mdi_tile(int mode)
 
 void pm_mdi_next(int dir)
 {
-    int n = g_list_length(A.wins);
-    if (n < 2 || !A.active) return;
-    /* Recorre en el orden en que se abrieron, no en el de apilado. */
+    if (g_list_length(A.wins) < 2 || !A.active) return;
+    /* Recorre en el orden en que se abrieron, no en el de apilado, y salta
+     * las minimizadas (salvo la activa). */
     GList *sorted = NULL;
     for (GList *l = A.docs; l; l = l->next)
-        for (GList *m = A.wins; m; m = m->next)
-            if (((PmWin *)m->data)->doc == l->data) sorted = g_list_append(sorted, m->data);
+        for (GList *m = A.wins; m; m = m->next) {
+            PmWin *w = m->data;
+            if (w->doc == l->data && (!w->shaded || w == A.active)) sorted = g_list_append(sorted, w);
+        }
+    int n = (int)g_list_length(sorted);
+    if (n < 2) { g_list_free(sorted); return; }
     int i = g_list_index(sorted, A.active);
     int j = ((i + dir) % n + n) % n;
     PmWin *w = g_list_nth_data(sorted, (guint)j);

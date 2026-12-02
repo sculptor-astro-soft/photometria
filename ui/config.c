@@ -26,6 +26,8 @@ void pm_config_defaults(void)
     c->rdnoise = 0;
     c->saturation = 0;
     c->prefer_header = 1;
+    A.blink_ms = 500;
+    A.blink_speed = 0;
     c->zp = 25;
     c->zp_err = NAN;
     c->zp_n = 0;
@@ -57,6 +59,11 @@ void pm_config_load(void)
         GETD("fotometria", "apertura", A.phot.r_ap);
         GETD("fotometria", "anillo_int", A.phot.r_in);
         GETD("fotometria", "anillo_ext", A.phot.r_out);
+        double bms = A.blink_ms, bsp = A.blink_speed;
+        GETD("blink", "intervalo_ms", bms);
+        GETD("blink", "velocidad", bsp);
+        A.blink_ms = bms >= 50 && bms <= 10000 ? (int)bms : 500;
+        A.blink_speed = bsp >= 0 && bsp < PM_BLINK_NSPEEDS ? (int)bsp : 0;
         double b = 1, ph = 1, zn = 0;
         GETD("camara", "binning", b);
         GETD("general", "preferir_cabecera", ph);
@@ -96,6 +103,8 @@ void pm_config_save(void)
     if (isfinite(c->site_lat)) g_key_file_set_double(k, "sitio", "latitud", c->site_lat);
     if (isfinite(c->site_lon)) g_key_file_set_double(k, "sitio", "longitud_este", c->site_lon);
     g_key_file_set_string(k, "fotometria", "zp_filtro", c->zp_filter);
+    g_key_file_set_integer(k, "blink", "intervalo_ms", A.blink_ms);
+    g_key_file_set_integer(k, "blink", "velocidad", A.blink_speed);
     g_key_file_set_double(k, "fotometria", "apertura", A.phot.r_ap);
     g_key_file_set_double(k, "fotometria", "anillo_int", A.phot.r_in);
     g_key_file_set_double(k, "fotometria", "anillo_ext", A.phot.r_out);
