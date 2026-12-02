@@ -12,6 +12,7 @@
  * Public License for more details. */
 #include "app.h"
 #include "splash.h"
+#include "app_icon.h"
 #include "splash_img.h"
 #include "../core/load.h"
 #include "i18n.h"
@@ -73,6 +74,7 @@ int main(int argc, char **argv)
 
     gtk_init(&argc, &argv);
     setlocale(LC_NUMERIC, "C");
+    app_icon_init();
 
     /* the presentation window, while the window is built */
     const SplashText st = { "Photometria", "Starlight, calibrated and measured",
