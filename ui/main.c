@@ -14,6 +14,7 @@
 #include "splash.h"
 #include "splash_img.h"
 #include "../core/load.h"
+#include "i18n.h"
 
 #include <locale.h>
 #include <stdlib.h>
@@ -65,28 +66,26 @@ static void find_datadir(void)
 
 int main(int argc, char **argv)
 {
-    /* Los números se escriben siempre con punto decimal (FITS, CSV). */
-    setlocale(LC_ALL, "");
-    setlocale(LC_NUMERIC, "C");
+    /* El idioma (ver i18n.h); los números se escriben siempre con punto decimal (FITS, CSV). */
+    i18n_init(LOCALEDIR);
 
     if (pm_cli_wants(argc, argv)) return pm_cli_run(argc, argv);
 
-    gtk_set_locale();
     gtk_init(&argc, &argv);
     setlocale(LC_NUMERIC, "C");
 
     /* the presentation window, while the window is built */
-    static const SplashText st = { "Photometria", "Starlight, calibrated and measured",
-        "Calibración, alineado, apilado y fotometría de imágenes FITS, liviana y libre, para el trabajo en el "
-        "observatorio.", PM_VERSION };
+    const SplashText st = { "Photometria", "Starlight, calibrated and measured",
+        N_("Calibración, alineado, apilado y fotometría de imágenes FITS, liviana y libre, para el trabajo en el "
+        "observatorio."), PM_VERSION };
     splash_show(splash_png, sizeof splash_png, &st);
-    splash_step(0.2, "Leyendo la configuración…");
+    splash_step(0.2, _("Leyendo la configuración…"));
 
     memset(&A, 0, sizeof A);
     pm_phot_defaults(&A.phot);
     pm_config_load();
     find_datadir();
-    splash_step(0.6, "Armando la ventana…");
+    splash_step(0.6, _("Armando la ventana…"));
     pm_app_build();
     splash_close();
     pm_log("start", "Photometria %s datadir=%s", PM_VERSION, A.datadir);

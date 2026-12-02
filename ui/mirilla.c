@@ -3,6 +3,7 @@
 #include "app.h"
 #include "../core/platesolve.h"
 #include "../core/load.h"
+#include "i18n.h"
 
 #include <math.h>
 #include <stdarg.h>
@@ -13,7 +14,7 @@ static const int lupa_sizes[] = { 5, 7, 9, 11, 15, 21, 31, 45, 63, 91 };
 
 enum { R_POS, R_VAL, R_BOX, R_CEN, R_FWHM, R_SKY, R_FLUX, R_SNR, R_MAG, R_SAT, R_N };
 static const char *const row_names[R_N] = {
-    "Posición", "Valor", "Caja 15×15", "Centro", "FWHM", "Fondo", "Flujo", "SNR", "Magnitud", "Saturación"
+    N_("Posición"), N_("Valor"), N_("Caja 15×15"), N_("Centro"), "FWHM", N_("Fondo"), N_("Flujo"), "SNR", N_("Magnitud"), N_("Saturación")
 };
 
 static struct {
@@ -83,13 +84,13 @@ static gboolean on_lupa_expose(GtkWidget *wd, GdkEventExpose *ev, gpointer d)
 static void lupa_labels(void)
 {
     char t[64];
-    snprintf(t, sizeof t, "Caja %d×%d", LUPA_PX, LUPA_PX);
+    snprintf(t, sizeof t, _("Caja %d×%d"), LUPA_PX, LUPA_PX);
     if (M.box_lbl) gtk_label_set_text(GTK_LABEL(M.box_lbl), t);
-    snprintf(t, sizeof t, "Lupa %d×%d · rueda", LUPA_PX, LUPA_PX);
+    snprintf(t, sizeof t, _("Lupa %d×%d · rueda"), LUPA_PX, LUPA_PX);
     if (M.lupa_lbl) gtk_label_set_text(GTK_LABEL(M.lupa_lbl), t);
     if (M.lupa) {
         char tt[128];
-        snprintf(tt, sizeof tt, "Lupa de %d×%d px alrededor del cursor. Rueda: más o menos píxeles", LUPA_PX, LUPA_PX);
+        snprintf(tt, sizeof tt, _("Lupa de %d×%d px alrededor del cursor. Rueda: más o menos píxeles"), LUPA_PX, LUPA_PX);
         gtk_widget_set_tooltip_text(M.lupa, tt);
     }
 }
@@ -140,7 +141,7 @@ void pm_mirilla_update(PmWin *w)
         gtk_label_set_text(GTK_LABEL(M.noise), "");
         pm_status(0, " ");
         pm_status(1, " ");
-        pm_status(2, "Sin imagen. Archivo → Abrir (Ctrl+O) o arrastrá archivos FITS o BMP a la ventana.");
+        pm_status(2, _("Sin imagen. Archivo → Abrir (Ctrl+O) o arrastrá archivos FITS o BMP a la ventana."));
         return;
     }
     PmImage *img = w->doc->img;
@@ -160,16 +161,16 @@ void pm_mirilla_update(PmWin *w)
         if (filt[0]) n += snprintf(buf + n, sizeof buf - (size_t)n, "  ·  %s", filt);
         if (!isnan(am)) n += snprintf(buf + n, sizeof buf - (size_t)n, "  ·  X = %.3f", am);
         if (date[0]) n += snprintf(buf + n, sizeof buf - (size_t)n, "  ·  %s", date);
-        if (!isnan(jd)) snprintf(buf + n, sizeof buf - (size_t)n, "  ·  JD %.5f (mitad)", jd);
+        if (!isnan(jd)) snprintf(buf + n, sizeof buf - (size_t)n, _("  ·  JD %.5f (mitad)"), jd);
         pm_status(2, "%s", buf);
     }
 
     if (!w->cur_in) {
         clear_values();
         PmStats *s = &w->doc->stats;
-        pm_status(0, "Imagen: mín %.6g  máx %.6g  media %.6g  mediana %.6g  σ %.4g",
+        pm_status(0, _("Imagen: mín %.6g  máx %.6g  media %.6g  mediana %.6g  σ %.4g"),
                   s->min, s->max, s->mean, s->median, s->sigma);
-        pm_status(1, "Fondo %.6g ± %.4g  ·  mové el cursor sobre la imagen para medir", s->bg, s->bg_sigma);
+        pm_status(1, _("Fondo %.6g ± %.4g  ·  mové el cursor sobre la imagen para medir"), s->bg, s->bg_sigma);
         return;
     }
 
@@ -193,7 +194,7 @@ void pm_mirilla_update(PmWin *w)
     PmStats bs;
     int hb = LUPA_PX / 2;
     if (pm_stats_region(img, c, ix - hb, iy - hb, ix + hb + 1, iy + hb + 1, &bs) == 0)
-        setv(R_BOX, "%.5g ± %.3g  (máx %.5g)", bs.mean, bs.sigma, bs.max);
+        setv(R_BOX, _("%.5g ± %.3g  (máx %.5g)"), bs.mean, bs.sigma, bs.max);
     else setv(R_BOX, "—");
 
     PmPhotParams p;
@@ -202,7 +203,7 @@ void pm_mirilla_update(PmWin *w)
     M.have = M.res.ok;
     PmPhotResult *r = &M.res;
     if (r->ok) {
-        setv(R_CEN, "%.2f, %.2f%s", r->x + 0.5, r->y + 0.5, r->centroid_ok ? "" : "  (sin centrar)");
+        setv(R_CEN, "%.2f, %.2f%s", r->x + 0.5, r->y + 0.5, r->centroid_ok ? "" : _("  (sin centrar)"));
         if (isnan(r->fwhm)) setv(R_FWHM, "—");
         else {
             char fl[64];
@@ -213,11 +214,11 @@ void pm_mirilla_update(PmWin *w)
         setv(R_FLUX, "%.6g ADU  (%.5g /s)", r->flux, r->flux_rate);
         setv(R_SNR, isnan(r->snr) ? "—" : "%.1f", r->snr);
         if (isnan(r->mag)) setv(R_MAG, "—");
-        else if (A.cfg.zp_n > 0) setv(R_MAG, "%.3f ± %.3f  (cal. %s)", r->mag, r->mag_err, A.cfg.zp_filter[0] ? A.cfg.zp_filter : "");
-        else setv(R_MAG, "%.3f ± %.3f  (instr.)", r->mag, r->mag_err);
-        if (p.saturation > 0 && r->n_saturated) setv(R_SAT, "¡%d px saturados! (pico %.6g)", r->n_saturated, r->peak);
-        else if (p.saturation > 0) setv(R_SAT, "no · pico %.6g (límite %.6g)", r->peak, p.saturation);
-        else setv(R_SAT, "pico %.6g (sin SATURATE)", r->peak);
+        else if (A.cfg.zp_n > 0) setv(R_MAG, _("%.3f ± %.3f  (cal. %s)"), r->mag, r->mag_err, A.cfg.zp_filter[0] ? A.cfg.zp_filter : "");
+        else setv(R_MAG, _("%.3f ± %.3f  (instr.)"), r->mag, r->mag_err);
+        if (p.saturation > 0 && r->n_saturated) setv(R_SAT, _("¡%d px saturados! (pico %.6g)"), r->n_saturated, r->peak);
+        else if (p.saturation > 0) setv(R_SAT, _("no · pico %.6g (límite %.6g)"), r->peak, p.saturation);
+        else setv(R_SAT, _("pico %.6g (sin SATURATE)"), r->peak);
     } else {
         for (int k = R_CEN; k < R_N; k++) gtk_label_set_text(GTK_LABEL(M.val[k]), "—");
     }
@@ -225,28 +226,28 @@ void pm_mirilla_update(PmWin *w)
     {
         char t[460];
         int n;
-        if (p.gain > 0) n = snprintf(t, sizeof t, "Ruido: ecuación CCD · g = %.3g e⁻/ADU · R = %.3g e⁻ · t = %g s",
+        if (p.gain > 0) n = snprintf(t, sizeof t, _("Ruido: ecuación CCD · g = %.3g e⁻/ADU · R = %.3g e⁻ · t = %g s"),
                                      p.gain, p.rdnoise, p.exptime > 0 ? p.exptime : 1);
-        else n = snprintf(t, sizeof t, "Ruido: σ del anillo (sin ganancia)%s",
-                          p.exptime > 0 ? "" : " · sin EXPTIME: t = 1 s");
+        else n = snprintf(t, sizeof t, _("Ruido: σ del anillo (sin ganancia)%s"),
+                          p.exptime > 0 ? "" : _(" · sin EXPTIME: t = 1 s"));
         const char *src;
         double sc = pm_arcsec_per_px(img, &src);
-        if (sc > 0) n += snprintf(t + n, sizeof t - (size_t)n, "\nEscala %.3f ″/px (%s) · apertura %.1f″", sc, src, p.r_ap * sc);
-        else n += snprintf(t + n, sizeof t - (size_t)n, "\nSin escala: Analizar → Telescopio, cámara y escala");
+        if (sc > 0) n += snprintf(t + n, sizeof t - (size_t)n, _("\nEscala %.3f ″/px (%s) · apertura %.1f″"), sc, src, p.r_ap * sc);
+        else n += snprintf(t + n, sizeof t - (size_t)n, _("\nSin escala: Analizar → Telescopio, cámara y escala"));
         double corr = pm_growth_correction(img, p.r_ap);
         if (isfinite(corr) && n < (int)sizeof t)
-            n += snprintf(t + n, sizeof t - (size_t)n, "\nCorrección de apertura %+.3f mag (pierde %.1f %%)", corr, 100 * (1 - pow(10, corr / 2.5)));
-        if (n < (int)sizeof t) snprintf(t + n, sizeof t - (size_t)n, "\nArrastrar: estadística de una región · botón del medio: mover");
+            n += snprintf(t + n, sizeof t - (size_t)n, _("\nCorrección de apertura %+.3f mag (pierde %.1f %%)"), corr, 100 * (1 - pow(10, corr / 2.5)));
+        if (n < (int)sizeof t) snprintf(t + n, sizeof t - (size_t)n, _("\nArrastrar: estadística de una región · botón del medio: mover"));
         gtk_label_set_text(GTK_LABEL(M.noise), t);
     }
 
-    pm_status(0, "x %8.2f  y %8.2f   valor %s   caja: media %.6g  σ %.4g",
+    pm_status(0, _("x %8.2f  y %8.2f   valor %s   caja: media %.6g  σ %.4g"),
               w->cur_x + 0.5, w->cur_y + 0.5, v, bs.mean, bs.sigma);
     if (r->ok) {
         char m[48] = "—", fl[64];
         pm_fmt_length(fl, sizeof fl, r->fwhm, img);
         if (!isnan(r->mag)) snprintf(m, sizeof m, "%.3f ± %.3f", r->mag, r->mag_err);
-        pm_status(1, "centro %.2f, %.2f   FWHM %s   fondo %.5g ± %.3g   flujo %.6g   SNR %.1f   m %s",
+        pm_status(1, _("centro %.2f, %.2f   FWHM %s   fondo %.5g ± %.3g   flujo %.6g   SNR %.1f   m %s"),
                   r->x + 0.5, r->y + 0.5, fl, r->sky, r->sky_sigma, r->flux, r->snr, m);
     } else pm_status(1, " ");
 }
@@ -306,7 +307,7 @@ GtkWidget *pm_mirilla_new(void)
     GtkWidget *hb = gtk_hbox_new(FALSE, 6);
     M.lupa = gtk_drawing_area_new();
     gtk_widget_set_size_request(M.lupa, 96, 96);
-    gtk_widget_set_tooltip_text(M.lupa, "Lupa alrededor del cursor. Rueda: más o menos píxeles");
+    gtk_widget_set_tooltip_text(M.lupa, _("Lupa alrededor del cursor. Rueda: más o menos píxeles"));
     gtk_widget_add_events(M.lupa, GDK_SCROLL_MASK);
     g_signal_connect(M.lupa, "expose-event", G_CALLBACK(on_lupa_expose), NULL);
     g_signal_connect(M.lupa, "scroll-event", G_CALLBACK(on_lupa_scroll), NULL);
@@ -325,21 +326,21 @@ GtkWidget *pm_mirilla_new(void)
     GtkWidget *pt = gtk_table_new(5, 2, FALSE);
     gtk_table_set_row_spacings(GTK_TABLE(pt), 0);
     gtk_table_set_col_spacings(GTK_TABLE(pt), 3);
-    M.ap  = pspin(0.5, 200, 0.5, 1, A.phot.r_ap, "Radio de la apertura en píxeles ([ y ]). Al cambiarla, el gap y el anillo se mantienen");
-    M.in  = pspin(0, 200, 0.5, 1, A.phot.r_in - A.phot.r_ap, "Gap: separación entre el borde de la apertura y el anillo de cielo, en píxeles ({ y })");
-    M.out = pspin(1, 200, 0.5, 1, A.phot.r_out - A.phot.r_in, "Espesor del anillo de cielo, en píxeles");
-    M.zp  = pspin(0, 40, 0.1, 2, A.phot.zp, "Punto cero de la magnitud instrumental");
+    M.ap  = pspin(0.5, 200, 0.5, 1, A.phot.r_ap, _("Radio de la apertura en píxeles ([ y ]). Al cambiarla, el gap y el anillo se mantienen"));
+    M.in  = pspin(0, 200, 0.5, 1, A.phot.r_in - A.phot.r_ap, _("Gap: separación entre el borde de la apertura y el anillo de cielo, en píxeles ({ y })"));
+    M.out = pspin(1, 200, 0.5, 1, A.phot.r_out - A.phot.r_in, _("Espesor del anillo de cielo, en píxeles"));
+    M.zp  = pspin(0, 40, 0.1, 2, A.phot.zp, _("Punto cero de la magnitud instrumental"));
     M.sky = gtk_combo_box_new_text();
-    gtk_combo_box_append_text(GTK_COMBO_BOX(M.sky), "Mediana");
-    gtk_combo_box_append_text(GTK_COMBO_BOX(M.sky), "Modo");
+    gtk_combo_box_append_text(GTK_COMBO_BOX(M.sky), _("Mediana"));
+    gtk_combo_box_append_text(GTK_COMBO_BOX(M.sky), _("Modo"));
     gtk_combo_box_set_active(GTK_COMBO_BOX(M.sky), 0);
-    gtk_widget_set_tooltip_text(M.sky, "Estimador del fondo en el anillo (con sigma-clip a 3σ)");
+    gtk_widget_set_tooltip_text(M.sky, _("Estimador del fondo en el anillo (con sigma-clip a 3σ)"));
     gtk_widget_set_size_request(M.sky, 70, -1);
     g_signal_connect(M.sky, "changed", G_CALLBACK(on_param), NULL);
-    M.recenter = gtk_check_button_new_with_label("centroide");
+    M.recenter = gtk_check_button_new_with_label(_("centroide"));
     gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(M.recenter), A.phot.recenter);
-    gtk_widget_set_tooltip_text(M.recenter, "Medir centrado en el centroide de la estrella más cercana al cursor "
-                                "(si no, la apertura queda exactamente en el cursor). No afecta a la lupa, que sigue al cursor");
+    gtk_widget_set_tooltip_text(M.recenter, _("Medir centrado en el centroide de la estrella más cercana al cursor "
+                                "(si no, la apertura queda exactamente en el cursor). No afecta a la lupa, que sigue al cursor"));
     g_signal_connect(M.recenter, "toggled", G_CALLBACK(on_param), NULL);
     {
         PangoFontDescription *fd = pango_font_description_from_string("Sans 7");
@@ -347,7 +348,7 @@ GtkWidget *pm_mirilla_new(void)
         pango_font_description_free(fd);
     }
     gtk_box_pack_start(GTK_BOX(lvb), M.recenter, FALSE, FALSE, 0);
-    const char *pl[] = { "Apert.", "Gap", "Anillo", "Fondo", "ZP" };
+    const char *pl[] = { _("Apert."), _("Gap"), _("Anillo"), _("Fondo"), "ZP" };
     GtkWidget *pw[] = { M.ap, M.in, M.out, M.sky, M.zp };
     for (int i = 0; i < 5; i++) {
         GtkWidget *l = gtk_label_new(pl[i]);
@@ -371,7 +372,7 @@ GtkWidget *pm_mirilla_new(void)
     PangoFontDescription *mono = pango_font_description_from_string("Monospace 8");
     PangoFontDescription *small = pango_font_description_from_string("Sans 8");
     for (int r = 0; r < R_N; r++) {
-        GtkWidget *l = gtk_label_new(row_names[r]);
+        GtkWidget *l = gtk_label_new(_(row_names[r]));
         gtk_misc_set_alignment(GTK_MISC(l), 0, 0.5);
         gtk_widget_modify_font(l, small);
         if (r == R_BOX) M.box_lbl = l;

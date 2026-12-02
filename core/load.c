@@ -4,6 +4,7 @@
 #include "load.h"
 #include "bmp.h"
 #include "fits.h"
+#include "gettext.h"
 
 #include <ctype.h>
 #include <errno.h>
@@ -20,7 +21,7 @@ int pm_load(const char *path, PmImage **out, char *msg, size_t msglen)
 {
     if (pm_fits_probe(path)) return pm_fits_read(path, -1, out, msg, msglen);
     if (pm_bmp_probe(path))  return pm_bmp_read(path, out, msg, msglen);
-    if (msg && msglen) snprintf(msg, msglen, "formato no reconocido (se leen FITS y BMP)");
+    if (msg && msglen) snprintf(msg, msglen, _("formato no reconocido (se leen FITS y BMP)"));
     *out = NULL;
     return PM_ERR_FMT;
 }

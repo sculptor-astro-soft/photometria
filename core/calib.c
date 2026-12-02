@@ -3,6 +3,7 @@
 #include "calib.h"
 #include "fits.h"
 #include "stats.h"
+#include "gettext.h"
 
 #include <math.h>
 #include <stdarg.h>
@@ -214,14 +215,14 @@ static int frame_prepare(Frame *f, const PmCalibParams *p, char *msg, size_t len
     if (p->os_mode != PM_OS_OFF) {
         if (p->os_from_header) {
             if (!pm_header_get_str(f->hdr, "BIASSEC", s, sizeof s) || pm_section_parse(s, &os)) {
-                add_msg(msg, len, "%s: no tiene BIASSEC en la cabecera (poné la región de overscan a mano)", f->name);
+                add_msg(msg, len, _("%s: no tiene BIASSEC en la cabecera (poné la región de overscan a mano)"), f->name);
                 return -1;
             }
         }
         if (!section_inside(&os, f->w, f->h)) {
             char t[64];
             pm_section_format(&os, t, sizeof t);
-            add_msg(msg, len, "%s: la región de overscan %s cae fuera de la imagen de %d×%d", f->name, t, f->w, f->h);
+            add_msg(msg, len, _("%s: la región de overscan %s cae fuera de la imagen de %d×%d"), f->name, t, f->w, f->h);
             return -1;
         }
         have_os = 1;
@@ -249,7 +250,7 @@ static int frame_prepare(Frame *f, const PmCalibParams *p, char *msg, size_t len
             if (!section_inside(&t, f->w, f->h)) {
                 char q[64];
                 pm_section_format(&t, q, sizeof q);
-                add_msg(msg, len, "%s: la sección de recorte %s cae fuera de la imagen de %d×%d", f->name, q, f->w, f->h);
+                add_msg(msg, len, _("%s: la sección de recorte %s cae fuera de la imagen de %d×%d"), f->name, q, f->w, f->h);
                 return -1;
             }
             f->trim = t;
@@ -370,7 +371,7 @@ int pm_make_master(int kind, const PmCalSrc *src, int n, const PmCalibParams *p,
                    PmProgress cb, void *cbd, char *msg, size_t len)
 {
     if (msg && len) msg[0] = '\0';
-    if (n < 1) { add_msg(msg, len, "no hay imágenes de %s", kind_name(kind)); return -1; }
+    if (n < 1) { add_msg(msg, len, _("no hay imágenes de %s"), kind_name(kind)); return -1; }
     Frame *F = calloc((size_t)n, sizeof *F);
     if (!F) return -1;
     int err = 0, nopen = 0;
@@ -379,7 +380,7 @@ int pm_make_master(int kind, const PmCalSrc *src, int n, const PmCalibParams *p,
         nopen++;
         if (frame_prepare(&F[i], p, msg, len)) err = 1;
         else if (i > 0 && (F[i].tw != F[0].tw || F[i].th != F[0].th || F[i].nchan != F[0].nchan)) {
-            add_msg(msg, len, "%s mide %d×%d y %s mide %d×%d: todas tienen que tener el mismo tamaño",
+            add_msg(msg, len, _("%s mide %d×%d y %s mide %d×%d: todas tienen que tener el mismo tamaño"),
                     F[i].name, F[i].tw, F[i].th, F[0].name, F[0].tw, F[0].th);
             err = 1;
         }
@@ -388,11 +389,11 @@ int pm_make_master(int kind, const PmCalSrc *src, int n, const PmCalibParams *p,
     const PmImage *mb = kind != PM_MASTER_BIAS ? m->bias : NULL;
     const PmImage *md = kind == PM_MASTER_FLAT ? m->dark : NULL;
     if (!err && mb && (mb->w != tw || mb->h != th || mb->nchan != nc)) {
-        add_msg(msg, len, "el master bias mide %d×%d y los %s %d×%d", mb->w, mb->h, kind_name(kind), tw, th);
+        add_msg(msg, len, _("el master bias mide %d×%d y los %s %d×%d"), mb->w, mb->h, kind_name(kind), tw, th);
         err = 1;
     }
     if (!err && md && (md->w != tw || md->h != th || md->nchan != nc)) {
-        add_msg(msg, len, "el master dark mide %d×%d y los flats %d×%d", md->w, md->h, tw, th);
+        add_msg(msg, len, _("el master dark mide %d×%d y los flats %d×%d"), md->w, md->h, tw, th);
         err = 1;
     }
     if (err) {
@@ -416,10 +417,10 @@ int pm_make_master(int kind, const PmCalSrc *src, int n, const PmCalibParams *p,
         if (differ) {
             if (thermal && p->scale_dark && exp_med > 0) {
                 for (int i = 0; i < n; i++) if (F[i].exptime > 0) scale[i] = exp_med / F[i].exptime;
-                add_msg(msg, len, "los darks tienen exposiciones distintas: se llevaron a %g s", exp_med);
-            } else add_msg(msg, len, "atención: los darks tienen exposiciones distintas y no se pueden escalar (sin bias ni overscan)");
+                add_msg(msg, len, _("los darks tienen exposiciones distintas: se llevaron a %g s"), exp_med);
+            } else add_msg(msg, len, _("atención: los darks tienen exposiciones distintas y no se pueden escalar (sin bias ni overscan)"));
         }
-        if (!thermal) add_msg(msg, len, "sin bias ni overscan: el master dark incluye el bias y solo sirve para imágenes de %g s", exp_med);
+        if (!thermal) add_msg(msg, len, _("sin bias ni overscan: el master dark incluye el bias y solo sirve para imágenes de %g s"), exp_med);
     }
     /* Flat: cuánto dark restar a cada uno. */
     double *dk = calloc((size_t)n, sizeof(double));
@@ -427,17 +428,17 @@ int pm_make_master(int kind, const PmCalSrc *src, int n, const PmCalibParams *p,
         for (int i = 0; i < n; i++) {
             if (m->dark_thermal) dk[i] = (p->scale_dark && m->dark_exp > 0) ? F[i].exptime / m->dark_exp : 1;
             else if (fabs(F[i].exptime - m->dark_exp) <= 0.01 * m->dark_exp + 1e-3) dk[i] = 1;
-            else { dk[i] = 0; if (i == 0) add_msg(msg, len, "el dark incluye el bias y su exposición no coincide con la de los flats: no se restó"); }
+            else { dk[i] = 0; if (i == 0) add_msg(msg, len, _("el dark incluye el bias y su exposición no coincide con la de los flats: no se restó")); }
         }
     }
     if (kind == PM_MASTER_FLAT && !mb && !md && p->os_mode == PM_OS_OFF)
-        add_msg(msg, len, "atención: los flats no tienen bias, dark ni overscan restados; la normalización queda afectada por el offset");
+        add_msg(msg, len, _("atención: los flats no tienen bias, dark ni overscan restados; la normalización queda afectada por el offset"));
     if (kind == PM_MASTER_FLAT)
         for (int i = 1; i < n; i++)
-            if (strcmp(F[i].filter, F[0].filter)) { add_msg(msg, len, "atención: hay flats de filtros distintos (%s y %s)", F[0].filter, F[i].filter); break; }
+            if (strcmp(F[i].filter, F[0].filter)) { add_msg(msg, len, _("atención: hay flats de filtros distintos (%s y %s)"), F[0].filter, F[i].filter); break; }
 
     PmImage *out = pm_image_new(tw, th, nc);
-    if (!out) { add_msg(msg, len, "sin memoria"); err = 1; }
+    if (!out) { add_msg(msg, len, _("sin memoria")); err = 1; }
     int strip = 1;
     if (!err) {
         size_t per_row = (size_t)n * tw * sizeof(float);
@@ -447,7 +448,7 @@ int pm_make_master(int kind, const PmCalSrc *src, int n, const PmCalibParams *p,
     }
     float **buf = calloc((size_t)n, sizeof(float *));
     float *pix = malloc(sizeof(float) * (size_t)n);
-    for (int i = 0; !err && i < n; i++) if (!(buf[i] = malloc(sizeof(float) * (size_t)strip * tw))) { add_msg(msg, len, "sin memoria para las franjas"); err = 1; }
+    for (int i = 0; !err && i < n; i++) if (!(buf[i] = malloc(sizeof(float) * (size_t)strip * tw))) { add_msg(msg, len, _("sin memoria para las franjas")); err = 1; }
 
     /* Preproceso común de una franja de un cuadro: bias y dark. */
 #define PREPROC(i, c, y0, ny) do { \
@@ -479,7 +480,7 @@ int pm_make_master(int kind, const PmCalSrc *src, int n, const PmCalibParams *p,
                 else lvl = pm_median_inplace(smp, k);
             }
             free(smp);
-            if (!(lvl > 0)) { add_msg(msg, len, "%s: el nivel del flat es %g (tiene que ser positivo)", F[i].name, lvl); err = 1; }
+            if (!(lvl > 0)) { add_msg(msg, len, _("%s: el nivel del flat es %g (tiene que ser positivo)"), F[i].name, lvl); err = 1; }
             else scale[i] = 1.0 / lvl;
             if (cb && cb(0.3 * (i + 1) / n, F[i].name, cbd)) { add_msg(msg, len, "cancelado"); err = 1; }
         }
@@ -491,7 +492,7 @@ int pm_make_master(int kind, const PmCalSrc *src, int n, const PmCalibParams *p,
         for (int y0 = 0; y0 < th && !err; y0 += strip) {
             int ny = y0 + strip > th ? th - y0 : strip;
             for (int i = 0; i < n; i++) {
-                if (frame_rows(&F[i], c, y0, ny, buf[i])) { add_msg(msg, len, "%s: error de lectura", F[i].name); err = 1; break; }
+                if (frame_rows(&F[i], c, y0, ny, buf[i])) { add_msg(msg, len, _("%s: error de lectura"), F[i].name); err = 1; break; }
                 PREPROC(i, c, y0, ny);
                 if (kind == PM_MASTER_FLAT) for (size_t q = 0; q < (size_t)ny * tw; q++) buf[i][q] *= (float)scale[i];
             }
@@ -576,7 +577,7 @@ int pm_calibrate(const PmImage *raw, const PmCalibParams *p, const PmMasters *m,
     *out = NULL;
     if (msg && len) msg[0] = '\0';
     if (!m->bias && !m->dark && !m->flat && p->os_mode == PM_OS_OFF) {
-        add_msg(msg, len, "no hay nada para aplicar: armá al menos un master o activá el overscan");
+        add_msg(msg, len, _("no hay nada para aplicar: armá al menos un master o activá el overscan"));
         return -1;
     }
     Frame F;
@@ -588,7 +589,7 @@ int pm_calibrate(const PmImage *raw, const PmCalibParams *p, const PmMasters *m,
     static const char *const mn[3] = { "bias", "dark", "flat" };
     for (int k = 0; k < 3; k++)
         if (ms[k] && (ms[k]->w != tw || ms[k]->h != th || ms[k]->nchan != nc)) {
-            add_msg(msg, len, "%s mide %d×%d%s (después del recorte) y el master %s %d×%d%s: tienen que ser iguales",
+            add_msg(msg, len, _("%s mide %d×%d%s (después del recorte) y el master %s %d×%d%s: tienen que ser iguales"),
                     F.name, tw, th, nc == 3 ? " RGB" : "", mn[k], ms[k]->w, ms[k]->h, ms[k]->nchan == 3 ? " RGB" : "");
             frame_close(&F);
             return -1;
@@ -597,9 +598,9 @@ int pm_calibrate(const PmImage *raw, const PmCalibParams *p, const PmMasters *m,
     double b1, b2;
     for (int k = 0; k < 3; k++)
         if (ms[k] && pm_header_get_double(raw->hdr, "XBINNING", &b1) && pm_header_get_double(ms[k]->hdr, "XBINNING", &b2) && b1 != b2)
-            add_msg(msg, len, "atención: binning %gx en la imagen y %gx en el master %s", b1, b2, mn[k]);
+            add_msg(msg, len, _("atención: binning %gx en la imagen y %gx en el master %s"), b1, b2, mn[k]);
     if (m->flat && m->flat_filter[0] && F.filter[0] && strcmp(m->flat_filter, F.filter))
-        add_msg(msg, len, "atención: la imagen es del filtro %s y el flat del filtro %s", F.filter, m->flat_filter);
+        add_msg(msg, len, _("atención: la imagen es del filtro %s y el flat del filtro %s"), F.filter, m->flat_filter);
 
     double dscale = 0;
     if (m->dark) {
@@ -608,21 +609,21 @@ int pm_calibrate(const PmImage *raw, const PmCalibParams *p, const PmMasters *m,
             else {
                 dscale = 1;
                 if (fabs(F.exptime - m->dark_exp) > 0.01 * m->dark_exp + 1e-3)
-                    add_msg(msg, len, "atención: exposición %g s y dark de %g s sin escalar", F.exptime, m->dark_exp);
+                    add_msg(msg, len, _("atención: exposición %g s y dark de %g s sin escalar"), F.exptime, m->dark_exp);
             }
         } else {
             dscale = 1;
             if (fabs(F.exptime - m->dark_exp) > 0.01 * m->dark_exp + 1e-3)
-                add_msg(msg, len, "atención: el dark incluye el bias y es de %g s; la imagen es de %g s (no se puede escalar)",
+                add_msg(msg, len, _("atención: el dark incluye el bias y es de %g s; la imagen es de %g s (no se puede escalar)"),
                         m->dark_exp, F.exptime);
-            if (m->bias) add_msg(msg, len, "atención: el dark incluye el bias y además se resta el master bias");
+            if (m->bias) add_msg(msg, len, _("atención: el dark incluye el bias y además se resta el master bias"));
         }
     }
     if (m->flat && !m->bias && !m->dark && p->os_mode == PM_OS_OFF)
-        add_msg(msg, len, "atención: se divide por el flat sin restar bias ni dark");
+        add_msg(msg, len, _("atención: se divide por el flat sin restar bias ni dark"));
 
     PmImage *o = pm_image_new(tw, th, nc);
-    if (!o) { frame_close(&F); add_msg(msg, len, "sin memoria"); return -1; }
+    if (!o) { frame_close(&F); add_msg(msg, len, _("sin memoria")); return -1; }
     long nbad = 0;
     for (int c = 0; c < nc; c++) {
         float *d = pm_plane(o, c);
@@ -641,7 +642,7 @@ int pm_calibrate(const PmImage *raw, const PmCalibParams *p, const PmMasters *m,
             d[q] = (float)v;
         }
     }
-    if (nbad) add_msg(msg, len, "%ld píxeles con flat menor que %.2f quedaron sin dato (NaN)", nbad, p->flat_min);
+    if (nbad) add_msg(msg, len, _("%ld píxeles con flat menor que %.2f quedaron sin dato (NaN)"), nbad, p->flat_min);
 
     pm_header_free(o->hdr);
     o->hdr = pm_header_copy(raw->hdr);

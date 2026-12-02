@@ -5,6 +5,7 @@
 #include "../core/calib.h"
 #include "../core/fits.h"
 #include "../core/load.h"
+#include "i18n.h"
 
 #include <math.h>
 #include <string.h>
@@ -134,7 +135,7 @@ static void from_session(int only)
 
 static void add_files(int k)
 {
-    GtkWidget *fc = gtk_file_chooser_dialog_new("Agregar archivos", GTK_WINDOW(K.win), GTK_FILE_CHOOSER_ACTION_OPEN,
+    GtkWidget *fc = gtk_file_chooser_dialog_new(_("Agregar archivos"), GTK_WINDOW(K.win), GTK_FILE_CHOOSER_ACTION_OPEN,
         GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL, GTK_STOCK_ADD, GTK_RESPONSE_ACCEPT, NULL);
     gtk_file_chooser_set_select_multiple(GTK_FILE_CHOOSER(fc), TRUE);
     if (A.last_dir[0]) gtk_file_chooser_set_current_folder(GTK_FILE_CHOOSER(fc), A.last_dir);
@@ -166,7 +167,7 @@ static void add_files(int k)
             g_free(s->data);
         }
         g_slist_free(files);
-        if (other) say("Atención: %d de los archivos agregados a %s dicen en IMAGETYP que son de otro tipo.", other, kname[k]);
+        if (other) say(_("Atención: %d de los archivos agregados a %s dicen en IMAGETYP que son de otro tipo."), other, kname[k]);
         if (added) {
             char *dir = gtk_file_chooser_get_current_folder(GTK_FILE_CHOOSER(fc));
             if (dir) { snprintf(A.last_dir, sizeof A.last_dir, "%s", dir); g_free(dir); }
@@ -230,13 +231,13 @@ static int read_params(PmCalibParams *p)
     p->os_from_header = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(K.os_hdr));
     if (p->os_mode != PM_OS_OFF && !p->os_from_header &&
         pm_section_parse(gtk_entry_get_text(GTK_ENTRY(K.os_sec)), &p->os_sec)) {
-        say("La región de overscan tiene que tener la forma [x1:x2,y1:y2] (en píxeles, desde 1).");
+        say(_("La región de overscan tiene que tener la forma [x1:x2,y1:y2] (en píxeles, desde 1)."));
         return -1;
     }
     p->trim = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(K.trim));
     p->trim_from_header = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(K.trim_hdr));
     if (p->trim && !p->trim_from_header && pm_section_parse(gtk_entry_get_text(GTK_ENTRY(K.trim_sec)), &p->trim_sec)) {
-        say("La sección de recorte tiene que tener la forma [x1:x2,y1:y2].");
+        say(_("La sección de recorte tiene que tener la forma [x1:x2,y1:y2]."));
         return -1;
     }
     static const PmCombine cm[] = { PM_COMB_MEDIAN, PM_COMB_MEAN, PM_COMB_SIGMA };
@@ -270,13 +271,14 @@ static void on_changed(GtkWidget *w, gpointer d)
 static void master_label(int k)
 {
     PmImage *m = k == 0 ? K.m.bias : k == 1 ? K.m.dark : K.m.flat;
-    char t[160] = "sin master";
+    char t[160];
+    g_strlcpy(t, _("sin master"), sizeof t);
     if (m) {
         long n = 0;
         pm_header_get_int(m->hdr, "NCOMBINE", &n);
-        int o = snprintf(t, sizeof t, "master %d×%d de %ld", m->w, m->h, n);
-        if (k == 1) snprintf(t + o, sizeof t - (size_t)o, ", %g s, %s", K.m.dark_exp, K.m.dark_thermal ? "sin bias (escalable)" : "con bias");
-        if (k == 2 && K.m.flat_filter[0]) snprintf(t + o, sizeof t - (size_t)o, ", filtro %s", K.m.flat_filter);
+        int o = snprintf(t, sizeof t, _("master %d×%d de %ld"), m->w, m->h, n);
+        if (k == 1) snprintf(t + o, sizeof t - (size_t)o, ", %g s, %s", K.m.dark_exp, K.m.dark_thermal ? _("sin bias (escalable)") : _("con bias"));
+        if (k == 2 && K.m.flat_filter[0]) snprintf(t + o, sizeof t - (size_t)o, _(", filtro %s"), K.m.flat_filter);
     }
     gtk_label_set_text(GTK_LABEL(K.mstat[k]), t);
 }
@@ -305,7 +307,7 @@ static int use_existing(int k, const PmCalSrc *s, int n)
         pm_image_free(K.m.flat); K.m.flat = img;
         pm_header_get_str(img->hdr, "FILTER", K.m.flat_filter, sizeof K.m.flat_filter);
     }
-    say("%s: se usa el master ya armado %s.", kname[k], pm_image_name(img));
+    say(_("%s: se usa el master ya armado %s."), kname[k], pm_image_name(img));
     return 1;
 }
 
@@ -325,11 +327,11 @@ static int build_one(int k, const PmCalibParams *p)
     *master_slot(k) = NULL;
     if (!use_existing(k, s, n)) {
         char msg[2048];
-        say("Armando el master %s con %d imágenes…", kname[k], n);
+        say(_("Armando el master %s con %d imágenes…"), kname[k], n);
         int r = pm_make_master(k, s, n, p, &K.m, progress_cb, NULL, msg, sizeof msg);
         if (msg[0]) say("%s", msg);
         if (r) {
-            say("No se pudo armar el master %s.", kname[k]);
+            say(_("No se pudo armar el master %s."), kname[k]);
             g_free(s); g_strfreev(paths);
             master_label(k);
             return -1;
@@ -337,7 +339,7 @@ static int build_one(int k, const PmCalibParams *p)
         PmImage *mm = *master_slot(k);
         PmStats st;
         pm_stats_image(mm, mm->nchan == 3 ? 1 : 0, &st);
-        say("Master %s listo: %d×%d, mediana %.6g, σ %.4g.", kname[k], mm->w, mm->h, st.median, st.sigma);
+        say(_("Master %s listo: %d×%d, mediana %.6g, σ %.4g."), kname[k], mm->w, mm->h, st.median, st.sigma);
         pm_log("calib.master", "tipo=%s n=%d metodo=%s overscan=%d", kname[k], n, pm_combine_name(p->comb), p->os_mode);
     }
     master_label(k);
@@ -376,7 +378,7 @@ static void on_masters(GtkButton *b, gpointer d)
 {
     if (K.busy) return;
     set_busy(1);
-    if (build_masters() == 0 && !K.m.bias && !K.m.dark && !K.m.flat) say("Las listas de bias, dark y flat están vacías.");
+    if (build_masters() == 0 && !K.m.bias && !K.m.dark && !K.m.flat) say(_("Las listas de bias, dark y flat están vacías."));
     set_busy(0);
 }
 
@@ -426,8 +428,8 @@ static int calibrate_one(PmImage *raw, const PmCalibParams *p, int to_disk, cons
            K.m.bias != NULL, K.m.dark != NULL, K.m.flat != NULL, p->os_mode);
     if (to_disk) {
         char m2[256];
-        if (pm_fits_write(path, out, -32, m2, sizeof m2)) { say("%s: no se pudo guardar: %s", path, m2); r = -1; }
-        else say("Guardada %s", path);
+        if (pm_fits_write(path, out, -32, m2, sizeof m2)) { say(_("%s: no se pudo guardar: %s"), path, m2); r = -1; }
+        else say(_("Guardada %s"), path);
         pm_image_free(out);
     } else {
         PmWin *w = pm_open_image(out, PM_PRESET_AUTO);
@@ -440,12 +442,12 @@ static int calibrate_one(PmImage *raw, const PmCalibParams *p, int to_disk, cons
 static void on_calib_active(GtkButton *b, gpointer d)
 {
     if (K.busy) return;
-    if (!A.active) { say("No hay una imagen activa."); return; }
+    if (!A.active) { say(_("No hay una imagen activa.")); return; }
     PmImage *raw = A.active->doc->img;
     set_busy(1);
     PmCalibParams p;
     if (read_params(&p) == 0 && ensure_masters() == 0) {
-        if (calibrate_one(raw, &p, 0, NULL) == 0) say("Calibrada %s.", pm_image_name(raw));
+        if (calibrate_one(raw, &p, 0, NULL) == 0) say(_("Calibrada %s."), pm_image_name(raw));
     }
     set_busy(0);
 }
@@ -456,14 +458,14 @@ static void on_calib_all(GtkButton *b, gpointer d)
     PmCalSrc *s;
     char **paths;
     int n = sources(K_LIGHT, &s, &paths);
-    if (n == 0) { say("La lista de Light está vacía: agregá imágenes en la pestaña Light."); g_free(s); g_strfreev(paths); return; }
+    if (n == 0) { say(_("La lista de Light está vacía: agregá imágenes en la pestaña Light.")); g_free(s); g_strfreev(paths); return; }
     set_busy(1);
     PmCalibParams p;
     int to_disk = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(K.out_dir));
     char *dir = to_disk ? gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(K.out_folder)) : NULL;
-    if (to_disk && !dir) { say("Elegí la carpeta de salida."); set_busy(0); g_free(s); g_strfreev(paths); return; }
+    if (to_disk && !dir) { say(_("Elegí la carpeta de salida.")); set_busy(0); g_free(s); g_strfreev(paths); return; }
     if (!to_disk && n > 24) {
-        say("Son %d imágenes: para no llenar la memoria se guardan en la carpeta de salida en lugar de abrirlas.", n);
+        say(_("Son %d imágenes: para no llenar la memoria se guardan en la carpeta de salida en lugar de abrirlas."), n);
         to_disk = 1;
         dir = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(K.out_folder));
         if (!dir) dir = g_strdup(A.last_dir[0] ? A.last_dir : ".");
@@ -482,7 +484,7 @@ static void on_calib_all(GtkButton *b, gpointer d)
             if (calibrate_one(raw, &p, to_disk, dir) == 0) ok++; else bad++;
             if (own) pm_image_free(raw);
         }
-        say("Calibradas %d de %d imágenes%s.", ok, n, bad ? " (ver los mensajes)" : "");
+        say(_("Calibradas %d de %d imágenes%s."), ok, n, bad ? _(" (ver los mensajes)") : "");
         if (!to_disk && ok > 1) pm_mdi_tile(0);
     }
     g_free(dir);
@@ -501,7 +503,7 @@ static GtkWidget *list_page(int k)
     K.tv[k] = gtk_tree_view_new_with_model(GTK_TREE_MODEL(K.store[k]));
     gtk_tree_selection_set_mode(gtk_tree_view_get_selection(GTK_TREE_VIEW(K.tv[k])), GTK_SELECTION_MULTIPLE);
     gtk_tree_view_set_rules_hint(GTK_TREE_VIEW(K.tv[k]), TRUE);
-    const char *t[] = { "Imagen", "Exp.", "Filtro", "Tamaño" };
+    const char *t[] = { _("Imagen"), _("Exp."), _("Filtro"), _("Tamaño") };
     for (int c = 0; c < 4; c++) {
         GtkCellRenderer *r = gtk_cell_renderer_text_new();
         if (c == 0) g_object_set(r, "ellipsize", PANGO_ELLIPSIZE_MIDDLE, NULL);
@@ -518,12 +520,12 @@ static GtkWidget *list_page(int k)
     gtk_container_set_border_width(GTK_CONTAINER(vb), 4);
     gtk_box_pack_start(GTK_BOX(vb), sw, TRUE, TRUE, 0);
     GtkWidget *bb = gtk_hbox_new(FALSE, 3);
-    GtkWidget *add = gtk_button_new_with_label("Agregar archivos…");
-    GtkWidget *ses = gtk_button_new_with_label("De la sesión");
-    GtkWidget *rem = gtk_button_new_with_label("Quitar");
-    GtkWidget *clr = gtk_button_new_with_label("Vaciar");
-    gtk_widget_set_tooltip_text(add, "Archivos FITS del disco: se leen por franjas, sin cargarlos enteros");
-    gtk_widget_set_tooltip_text(ses, "Las imágenes abiertas que según IMAGETYP son de este tipo");
+    GtkWidget *add = gtk_button_new_with_label(_("Agregar archivos…"));
+    GtkWidget *ses = gtk_button_new_with_label(_("De la sesión"));
+    GtkWidget *rem = gtk_button_new_with_label(_("Quitar"));
+    GtkWidget *clr = gtk_button_new_with_label(_("Vaciar"));
+    gtk_widget_set_tooltip_text(add, _("Archivos FITS del disco: se leen por franjas, sin cargarlos enteros"));
+    gtk_widget_set_tooltip_text(ses, _("Las imágenes abiertas que según IMAGETYP son de este tipo"));
     g_signal_connect(add, "clicked", G_CALLBACK(on_add), GINT_TO_POINTER(k));
     g_signal_connect(ses, "clicked", G_CALLBACK(on_session), GINT_TO_POINTER(k));
     g_signal_connect(rem, "clicked", G_CALLBACK(on_remove), GINT_TO_POINTER(k));
@@ -534,25 +536,25 @@ static GtkWidget *list_page(int k)
     gtk_box_pack_end(GTK_BOX(bb), rem, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(vb), bb, FALSE, FALSE, 0);
     if (k < 3) {
-        K.mstat[k] = gtk_label_new("sin master");
+        K.mstat[k] = gtk_label_new(_("sin master"));
         gtk_misc_set_alignment(GTK_MISC(K.mstat[k]), 0, 0.5);
         gtk_box_pack_start(GTK_BOX(vb), K.mstat[k], FALSE, FALSE, 0);
     } else {
-        GtkWidget *f = gtk_frame_new("Resultado");
+        GtkWidget *f = gtk_frame_new(_("Resultado"));
         GtkWidget *ov = gtk_vbox_new(FALSE, 2);
         gtk_container_set_border_width(GTK_CONTAINER(ov), 4);
         gtk_container_add(GTK_CONTAINER(f), ov);
-        K.out_win = gtk_radio_button_new_with_label(NULL, "Abrir en ventanas (hasta 24 imágenes)");
-        K.out_dir = gtk_radio_button_new_with_label_from_widget(GTK_RADIO_BUTTON(K.out_win), "Guardar en la carpeta, sin abrirlas:");
+        K.out_win = gtk_radio_button_new_with_label(NULL, _("Abrir en ventanas (hasta 24 imágenes)"));
+        K.out_dir = gtk_radio_button_new_with_label_from_widget(GTK_RADIO_BUTTON(K.out_win), _("Guardar en la carpeta, sin abrirlas:"));
         gtk_box_pack_start(GTK_BOX(ov), K.out_win, FALSE, FALSE, 0);
         GtkWidget *hb = gtk_hbox_new(FALSE, 4);
         gtk_box_pack_start(GTK_BOX(hb), K.out_dir, FALSE, FALSE, 0);
-        K.out_folder = gtk_file_chooser_button_new("Carpeta de salida", GTK_FILE_CHOOSER_ACTION_SELECT_FOLDER);
+        K.out_folder = gtk_file_chooser_button_new(_("Carpeta de salida"), GTK_FILE_CHOOSER_ACTION_SELECT_FOLDER);
         if (A.last_dir[0]) gtk_file_chooser_set_current_folder(GTK_FILE_CHOOSER(K.out_folder), A.last_dir);
         gtk_box_pack_start(GTK_BOX(hb), K.out_folder, TRUE, TRUE, 0);
         gtk_box_pack_start(GTK_BOX(ov), hb, FALSE, FALSE, 0);
         GtkWidget *hp = gtk_hbox_new(FALSE, 4);
-        gtk_box_pack_start(GTK_BOX(hp), gtk_label_new("Prefijo del nombre"), FALSE, FALSE, 0);
+        gtk_box_pack_start(GTK_BOX(hp), gtk_label_new(_("Prefijo del nombre")), FALSE, FALSE, 0);
         K.prefix = gtk_entry_new();
         gtk_entry_set_text(GTK_ENTRY(K.prefix), "c_");
         gtk_entry_set_width_chars(GTK_ENTRY(K.prefix), 6);
@@ -585,7 +587,7 @@ static void build(void)
 {
     memset(&K, 0, sizeof K);
     K.win = gtk_window_new(GTK_WINDOW_TOPLEVEL);
-    gtk_window_set_title(GTK_WINDOW(K.win), "Calibración — Photometria");
+    gtk_window_set_title(GTK_WINDOW(K.win), _("Calibración — Photometria"));
     gtk_window_set_transient_for(GTK_WINDOW(K.win), GTK_WINDOW(A.window));
     gtk_window_set_destroy_with_parent(GTK_WINDOW(K.win), TRUE);
     gtk_window_set_default_size(GTK_WINDOW(K.win), 1000, 600);
@@ -622,100 +624,100 @@ static void build(void)
     GtkWidget *right = gtk_vbox_new(FALSE, 4);
     gtk_widget_set_size_request(right, 360, -1);
 
-    GtkWidget *fo = gtk_frame_new("Overscan y recorte");
+    GtkWidget *fo = gtk_frame_new(_("Overscan y recorte"));
     GtkWidget *to = gtk_table_new(6, 3, FALSE);
     gtk_container_set_border_width(GTK_CONTAINER(to), 4);
     gtk_table_set_row_spacings(GTK_TABLE(to), 2);
     gtk_table_set_col_spacings(GTK_TABLE(to), 4);
     K.os_mode = gtk_combo_box_new_text();
-    const char *om[] = { "Sin overscan", "Constante (mediana)", "Línea por línea", "Polinomio" };
+    const char *om[] = { _("Sin overscan"), _("Constante (mediana)"), _("Línea por línea"), _("Polinomio") };
     for (int i = 0; i < 4; i++) gtk_combo_box_append_text(GTK_COMBO_BOX(K.os_mode), om[i]);
     gtk_combo_box_set_active(GTK_COMBO_BOX(K.os_mode), 0);
-    gtk_widget_set_tooltip_text(K.os_mode, "Cámaras sin bias: el nivel se mide en las columnas (o filas) de overscan de cada imagen");
+    gtk_widget_set_tooltip_text(K.os_mode, _("Cámaras sin bias: el nivel se mide en las columnas (o filas) de overscan de cada imagen"));
     K.os_deg = spin(0, 6, 1, 0, 1);
-    gtk_widget_set_tooltip_text(K.os_deg, "Grado del polinomio ajustado a lo largo de las filas (con rechazo a 3σ)");
-    K.os_hdr = gtk_radio_button_new_with_label(NULL, "Región de la cabecera (BIASSEC)");
-    K.os_man = gtk_radio_button_new_with_label_from_widget(GTK_RADIO_BUTTON(K.os_hdr), "A mano:");
+    gtk_widget_set_tooltip_text(K.os_deg, _("Grado del polinomio ajustado a lo largo de las filas (con rechazo a 3σ)"));
+    K.os_hdr = gtk_radio_button_new_with_label(NULL, _("Región de la cabecera (BIASSEC)"));
+    K.os_man = gtk_radio_button_new_with_label_from_widget(GTK_RADIO_BUTTON(K.os_hdr), _("A mano:"));
     K.os_sec = gtk_entry_new();
     gtk_entry_set_text(GTK_ENTRY(K.os_sec), "[1025:1056,1:1024]");
     gtk_entry_set_width_chars(GTK_ENTRY(K.os_sec), 16);
-    gtk_widget_set_tooltip_text(K.os_sec, "[x1:x2,y1:y2] en píxeles, desde 1, como en IRAF");
-    K.trim = gtk_check_button_new_with_label("Recortar a la zona útil");
+    gtk_widget_set_tooltip_text(K.os_sec, _("[x1:x2,y1:y2] en píxeles, desde 1, como en IRAF"));
+    K.trim = gtk_check_button_new_with_label(_("Recortar a la zona útil"));
     gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(K.trim), TRUE);
-    K.trim_hdr = gtk_check_button_new_with_label("TRIMSEC/DATASEC de la cabecera");
+    K.trim_hdr = gtk_check_button_new_with_label(_("TRIMSEC/DATASEC de la cabecera"));
     gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(K.trim_hdr), TRUE);
-    gtk_widget_set_tooltip_text(K.trim_hdr, "Si no están, se saca la franja de overscan cuando está pegada a un borde");
+    gtk_widget_set_tooltip_text(K.trim_hdr, _("Si no están, se saca la franja de overscan cuando está pegada a un borde"));
     K.trim_sec = gtk_entry_new();
     gtk_entry_set_text(GTK_ENTRY(K.trim_sec), "[1:1024,1:1024]");
     gtk_entry_set_width_chars(GTK_ENTRY(K.trim_sec), 16);
-    gtk_table_attach(GTK_TABLE(to), lab("Overscan"), 0, 1, 0, 1, GTK_FILL, 0, 0, 0);
+    gtk_table_attach(GTK_TABLE(to), lab(_("Overscan")), 0, 1, 0, 1, GTK_FILL, 0, 0, 0);
     gtk_table_attach(GTK_TABLE(to), K.os_mode, 1, 2, 0, 1, GTK_FILL | GTK_EXPAND, 0, 0, 0);
-    gtk_table_attach(GTK_TABLE(to), lab("Grado"), 0, 1, 1, 2, GTK_FILL, 0, 0, 0);
+    gtk_table_attach(GTK_TABLE(to), lab(_("Grado")), 0, 1, 1, 2, GTK_FILL, 0, 0, 0);
     gtk_table_attach(GTK_TABLE(to), K.os_deg, 1, 2, 1, 2, GTK_FILL, 0, 0, 0);
     gtk_table_attach(GTK_TABLE(to), K.os_hdr, 0, 2, 2, 3, GTK_FILL, 0, 0, 0);
     gtk_table_attach(GTK_TABLE(to), K.os_man, 0, 1, 3, 4, GTK_FILL, 0, 0, 0);
     gtk_table_attach(GTK_TABLE(to), K.os_sec, 1, 2, 3, 4, GTK_FILL | GTK_EXPAND, 0, 0, 0);
     gtk_table_attach(GTK_TABLE(to), K.trim, 0, 2, 4, 5, GTK_FILL, 0, 0, 0);
     gtk_table_attach(GTK_TABLE(to), K.trim_hdr, 0, 2, 5, 6, GTK_FILL, 0, 0, 0);
-    gtk_table_attach(GTK_TABLE(to), lab("   o a mano:"), 0, 1, 6, 7, GTK_FILL, 0, 0, 0);
+    gtk_table_attach(GTK_TABLE(to), lab(_("   o a mano:")), 0, 1, 6, 7, GTK_FILL, 0, 0, 0);
     gtk_table_attach(GTK_TABLE(to), K.trim_sec, 1, 2, 6, 7, GTK_FILL | GTK_EXPAND, 0, 0, 0);
     gtk_container_add(GTK_CONTAINER(fo), to);
     gtk_box_pack_start(GTK_BOX(right), fo, FALSE, FALSE, 0);
 
-    GtkWidget *fc = gtk_frame_new("Masters");
+    GtkWidget *fc = gtk_frame_new(_("Masters"));
     GtkWidget *tc = gtk_table_new(5, 2, FALSE);
     gtk_container_set_border_width(GTK_CONTAINER(tc), 4);
     gtk_table_set_row_spacings(GTK_TABLE(tc), 2);
     gtk_table_set_col_spacings(GTK_TABLE(tc), 4);
     K.comb = gtk_combo_box_new_text();
-    gtk_combo_box_append_text(GTK_COMBO_BOX(K.comb), "Mediana");
-    gtk_combo_box_append_text(GTK_COMBO_BOX(K.comb), "Promedio");
-    gtk_combo_box_append_text(GTK_COMBO_BOX(K.comb), "Promedio con sigma-clip");
+    gtk_combo_box_append_text(GTK_COMBO_BOX(K.comb), _("Mediana"));
+    gtk_combo_box_append_text(GTK_COMBO_BOX(K.comb), _("Promedio"));
+    gtk_combo_box_append_text(GTK_COMBO_BOX(K.comb), _("Promedio con sigma-clip"));
     gtk_combo_box_set_active(GTK_COMBO_BOX(K.comb), 0);
     K.kappa = spin(1, 10, 0.1, 1, 3);
-    gtk_widget_set_tooltip_text(K.kappa, "Se descartan los valores a más de κ·σ de la mediana del píxel");
-    K.scale_dark = gtk_check_button_new_with_label("Escalar el dark por el tiempo de exposición");
+    gtk_widget_set_tooltip_text(K.kappa, _("Se descartan los valores a más de κ·σ de la mediana del píxel"));
+    K.scale_dark = gtk_check_button_new_with_label(_("Escalar el dark por el tiempo de exposición"));
     gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(K.scale_dark), TRUE);
-    gtk_widget_set_tooltip_text(K.scale_dark, "Solo es posible si el dark no tiene bias (hay bias u overscan)");
+    gtk_widget_set_tooltip_text(K.scale_dark, _("Solo es posible si el dark no tiene bias (hay bias u overscan)"));
     K.flat_norm = gtk_combo_box_new_text();
     gtk_combo_box_append_text(GTK_COMBO_BOX(K.flat_norm), "mediana");
     gtk_combo_box_append_text(GTK_COMBO_BOX(K.flat_norm), "media");
     gtk_combo_box_set_active(GTK_COMBO_BOX(K.flat_norm), 0);
     K.flat_min = spin(0, 0.9, 0.01, 2, 0.1);
-    gtk_widget_set_tooltip_text(K.flat_min, "Donde el flat normalizado es menor (bordes negros, polvo muy oscuro) la imagen queda sin dato");
-    gtk_table_attach(GTK_TABLE(tc), lab("Combinar"), 0, 1, 0, 1, GTK_FILL, 0, 0, 0);
+    gtk_widget_set_tooltip_text(K.flat_min, _("Donde el flat normalizado es menor (bordes negros, polvo muy oscuro) la imagen queda sin dato"));
+    gtk_table_attach(GTK_TABLE(tc), lab(_("Combinar")), 0, 1, 0, 1, GTK_FILL, 0, 0, 0);
     gtk_table_attach(GTK_TABLE(tc), K.comb, 1, 2, 0, 1, GTK_FILL | GTK_EXPAND, 0, 0, 0);
-    gtk_table_attach(GTK_TABLE(tc), lab("κ (sigma)"), 0, 1, 1, 2, GTK_FILL, 0, 0, 0);
+    gtk_table_attach(GTK_TABLE(tc), lab(_("κ (sigma)")), 0, 1, 1, 2, GTK_FILL, 0, 0, 0);
     gtk_table_attach(GTK_TABLE(tc), K.kappa, 1, 2, 1, 2, GTK_FILL, 0, 0, 0);
     gtk_table_attach(GTK_TABLE(tc), K.scale_dark, 0, 2, 2, 3, GTK_FILL, 0, 0, 0);
-    gtk_table_attach(GTK_TABLE(tc), lab("Normalizar flats por"), 0, 1, 3, 4, GTK_FILL, 0, 0, 0);
+    gtk_table_attach(GTK_TABLE(tc), lab(_("Normalizar flats por")), 0, 1, 3, 4, GTK_FILL, 0, 0, 0);
     gtk_table_attach(GTK_TABLE(tc), K.flat_norm, 1, 2, 3, 4, GTK_FILL, 0, 0, 0);
-    gtk_table_attach(GTK_TABLE(tc), lab("Flat mínimo"), 0, 1, 4, 5, GTK_FILL, 0, 0, 0);
+    gtk_table_attach(GTK_TABLE(tc), lab(_("Flat mínimo")), 0, 1, 4, 5, GTK_FILL, 0, 0, 0);
     gtk_table_attach(GTK_TABLE(tc), K.flat_min, 1, 2, 4, 5, GTK_FILL, 0, 0, 0);
     gtk_container_add(GTK_CONTAINER(fc), tc);
     gtk_box_pack_start(GTK_BOX(right), fc, FALSE, FALSE, 0);
 
     GtkWidget *eq = gtk_label_new(NULL);
-    gtk_label_set_markup(GTK_LABEL(eq), "<small>Calibrada = (L − B − D·t<sub>L</sub>/t<sub>D</sub>) / F\n"
+    gtk_label_set_markup(GTK_LABEL(eq), _("<small>Calibrada = (L − B − D·t<sub>L</sub>/t<sub>D</sub>) / F\n"
                                         "B: master bias · D: master dark sin bias · F: master flat normalizado a 1\n"
-                                        "Sin bias ni overscan: (L − D) / F, con D de la misma exposición</small>");
+                                        "Sin bias ni overscan: (L − D) / F, con D de la misma exposición</small>"));
     gtk_misc_set_alignment(GTK_MISC(eq), 0, 0.5);
     gtk_label_set_line_wrap(GTK_LABEL(eq), TRUE);
     gtk_widget_set_size_request(eq, 320, -1);
     gtk_box_pack_start(GTK_BOX(right), eq, FALSE, FALSE, 2);
 
     GtkWidget *bm = gtk_hbox_new(TRUE, 3);
-    GtkWidget *mk = gtk_button_new_with_label("Crear masters");
-    GtkWidget *sh = gtk_button_new_with_label("Ver masters");
-    gtk_widget_set_tooltip_text(sh, "Abrir los masters en ventanas (para revisarlos o guardarlos)");
+    GtkWidget *mk = gtk_button_new_with_label(_("Crear masters"));
+    GtkWidget *sh = gtk_button_new_with_label(_("Ver masters"));
+    gtk_widget_set_tooltip_text(sh, _("Abrir los masters en ventanas (para revisarlos o guardarlos)"));
     g_signal_connect(mk, "clicked", G_CALLBACK(on_masters), NULL);
     g_signal_connect(sh, "clicked", G_CALLBACK(on_show_masters), NULL);
     gtk_box_pack_start(GTK_BOX(bm), mk, TRUE, TRUE, 0);
     gtk_box_pack_start(GTK_BOX(bm), sh, TRUE, TRUE, 0);
     gtk_box_pack_start(GTK_BOX(right), bm, FALSE, FALSE, 0);
-    GtkWidget *ca = gtk_button_new_with_label("Calibrar la imagen activa");
-    GtkWidget *call = gtk_button_new_with_label("Calibrar todas las Light");
-    gtk_widget_set_tooltip_text(call, "Las de la pestaña Light: de la sesión o archivos del disco");
+    GtkWidget *ca = gtk_button_new_with_label(_("Calibrar la imagen activa"));
+    GtkWidget *call = gtk_button_new_with_label(_("Calibrar todas las Light"));
+    gtk_widget_set_tooltip_text(call, _("Las de la pestaña Light: de la sesión o archivos del disco"));
     g_signal_connect(ca, "clicked", G_CALLBACK(on_calib_active), NULL);
     g_signal_connect(call, "clicked", G_CALLBACK(on_calib_all), NULL);
     gtk_box_pack_start(GTK_BOX(right), ca, FALSE, FALSE, 0);
@@ -725,7 +727,7 @@ static void build(void)
     GtkWidget *pb = gtk_hbox_new(FALSE, 4);
     gtk_container_set_border_width(GTK_CONTAINER(pb), 4);
     K.progress = gtk_progress_bar_new();
-    K.cancel = gtk_button_new_with_label("Cancelar");
+    K.cancel = gtk_button_new_with_label(_("Cancelar"));
     g_signal_connect(K.cancel, "clicked", G_CALLBACK(on_cancel), NULL);
     GtkWidget *close = gtk_button_new_from_stock(GTK_STOCK_CLOSE);
     g_signal_connect_swapped(close, "clicked", G_CALLBACK(gtk_widget_hide), K.win);
@@ -746,10 +748,10 @@ static void build(void)
     gtk_widget_show_all(outer);
     gtk_widget_set_sensitive(K.cancel, FALSE);
     on_changed(NULL, NULL);
-    say("1. Cargá bias, dark y flat (de la sesión o del disco) en sus pestañas.\n"
+    say(_("1. Cargá bias, dark y flat (de la sesión o del disco) en sus pestañas.\n"
         "2. Si tu cámara no tiene bias, elegí un modo de overscan.\n"
         "3. «Calibrar la imagen activa» o, en la pestaña Light, «Calibrar todas las Light».\n"
-        "Los masters se arman solos si faltan o si cambió algo.");
+        "Los masters se arman solos si faltan o si cambió algo."));
 }
 
 void pm_calib_window(void)
@@ -760,7 +762,7 @@ void pm_calib_window(void)
     for (GList *l = A.docs; l; l = l->next)
         if (pm_header_find(((PmDoc *)l->data)->img->hdr, "BIASSEC") >= 0 &&
             gtk_combo_box_get_active(GTK_COMBO_BOX(K.os_mode)) == 0) {
-            say("Las imágenes traen BIASSEC en la cabecera: se puede usar el overscan.");
+            say(_("Las imágenes traen BIASSEC en la cabecera: se puede usar el overscan."));
             break;
         }
     for (int k = 0; k < K_N; k++)

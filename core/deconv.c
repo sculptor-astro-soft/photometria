@@ -2,6 +2,7 @@
  * Copyright (C) 2026 Sculptor Astro Soft. GPL v3 o posterior. */
 #include "deconv.h"
 #include "stats.h"
+#include "gettext.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -93,14 +94,14 @@ PmImage *pm_richardson_lucy(const PmImage *src, const PmDeconvParams *p, PmDecon
     if (R > 64) R = 64;
     int pw = 2 * R + 1;
     double *psf = calloc((size_t)pw * pw, sizeof(double));
-    if (!psf) { snprintf(msg, len, "sin memoria"); return NULL; }
+    if (!psf) { snprintf(msg, len, _("sin memoria")); return NULL; }
     double sum = 0;
     int c0 = src->nchan == 3 ? 1 : 0;
     if (p->psf == PM_PSF_STAR) {
         /* La estrella, menos su fondo (mediana del borde de la caja), normalizada. */
         const float *pl = pm_plane(src, c0);
         int cx = (int)floor(p->sx), cy = (int)floor(p->sy);
-        if (cx - R < 0 || cy - R < 0 || cx + R >= W || cy + R >= H) { free(psf); snprintf(msg, len, "la estrella está muy cerca del borde"); return NULL; }
+        if (cx - R < 0 || cy - R < 0 || cx + R >= W || cy + R >= H) { free(psf); snprintf(msg, len, _("la estrella está muy cerca del borde")); return NULL; }
         float *edge = malloc(sizeof(float) * 4 * (size_t)pw);
         int ne = 0;
         for (int k = -R; k <= R; k++) {
@@ -129,18 +130,18 @@ PmImage *pm_richardson_lucy(const PmImage *src, const PmDeconvParams *p, PmDecon
                 sum += v;
             }
     }
-    if (!(sum > 0)) { free(psf); snprintf(msg, len, "la PSF quedó vacía"); return NULL; }
+    if (!(sum > 0)) { free(psf); snprintf(msg, len, _("la PSF quedó vacía")); return NULL; }
     for (int i = 0; i < pw * pw; i++) psf[i] /= sum;
 
     int nx = pow2(W + 2 * R), ny = pow2(H + 2 * R);
     size_t N = (size_t)nx * ny;
-    if (N > (size_t)8192 * 8192) { free(psf); snprintf(msg, len, "la imagen es demasiado grande"); return NULL; }
+    if (N > (size_t)8192 * 8192) { free(psf); snprintf(msg, len, _("la imagen es demasiado grande")); return NULL; }
     float *P = calloc(2 * N, sizeof(float)), *U = malloc(sizeof(float) * 2 * N), *T = malloc(sizeof(float) * 2 * N);
     float *D = malloc(sizeof(float) * N), *u = malloc(sizeof(float) * N);
     PmImage *out = pm_image_new(W, H, src->nchan);
     if (!P || !U || !T || !D || !u || !out) {
         free(P); free(U); free(T); free(D); free(u); free(psf); pm_image_free(out);
-        snprintf(msg, len, "sin memoria (%zu MB)", 20 * N / 1048576);
+        snprintf(msg, len, _("sin memoria (%zu MB)"), 20 * N / 1048576);
         return NULL;
     }
     pm_header_free(out->hdr);

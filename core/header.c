@@ -1,6 +1,7 @@
 /* Photometria — tarjetas de cabecera FITS.
  * Copyright (C) 2026 Sculptor Astro Soft. GPL v3 o posterior. */
 #include "header.h"
+#include "gettext.h"
 
 #include <ctype.h>
 #include <math.h>
@@ -11,7 +12,7 @@
 static void *xrealloc(void *p, size_t n)
 {
     void *q = realloc(p, n);
-    if (!q) { fprintf(stderr, "photometria: sin memoria\n"); abort(); }
+    if (!q) { fprintf(stderr, _("photometria: sin memoria\n")); abort(); }
     return q;
 }
 

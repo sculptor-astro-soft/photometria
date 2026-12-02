@@ -5,6 +5,7 @@
 #include "../core/contour.h"
 #include "../core/load.h"
 #include "../core/filter.h"
+#include "i18n.h"
 
 #include <math.h>
 #include <string.h>
@@ -114,7 +115,7 @@ static void shapes(char *out, size_t len)
     PmImage *img = I.src->doc->img;
     double sc = pm_arcsec_per_px(img, NULL);
     size_t n = 0;
-    n += snprintf(out + n, len - n, "%-4s %10s %8s %9s %6s %6s\n", "", "sobre fondo", "área px", sc > 0 ? "r_eq ″" : "r_eq px", "e", "AP°");
+    n += snprintf(out + n, len - n, "%-4s %10s %8s %9s %6s %6s\n", "", _("sobre fondo"), _("área px"), sc > 0 ? _("r_eq ″") : _("r_eq px"), "e", "AP°");
     for (int l = I.nl - 1; l >= 0 && n < len; l--) {
         double s = 0, sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0;
         int a = 0;
@@ -184,10 +185,10 @@ static void recompute(void)
     char sh[2400], t[3000];
     sh[0] = '\0';
     if (I.nl) shapes(sh, sizeof sh);
-    snprintf(t, sizeof t, "%s · centro (%.2f, %.2f) · fondo %.6g ± %.4g · %d niveles %s desde %.1f σ\n%s",
+    snprintf(t, sizeof t, _("%s · centro (%.2f, %.2f) · fondo %.6g ± %.4g · %d niveles %s desde %.1f σ\n%s"),
              pm_image_name(img), I.cx + 0.5, I.cy + 0.5, I.bg, I.sig, I.nl,
-             gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(I.logc)) ? "logarítmicos" : "lineales",
-             gtk_spin_button_get_value(GTK_SPIN_BUTTON(I.kmin)), I.nl ? sh : "No hay señal por encima del umbral.");
+             gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(I.logc)) ? _("logarítmicos") : "lineales",
+             gtk_spin_button_get_value(GTK_SPIN_BUTTON(I.kmin)), I.nl ? sh : _("No hay señal por encima del umbral."));
     gtk_label_set_text(GTK_LABEL(I.info), t);
     gtk_widget_queue_draw(I.area);
 }
@@ -196,7 +197,7 @@ static void on_change(GtkWidget *w, gpointer d) { recompute(); }
 
 static void on_png(GtkButton *b, gpointer d)
 {
-    GtkWidget *fc = gtk_file_chooser_dialog_new("Guardar las isofotas (PNG)", GTK_WINDOW(I.win), GTK_FILE_CHOOSER_ACTION_SAVE,
+    GtkWidget *fc = gtk_file_chooser_dialog_new(_("Guardar las isofotas (PNG)"), GTK_WINDOW(I.win), GTK_FILE_CHOOSER_ACTION_SAVE,
         GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL, GTK_STOCK_SAVE, GTK_RESPONSE_ACCEPT, NULL);
     gtk_file_chooser_set_do_overwrite_confirmation(GTK_FILE_CHOOSER(fc), TRUE);
     gtk_file_chooser_set_current_name(GTK_FILE_CHOOSER(fc), "isofotas.png");
@@ -207,8 +208,8 @@ static void on_png(GtkButton *b, gpointer d)
         cairo_t *cr = cairo_create(s);
         draw(cr, 800, 800);
         cairo_destroy(cr);
-        if (cairo_surface_write_to_png(s, p) != CAIRO_STATUS_SUCCESS) pm_message(GTK_MESSAGE_ERROR, "No se pudo escribir «%s».", p);
-        else pm_status(1, "Isofotas guardadas en %s", p);
+        if (cairo_surface_write_to_png(s, p) != CAIRO_STATUS_SUCCESS) pm_message(GTK_MESSAGE_ERROR, _("No se pudo escribir «%s»."), p);
+        else pm_status(1, _("Isofotas guardadas en %s"), p);
         cairo_surface_destroy(s);
         g_free(p);
     }
@@ -230,7 +231,7 @@ static GtkWidget *spin(GtkWidget *box, const char *l, double lo, double hi, doub
 static void build(void)
 {
     I.win = gtk_window_new(GTK_WINDOW_TOPLEVEL);
-    gtk_window_set_title(GTK_WINDOW(I.win), "Isofotas — Photometria");
+    gtk_window_set_title(GTK_WINDOW(I.win), _("Isofotas — Photometria"));
     gtk_window_set_transient_for(GTK_WINDOW(I.win), GTK_WINDOW(A.window));
     gtk_window_set_destroy_with_parent(GTK_WINDOW(I.win), TRUE);
     gtk_window_set_default_size(GTK_WINDOW(I.win), 560, 720);
@@ -243,20 +244,20 @@ static void build(void)
     g_signal_connect(I.area, "expose-event", G_CALLBACK(on_expose), NULL);
     gtk_box_pack_start(GTK_BOX(vb), I.area, TRUE, TRUE, 0);
     GtkWidget *hb = gtk_hbox_new(FALSE, 3);
-    I.size = spin(hb, "Caja", 9, 401, 2, 41, 0, "Lado de la región en píxeles");
-    I.nlev = spin(hb, "Niveles", 2, MAXLEV, 1, 8, 0, NULL);
-    I.kmin = spin(hb, "Desde σ", 1, 100, 0.5, 3, 1, "Nivel más bajo, en σ del fondo");
-    I.smooth = spin(hb, "Suav.", 0, 10, 0.5, 0, 1, "Suavizado gaussiano σ en px antes de trazar (solo las curvas)");
-    I.logc = gtk_check_button_new_with_label("Log");
-    gtk_widget_set_tooltip_text(I.logc, "Niveles igualmente espaciados en magnitudes");
+    I.size = spin(hb, _("Caja"), 9, 401, 2, 41, 0, _("Lado de la región en píxeles"));
+    I.nlev = spin(hb, _("Niveles"), 2, MAXLEV, 1, 8, 0, NULL);
+    I.kmin = spin(hb, _("Desde σ"), 1, 100, 0.5, 3, 1, _("Nivel más bajo, en σ del fondo"));
+    I.smooth = spin(hb, _("Suav."), 0, 10, 0.5, 0, 1, _("Suavizado gaussiano σ en px antes de trazar (solo las curvas)"));
+    I.logc = gtk_check_button_new_with_label(_("Log"));
+    gtk_widget_set_tooltip_text(I.logc, _("Niveles igualmente espaciados en magnitudes"));
     gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(I.logc), TRUE);
     g_signal_connect(I.logc, "toggled", G_CALLBACK(on_change), NULL);
     gtk_box_pack_start(GTK_BOX(hb), I.logc, FALSE, FALSE, 2);
-    I.fill = gtk_check_button_new_with_label("Bandas");
-    gtk_widget_set_tooltip_text(I.fill, "Rellenar entre isofotas con colores");
+    I.fill = gtk_check_button_new_with_label(_("Bandas"));
+    gtk_widget_set_tooltip_text(I.fill, _("Rellenar entre isofotas con colores"));
     g_signal_connect(I.fill, "toggled", G_CALLBACK(on_change), NULL);
     gtk_box_pack_start(GTK_BOX(hb), I.fill, FALSE, FALSE, 2);
-    GtkWidget *png = gtk_button_new_with_label("PNG…");
+    GtkWidget *png = gtk_button_new_with_label(_("PNG…"));
     g_signal_connect(png, "clicked", G_CALLBACK(on_png), NULL);
     gtk_box_pack_end(GTK_BOX(hb), png, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(vb), hb, FALSE, FALSE, 0);
@@ -286,11 +287,11 @@ void pm_isophote_show(PmWin *w, double x, double y)
 void pm_isophote_overlay_dialog(void)
 {
     PmWin *w = A.active;
-    if (!w) { pm_message(GTK_MESSAGE_INFO, "Abrí una imagen."); return; }
+    if (!w) { pm_message(GTK_MESSAGE_INFO, _("Abrí una imagen.")); return; }
     static int n = 10, lg = 1;
     static double kmin = 3, smooth = 1;
-    GtkWidget *dlg = gtk_dialog_new_with_buttons("Isofotas sobre la imagen", GTK_WINDOW(A.window), GTK_DIALOG_MODAL | GTK_DIALOG_DESTROY_WITH_PARENT,
-        "Quitar", 1, GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL, "Dibujar", GTK_RESPONSE_OK, NULL);
+    GtkWidget *dlg = gtk_dialog_new_with_buttons(_("Isofotas sobre la imagen"), GTK_WINDOW(A.window), GTK_DIALOG_MODAL | GTK_DIALOG_DESTROY_WITH_PARENT,
+        _("Quitar"), 1, GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL, _("Dibujar"), GTK_RESPONSE_OK, NULL);
     gtk_dialog_set_default_response(GTK_DIALOG(dlg), GTK_RESPONSE_OK);
     GtkWidget *t = gtk_table_new(4, 2, FALSE);
     gtk_container_set_border_width(GTK_CONTAINER(t), 6);
@@ -298,17 +299,17 @@ void pm_isophote_overlay_dialog(void)
     GtkWidget *ss = gtk_spin_button_new_with_range(0, 20, 0.5);
     gtk_spin_button_set_digits(GTK_SPIN_BUTTON(ss), 1);
     gtk_spin_button_set_value(GTK_SPIN_BUTTON(ss), smooth);
-    gtk_widget_set_tooltip_text(ss, "Gaussiana antes de trazar: las isofotas débiles quedan limpias (0 = sin suavizar)");
-    gtk_table_attach(GTK_TABLE(t), gtk_label_new("Suavizado σ (px)"), 0, 1, 3, 4, GTK_FILL, 0, 4, 2);
+    gtk_widget_set_tooltip_text(ss, _("Gaussiana antes de trazar: las isofotas débiles quedan limpias (0 = sin suavizar)"));
+    gtk_table_attach(GTK_TABLE(t), gtk_label_new(_("Suavizado σ (px)")), 0, 1, 3, 4, GTK_FILL, 0, 4, 2);
     gtk_table_attach(GTK_TABLE(t), ss, 1, 2, 3, 4, GTK_FILL, 0, 4, 2);
     gtk_spin_button_set_value(GTK_SPIN_BUTTON(sn), n);
     gtk_spin_button_set_value(GTK_SPIN_BUTTON(sk), kmin);
     gtk_spin_button_set_digits(GTK_SPIN_BUTTON(sk), 1);
-    GtkWidget *cl = gtk_check_button_new_with_label("Niveles logarítmicos (igual paso en magnitudes)");
+    GtkWidget *cl = gtk_check_button_new_with_label(_("Niveles logarítmicos (igual paso en magnitudes)"));
     gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(cl), lg);
-    gtk_table_attach(GTK_TABLE(t), gtk_label_new("Niveles"), 0, 1, 0, 1, GTK_FILL, 0, 4, 2);
+    gtk_table_attach(GTK_TABLE(t), gtk_label_new(_("Niveles")), 0, 1, 0, 1, GTK_FILL, 0, 4, 2);
     gtk_table_attach(GTK_TABLE(t), sn, 1, 2, 0, 1, GTK_FILL, 0, 4, 2);
-    gtk_table_attach(GTK_TABLE(t), gtk_label_new("El más bajo (σ del fondo)"), 0, 1, 1, 2, GTK_FILL, 0, 4, 2);
+    gtk_table_attach(GTK_TABLE(t), gtk_label_new(_("El más bajo (σ del fondo)")), 0, 1, 1, 2, GTK_FILL, 0, 4, 2);
     gtk_table_attach(GTK_TABLE(t), sk, 1, 2, 1, 2, GTK_FILL, 0, 4, 2);
     gtk_table_attach(GTK_TABLE(t), cl, 0, 2, 2, 3, GTK_FILL, 0, 4, 2);
     gtk_box_pack_start(GTK_BOX(GTK_DIALOG(dlg)->vbox), t, FALSE, FALSE, 0);
@@ -333,7 +334,7 @@ void pm_isophote_overlay_dialog(void)
         pm_stats_image(img, c, &st);
         double lev[MAXLEV];
         int nl = pm_contour_levels(st.bg, st.bg_sigma, st.max, kmin, n, lg, lev);
-        if (!nl) { pm_message(GTK_MESSAGE_INFO, "No hay señal por encima de %.1f σ.", kmin); return; }
+        if (!nl) { pm_message(GTK_MESSAGE_INFO, _("No hay señal por encima de %.1f σ."), kmin); return; }
         PmContours *ct = g_new0(PmContours, 1);
         GdkCursor *cur = gdk_cursor_new(GDK_WATCH);
         gdk_window_set_cursor(A.window->window, cur);
@@ -353,7 +354,7 @@ void pm_isophote_overlay_dialog(void)
         gdk_window_set_cursor(A.window->window, NULL);
         w->iso = ct;
         w->iso_nl = nl;
-        pm_status(1, "Isofotas: %d niveles desde %.1f σ, suavizado %.1f px (%d segmentos). Mayús+O para quitarlas.", nl, kmin, smooth, ct->n);
+        pm_status(1, _("Isofotas: %d niveles desde %.1f σ, suavizado %.1f px (%d segmentos). Mayús+O para quitarlas."), nl, kmin, smooth, ct->n);
     }
     for (GList *l = A.wins; l; l = l->next) gtk_widget_queue_draw(((PmWin *)l->data)->area);
 }

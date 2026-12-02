@@ -4,6 +4,7 @@
 #include "phot.h"
 #include "profile.h"
 #include "stats.h"
+#include "gettext.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -359,24 +360,24 @@ PmImage *pm_resample(const PmImage *src, const PmXform *t, int w, int h, int bic
 
 const char *pm_combine_name(PmCombine m)
 {
-    static const char *const n[] = { "Media", "Mediana", "Suma", "Sigma-clip (media con rechazo)" };
+    static const char *const n[] = { N_("Media"), N_("Mediana"), N_("Suma"), N_("Sigma-clip (media con rechazo)") };
     return (m >= 0 && m < PM_COMB_COUNT) ? n[m] : "?";
 }
 
 PmImage *pm_combine(PmImage *const *imgs, int n, PmCombine m, double kappa, char *msg, size_t len)
 {
     if (msg && len) msg[0] = '\0';
-    if (n < 1) { snprintf(msg, len, "no hay imágenes"); return NULL; }
+    if (n < 1) { snprintf(msg, len, _("no hay imágenes")); return NULL; }
     int w = imgs[0]->w, h = imgs[0]->h, nc = imgs[0]->nchan;
     for (int i = 1; i < n; i++)
         if (imgs[i]->w != w || imgs[i]->h != h || imgs[i]->nchan != nc) {
-            snprintf(msg, len, "las imágenes tienen que tener el mismo tamaño y canales (%s es distinta)",
+            snprintf(msg, len, _("las imágenes tienen que tener el mismo tamaño y canales (%s es distinta)"),
                      pm_image_name(imgs[i]));
             return NULL;
         }
     PmImage *out = pm_image_new(w, h, nc);
     float *buf = malloc(sizeof(float) * (size_t)n);
-    if (!out || !buf) { pm_image_free(out); free(buf); snprintf(msg, len, "sin memoria"); return NULL; }
+    if (!out || !buf) { pm_image_free(out); free(buf); snprintf(msg, len, _("sin memoria")); return NULL; }
     pm_header_free(out->hdr);
     out->hdr = pm_header_copy(imgs[0]->hdr);
     out->src_bitpix = -32;

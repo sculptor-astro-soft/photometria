@@ -4,6 +4,7 @@
 #include "align.h"
 #include "phot.h"
 #include "stats.h"
+#include "gettext.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -23,9 +24,9 @@ void pm_seeing_defaults(PmSeeingParams *p)
 
 const char *pm_seeing_reason(int s)
 {
-    static const char *const n[] = { "usada", "saturada", "SNR baja", "borde", "vecina cerca",
-                                     "alargada", "ajuste malo", "FWHM atípico", "sobrante" };
-    return (s >= 0 && s <= PM_SEE_EXTRA) ? n[s] : "?";
+    static const char *const n[] = { N_("usada"), N_("saturada"), N_("SNR baja"), N_("borde"), N_("vecina cerca"),
+                                     N_("alargada"), N_("ajuste malo"), N_("FWHM atípico"), N_("sobrante") };
+    return (s >= 0 && s <= PM_SEE_EXTRA) ? _(n[s]) : "?";
 }
 
 void pm_seeing_free(PmSeeingResult *r)
@@ -58,7 +59,7 @@ int pm_seeing_measure(const PmImage *img, int c, const PmSeeingParams *p, PmSeei
     int nd = pm_detect_stars(img, c, 5, det, maxdet);
     r->n_detected = nd;
     if (nd < 1) {
-        snprintf(msg, len, "no se detectaron estrellas");
+        snprintf(msg, len, _("no se detectaron estrellas"));
         free(det);
         return -1;
     }
@@ -184,8 +185,8 @@ int pm_seeing_measure(const PmImage *img, int c, const PmSeeingParams *p, PmSeei
         r->fwhm_gauss_stack = r->gfit.ok ? r->gfit.fwhm : NAN;
     } else {
         r->fwhm_stack = r->fwhm_median = r->fwhm_mean = r->fwhm_sd = NAN;
-        snprintf(msg, len, "ninguna estrella pasó los filtros (detectadas %d: %d saturadas, %d con SNR baja, "
-                 "%d con vecinas cerca, %d alargadas, %d en el borde)", nd, r->count[PM_SEE_SATURATED],
+        snprintf(msg, len, _("ninguna estrella pasó los filtros (detectadas %d: %d saturadas, %d con SNR baja, "
+                 "%d con vecinas cerca, %d alargadas, %d en el borde)"), nd, r->count[PM_SEE_SATURATED],
                  r->count[PM_SEE_LOWSNR], r->count[PM_SEE_CROWDED], r->count[PM_SEE_ELONGATED], r->count[PM_SEE_EDGE]);
     }
     free(el);

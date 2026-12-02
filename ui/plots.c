@@ -5,6 +5,7 @@
 #include "plot.h"
 #include "../core/load.h"
 #include "../core/profile.h"
+#include "i18n.h"
 
 #include <math.h>
 #include <stdlib.h>
@@ -66,7 +67,7 @@ static void cut_width(GtkSpinButton *s, gpointer d) { if (C.src && g_list_find(A
 
 static void cut_build(void)
 {
-    C.win = tool_window("Corte de intensidad — Photometria", 620, 400);
+    C.win = tool_window(_("Corte de intensidad — Photometria"), 620, 400);
     GtkWidget *vb = gtk_vbox_new(FALSE, 4);
     gtk_container_set_border_width(GTK_CONTAINER(vb), 4);
     gtk_container_add(GTK_CONTAINER(C.win), vb);
@@ -75,17 +76,17 @@ static void cut_build(void)
     C.info = small_label();
     gtk_box_pack_start(GTK_BOX(vb), C.info, FALSE, FALSE, 0);
     GtkWidget *hb = gtk_hbox_new(FALSE, 6);
-    gtk_box_pack_start(GTK_BOX(hb), gtk_label_new("Ancho"), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(hb), gtk_label_new(_("Ancho")), FALSE, FALSE, 0);
     C.width = gtk_spin_button_new_with_range(1, 99, 2);
-    gtk_widget_set_tooltip_text(C.width, "Píxeles promediados en dirección perpendicular a la línea");
+    gtk_widget_set_tooltip_text(C.width, _("Píxeles promediados en dirección perpendicular a la línea"));
     g_signal_connect(C.width, "value-changed", G_CALLBACK(cut_width), NULL);
     gtk_box_pack_start(GTK_BOX(hb), C.width, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(hb), gtk_label_new("px"), FALSE, FALSE, 0);
-    GtkWidget *ex = gtk_button_new_with_label("Exportar…");
-    gtk_widget_set_tooltip_text(ex, "Guardar el gráfico como PNG o los datos como CSV");
+    GtkWidget *ex = gtk_button_new_with_label(_("Exportar…"));
+    gtk_widget_set_tooltip_text(ex, _("Guardar el gráfico como PNG o los datos como CSV"));
     g_signal_connect(ex, "clicked", G_CALLBACK(cut_export), NULL);
     gtk_box_pack_end(GTK_BOX(hb), ex, FALSE, FALSE, 0);
-    GtkWidget *hint = gtk_label_new("Arrastrá los extremos o la línea con el botón izquierdo para moverla");
+    GtkWidget *hint = gtk_label_new(_("Arrastrá los extremos o la línea con el botón izquierdo para moverla"));
     gtk_box_pack_start(GTK_BOX(hb), hint, TRUE, TRUE, 0);
     gtk_box_pack_start(GTK_BOX(vb), hb, FALSE, FALSE, 0);
     gtk_widget_show_all(vb);
@@ -119,13 +120,13 @@ void pm_cut_update(PmWin *w)
         if (img->nchan == 3) pm_plot_set(C.plot, c, d, v, n, PM_PLOT_LINE, col[c][0], col[c][1], col[c][2], c == 0 ? "R" : c == 1 ? "G" : "B");
         else pm_plot_set(C.plot, 0, d, v, n, PM_PLOT_LINE, 0.1, 0.1, 0.5, NULL);
     }
-    pm_plot_labels(C.plot, scale > 0 ? "distancia (″)" : "distancia (px)", "valor (ADU)");
+    pm_plot_labels(C.plot, scale > 0 ? _("distancia (″)") : _("distancia (px)"), _("valor (ADU)"));
     pm_plot_redraw(C.plot);
     char ls[64], t[512];
     pm_fmt_length(ls, sizeof ls, len, img);
     double ang = atan2(w->ly1 - w->ly0, w->lx1 - w->lx0) * 180 / M_PI;
-    snprintf(t, sizeof t, "%s\nDe (%.1f, %.1f) a (%.1f, %.1f) · largo %s · ángulo %.1f°\n"
-             "Mín %.6g · máx %.6g · media %.6g",
+    snprintf(t, sizeof t, _("%s\nDe (%.1f, %.1f) a (%.1f, %.1f) · largo %s · ángulo %.1f°\n"
+             "Mín %.6g · máx %.6g · media %.6g"),
              pm_image_name(img), w->lx0 + 0.5, w->ly0 + 0.5, w->lx1 + 0.5, w->ly1 + 0.5, ls, ang,
              vmin, vmax, cnt ? sum / cnt : NAN);
     gtk_label_set_text(GTK_LABEL(C.info), t);
@@ -151,7 +152,7 @@ static void radial_redo(GtkSpinButton *s, gpointer d) { if (R.src && g_list_find
 
 static void radial_build(void)
 {
-    R.win = tool_window("Perfil radial — Photometria", 620, 440);
+    R.win = tool_window(_("Perfil radial — Photometria"), 620, 440);
     GtkWidget *vb = gtk_vbox_new(FALSE, 4);
     gtk_container_set_border_width(GTK_CONTAINER(vb), 4);
     gtk_container_add(GTK_CONTAINER(R.win), vb);
@@ -160,13 +161,13 @@ static void radial_build(void)
     R.info = small_label();
     gtk_box_pack_start(GTK_BOX(vb), R.info, FALSE, FALSE, 0);
     GtkWidget *hb = gtk_hbox_new(FALSE, 6);
-    gtk_box_pack_start(GTK_BOX(hb), gtk_label_new("Radio máximo"), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(hb), gtk_label_new(_("Radio máximo")), FALSE, FALSE, 0);
     R.rmax = gtk_spin_button_new_with_range(3, 300, 1);
     gtk_spin_button_set_value(GTK_SPIN_BUTTON(R.rmax), 15);
     g_signal_connect(R.rmax, "value-changed", G_CALLBACK(radial_redo), NULL);
     gtk_box_pack_start(GTK_BOX(hb), R.rmax, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(hb), gtk_label_new("px"), FALSE, FALSE, 0);
-    GtkWidget *ex = gtk_button_new_with_label("Exportar…");
+    GtkWidget *ex = gtk_button_new_with_label(_("Exportar…"));
     g_signal_connect(ex, "clicked", G_CALLBACK(radial_export), NULL);
     gtk_box_pack_end(GTK_BOX(hb), ex, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(vb), hb, FALSE, FALSE, 0);
@@ -197,7 +198,7 @@ void pm_radial_show(PmWin *w, double x, double y)
     double *rs = g_new(double, maxn);
     for (int i = 0; i < n; i++) rs[i] = r[i] * k;
     pm_plot_clear(R.plot);
-    pm_plot_set(R.plot, 0, rs, v, n, PM_PLOT_POINTS, 0.2, 0.2, 0.2, "píxeles");
+    pm_plot_set(R.plot, 0, rs, v, n, PM_PLOT_POINTS, 0.2, 0.2, 0.2, _("píxeles"));
     double mx[201], my[201], gy[201];
     for (int i = 0; i <= 200; i++) {
         double rr = rmax * i / 200.0;
@@ -207,20 +208,20 @@ void pm_radial_show(PmWin *w, double x, double y)
     }
     if (fm.ok) pm_plot_set(R.plot, 1, mx, my, 201, PM_PLOT_LINE, 0.85, 0.15, 0.1, "Moffat");
     if (fg.ok) pm_plot_set(R.plot, 2, mx, gy, 201, PM_PLOT_LINE, 0.1, 0.35, 0.9, "Gauss");
-    pm_plot_labels(R.plot, s > 0 ? "radio (″)" : "radio (px)", "valor (ADU)");
+    pm_plot_labels(R.plot, s > 0 ? _("radio (″)") : _("radio (px)"), _("valor (ADU)"));
     pm_plot_redraw(R.plot);
 
     char t[700], fwm[64] = "—", fwg[64] = "—";
     if (fm.ok) pm_fmt_length(fwm, sizeof fwm, fm.fwhm, img);
     if (fg.ok) pm_fmt_length(fwg, sizeof fwg, fg.fwhm, img);
     snprintf(t, sizeof t,
-             "%s · centro (%.2f, %.2f)%s\n"
+             _("%s · centro (%.2f, %.2f)%s\n"
              "Moffat: FWHM %s · β = %.2f · pico %.6g · fondo %.6g · rms %.3g\n"
              "Gauss:  FWHM %s · pico %.6g · rms %.3g\n"
-             "Fondo del anillo: %.6g ± %.4g (%d px)%s",
-             pm_image_name(img), cx + 0.5, cy + 0.5, ok ? "" : " (sin centrar)",
+             "Fondo del anillo: %.6g ± %.4g (%d px)%s"),
+             pm_image_name(img), cx + 0.5, cy + 0.5, ok ? "" : _(" (sin centrar)"),
              fwm, fm.beta, fm.amp, fm.sky, fm.rms, fwg, fg.amp, fg.rms,
-             sky, sig, ns, s > 0 ? "" : "\nPara ver segundos de arco: Analizar → Telescopio, cámara y escala");
+             sky, sig, ns, s > 0 ? "" : _("\nPara ver segundos de arco: Analizar → Telescopio, cámara y escala"));
     gtk_label_set_text(GTK_LABEL(R.info), t);
     pm_log("radial", "file=%s x=%.3f y=%.3f fwhm_moffat=%.3f beta=%.3f fwhm_gauss=%.3f escala=%.4f",
            img->path ? img->path : "-", cx + 0.5, cy + 0.5, fm.fwhm, fm.beta, fg.fwhm, s);
@@ -392,7 +393,7 @@ static void surface_changed(GtkWidget *w, gpointer d)
 
 static void surface_export(GtkButton *b, gpointer d)
 {
-    GtkWidget *fc = gtk_file_chooser_dialog_new("Exportar gráfico 3D (PNG)", GTK_WINDOW(S.win),
+    GtkWidget *fc = gtk_file_chooser_dialog_new(_("Exportar gráfico 3D (PNG)"), GTK_WINDOW(S.win),
         GTK_FILE_CHOOSER_ACTION_SAVE, GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL, GTK_STOCK_SAVE, GTK_RESPONSE_ACCEPT, NULL);
     gtk_file_chooser_set_do_overwrite_confirmation(GTK_FILE_CHOOSER(fc), TRUE);
     gtk_file_chooser_set_current_name(GTK_FILE_CHOOSER(fc), "superficie.png");
@@ -404,7 +405,7 @@ static void surface_export(GtkButton *b, gpointer d)
         cairo_t *cr = cairo_create(s);
         surface_draw(cr, W, H);
         cairo_destroy(cr);
-        if (cairo_surface_write_to_png(s, path) != CAIRO_STATUS_SUCCESS) pm_message(GTK_MESSAGE_ERROR, "No se pudo guardar «%s».", path);
+        if (cairo_surface_write_to_png(s, path) != CAIRO_STATUS_SUCCESS) pm_message(GTK_MESSAGE_ERROR, _("No se pudo guardar «%s»."), path);
         cairo_surface_destroy(s);
         g_free(path);
     }
@@ -413,7 +414,7 @@ static void surface_export(GtkButton *b, gpointer d)
 
 static void surface_build(void)
 {
-    S.win = tool_window("Gráfico 3D — Photometria", 640, 560);
+    S.win = tool_window(_("Gráfico 3D — Photometria"), 640, 560);
     GtkWidget *vb = gtk_vbox_new(FALSE, 4);
     gtk_container_set_border_width(GTK_CONTAINER(vb), 4);
     gtk_container_add(GTK_CONTAINER(S.win), vb);
@@ -421,7 +422,7 @@ static void surface_build(void)
     gtk_widget_set_size_request(S.area, 400, 320);
     gtk_widget_add_events(S.area, GDK_BUTTON_PRESS_MASK | GDK_BUTTON_RELEASE_MASK | GDK_POINTER_MOTION_MASK |
                           GDK_POINTER_MOTION_HINT_MASK | GDK_SCROLL_MASK);
-    gtk_widget_set_tooltip_text(S.area, "Arrastrar: girar · Rueda: acercar · Mayús+rueda: escala vertical");
+    gtk_widget_set_tooltip_text(S.area, _("Arrastrar: girar · Rueda: acercar · Mayús+rueda: escala vertical"));
     g_signal_connect(S.area, "expose-event", G_CALLBACK(surface_expose), NULL);
     g_signal_connect(S.area, "button-press-event", G_CALLBACK(surface_press), NULL);
     g_signal_connect(S.area, "button-release-event", G_CALLBACK(surface_release), NULL);
@@ -431,22 +432,22 @@ static void surface_build(void)
     S.info = small_label();
     gtk_box_pack_start(GTK_BOX(vb), S.info, FALSE, FALSE, 0);
     GtkWidget *hb = gtk_hbox_new(FALSE, 6);
-    gtk_box_pack_start(GTK_BOX(hb), gtk_label_new("Escala vertical"), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(hb), gtk_label_new(_("Escala vertical")), FALSE, FALSE, 0);
     S.zscale = gtk_spin_button_new_with_range(0.05, 20, 0.05);
     gtk_spin_button_set_digits(GTK_SPIN_BUTTON(S.zscale), 2);
     gtk_spin_button_set_value(GTK_SPIN_BUTTON(S.zscale), 1);
     g_signal_connect(S.zscale, "value-changed", G_CALLBACK(surface_changed), NULL);
     gtk_box_pack_start(GTK_BOX(hb), S.zscale, FALSE, FALSE, 0);
-    S.logz = gtk_check_button_new_with_label("Logarítmica");
+    S.logz = gtk_check_button_new_with_label(_("Logarítmica"));
     g_signal_connect(S.logz, "toggled", G_CALLBACK(surface_changed), NULL);
     gtk_box_pack_start(GTK_BOX(hb), S.logz, FALSE, FALSE, 0);
     S.mode = gtk_combo_box_new_text();
-    gtk_combo_box_append_text(GTK_COMBO_BOX(S.mode), "Superficie");
-    gtk_combo_box_append_text(GTK_COMBO_BOX(S.mode), "Malla");
+    gtk_combo_box_append_text(GTK_COMBO_BOX(S.mode), _("Superficie"));
+    gtk_combo_box_append_text(GTK_COMBO_BOX(S.mode), _("Malla"));
     gtk_combo_box_set_active(GTK_COMBO_BOX(S.mode), 0);
     g_signal_connect(S.mode, "changed", G_CALLBACK(surface_changed), NULL);
     gtk_box_pack_start(GTK_BOX(hb), S.mode, FALSE, FALSE, 0);
-    GtkWidget *ex = gtk_button_new_with_label("Exportar PNG…");
+    GtkWidget *ex = gtk_button_new_with_label(_("Exportar PNG…"));
     g_signal_connect(ex, "clicked", G_CALLBACK(surface_export), NULL);
     gtk_box_pack_end(GTK_BOX(hb), ex, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(vb), hb, FALSE, FALSE, 0);
@@ -463,7 +464,7 @@ void pm_surface_show(PmWin *w, double x0, double y0, double x1, double y1)
     ix0 = MAX(0, ix0); iy0 = MAX(0, iy0);
     ix1 = MIN(img->w, ix1); iy1 = MIN(img->h, iy1);
     int aw = ix1 - ix0, ah = iy1 - iy0;
-    if (aw < 3 || ah < 3) { pm_status(1, "El área para el gráfico 3D es demasiado chica."); return; }
+    if (aw < 3 || ah < 3) { pm_status(1, _("El área para el gráfico 3D es demasiado chica.")); return; }
     if (!S.win) surface_build();
     /* Hasta 110 puntos por lado: bloques promediados. */
     int f = (MAX(aw, ah) + 109) / 110;
@@ -491,8 +492,8 @@ void pm_surface_show(PmWin *w, double x0, double y0, double x1, double y1)
     surface_norm();
     char t[400], sz[64], blk[64] = "";
     pm_fmt_length(sz, sizeof sz, aw, img);
-    if (f > 1) snprintf(blk, sizeof blk, " · promediado en bloques de %d×%d", f, f);
-    snprintf(t, sizeof t, "%s · área (%d, %d)–(%d, %d), %d×%d px (%s de lado)%s\nMín %.6g · máx %.6g",
+    if (f > 1) snprintf(blk, sizeof blk, _(" · promediado en bloques de %d×%d"), f, f);
+    snprintf(t, sizeof t, _("%s · área (%d, %d)–(%d, %d), %d×%d px (%s de lado)%s\nMín %.6g · máx %.6g"),
              pm_image_name(img), ix0 + 1, iy0 + 1, ix1, iy1, aw, ah, sz, blk, S.vmin, S.vmax);
     gtk_label_set_text(GTK_LABEL(S.info), t);
     pm_log("surface3d", "file=%s x0=%d y0=%d x1=%d y1=%d", img->path ? img->path : "-", ix0 + 1, iy0 + 1, ix1, iy1);
@@ -560,19 +561,19 @@ void pm_context_menu(PmWin *w, GdkEventButton *ev)
     ctx.y = w->cur_y;
     GtkWidget *menu = gtk_menu_new();
     int in = w->cur_in;
-    mitem(menu, "_Perfil radial de la estrella", G_CALLBACK(m_radial), in);
-    mitem(menu, "_Isofotas alrededor (O)", G_CALLBACK(m_iso), in);
-    mitem(menu, "_Medir aquí (fijar)", G_CALLBACK(m_measure), in);
+    mitem(menu, _("_Perfil radial de la estrella"), G_CALLBACK(m_radial), in);
+    mitem(menu, _("_Isofotas alrededor (O)"), G_CALLBACK(m_iso), in);
+    mitem(menu, _("_Medir aquí (fijar)"), G_CALLBACK(m_measure), in);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), gtk_separator_menu_item_new());
-    mitem(menu, "Gráfico _3D alrededor (64×64)", G_CALLBACK(m_3d_here), in);
-    mitem(menu, "Gráfico 3D de lo _visible", G_CALLBACK(m_3d_visible), TRUE);
-    mitem(menu, "   (Mayús + arrastrar con el botón derecho: 3D de un rectángulo)", NULL, FALSE);
+    mitem(menu, _("Gráfico _3D alrededor (64×64)"), G_CALLBACK(m_3d_here), in);
+    mitem(menu, _("Gráfico 3D de lo _visible"), G_CALLBACK(m_3d_visible), TRUE);
+    mitem(menu, _("   (Mayús + arrastrar con el botón derecho: 3D de un rectángulo)"), NULL, FALSE);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), gtk_separator_menu_item_new());
-    mitem(menu, "Ver el _corte", G_CALLBACK(m_cut_show), w->has_line);
-    mitem(menu, "_Borrar el corte", G_CALLBACK(m_cut_clear), w->has_line);
-    mitem(menu, "   (arrastrar con el botón derecho: trazar un corte)", NULL, FALSE);
+    mitem(menu, _("Ver el _corte"), G_CALLBACK(m_cut_show), w->has_line);
+    mitem(menu, _("_Borrar el corte"), G_CALLBACK(m_cut_clear), w->has_line);
+    mitem(menu, _("   (arrastrar con el botón derecho: trazar un corte)"), NULL, FALSE);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), gtk_separator_menu_item_new());
-    mitem(menu, "_Estadística de la imagen", G_CALLBACK(m_stats), TRUE);
+    mitem(menu, _("_Estadística de la imagen"), G_CALLBACK(m_stats), TRUE);
     gtk_widget_show_all(menu);
     g_signal_connect(menu, "selection-done", G_CALLBACK(gtk_widget_destroy), NULL);
     gtk_menu_popup(GTK_MENU(menu), NULL, NULL, NULL, NULL, ev ? ev->button : 0, ev ? ev->time : gtk_get_current_event_time());

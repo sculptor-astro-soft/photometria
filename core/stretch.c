@@ -2,6 +2,7 @@
  * Copyright (C) 2026 Sculptor Astro Soft. GPL v3 o posterior. */
 #include "stretch.h"
 #include "stats.h"
+#include "gettext.h"
 
 #include <math.h>
 #include <stdlib.h>
@@ -9,13 +10,13 @@
 
 const char *pm_transfer_name(PmTransfer t)
 {
-    static const char *const n[] = { "Lineal", "Raíz", "Logarítmica", "Asinh", "Ecualización" };
+    static const char *const n[] = { N_("Lineal"), N_("Raíz"), N_("Logarítmica"), N_("Asinh"), N_("Ecualización") };
     return (t >= 0 && t < PM_TF_COUNT) ? n[t] : "?";
 }
 
 const char *pm_preset_name(PmPreset p)
 {
-    static const char *const n[] = { "Mín/Máx", "Auto", "Débil", "Brillante", "Planetario", "Luna" };
+    static const char *const n[] = { N_("Mín/Máx"), N_("Auto"), N_("Débil"), N_("Brillante"), N_("Planetario"), N_("Luna") };
     return (p >= 0 && p < PM_PRESET_COUNT) ? n[p] : "?";
 }
 

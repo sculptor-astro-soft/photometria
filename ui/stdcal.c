@@ -8,6 +8,7 @@
 #include "../core/stdcal.h"
 #include "../core/airmass.h"
 #include "../core/fits.h"
+#include "i18n.h"
 
 #include <math.h>
 #include <stdlib.h>
@@ -59,19 +60,19 @@ static void refill_field(int i)
         fmt_time(tm, sizeof tm, im->jd);
         if (isfinite(im->exptime)) snprintf(ex, sizeof ex, "%g", im->exptime);
         if (isfinite(im->airmass)) snprintf(X, sizeof X, "%.4f", im->airmass);
-        static const char *src[] = { "a mano", "cabecera", "calculada" };
+        static const char *src[] = { N_("a mano"), N_("cabecera"), N_("calculada") };
         GtkTreeIter it;
         gtk_list_store_append(u->store, &it);
         gtk_list_store_set(u->store, &it, I_NAME, im->name, I_FILT, im->filter, I_BAND, im->band, I_TIME, tm, I_EXP, ex, I_X, X,
-                           I_XSRC, isfinite(im->airmass) ? src[im->airmass_src] : "falta", I_IDX, j, -1);
+                           I_XSRC, isfinite(im->airmass) ? _(src[im->airmass_src]) : _("falta"), I_IDX, j, -1);
     }
     char t[400];
     if (F->has_cat) {
         GString *g = g_string_new(NULL);
         for (int b = 0; b < F->cat.nb; b++) g_string_append_printf(g, "%s%s", b ? ", " : "", F->cat.band[b]);
-        snprintf(t, sizeof t, "Catálogo: %d estrellas, bandas %s", F->cat.n, g->str);
+        snprintf(t, sizeof t, _("Catálogo: %d estrellas, bandas %s"), F->cat.n, g->str);
         g_string_free(g, TRUE);
-    } else snprintf(t, sizeof t, "Sin catálogo: solo se puede medir k′ (Bouguer, con las mismas estrellas a distintas alturas)");
+    } else snprintf(t, sizeof t, _("Sin catálogo: solo se puede medir k′ (Bouguer, con las mismas estrellas a distintas alturas)"));
     gtk_label_set_text(GTK_LABEL(u->catlabel), t);
 }
 
@@ -85,7 +86,7 @@ static void site(double *lat, double *lon)
 static void on_add(GtkButton *b, gpointer d)
 {
     int i = GPOINTER_TO_INT(d);
-    GtkWidget *fc = gtk_file_chooser_dialog_new("Imágenes del campo (calibradas)", GTK_WINDOW(C.win), GTK_FILE_CHOOSER_ACTION_OPEN,
+    GtkWidget *fc = gtk_file_chooser_dialog_new(_("Imágenes del campo (calibradas)"), GTK_WINDOW(C.win), GTK_FILE_CHOOSER_ACTION_OPEN,
         GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL, GTK_STOCK_ADD, GTK_RESPONSE_ACCEPT, NULL);
     gtk_file_chooser_set_select_multiple(GTK_FILE_CHOOSER(fc), TRUE);
     if (C.lastdir[0]) gtk_file_chooser_set_current_folder(GTK_FILE_CHOOSER(fc), C.lastdir);
@@ -110,7 +111,7 @@ static void on_add(GtkButton *b, gpointer d)
         g_slist_free_full(files, g_free);
         refill_field(i);
         C.fitted = 0;
-        if (bad) pm_message(GTK_MESSAGE_WARNING, "%d archivos no se pudieron agregar:\n%s", bad, first);
+        if (bad) pm_message(GTK_MESSAGE_WARNING, _("%d archivos no se pudieron agregar:\n%s"), bad, first);
     }
     gtk_widget_destroy(fc);
 }
@@ -134,11 +135,11 @@ static void on_remove(GtkButton *b, gpointer d)
 static void on_catalog(GtkButton *b, gpointer d)
 {
     int i = GPOINTER_TO_INT(d);
-    GtkWidget *fc = gtk_file_chooser_dialog_new("Catálogo de estándares del campo (CSV)", GTK_WINDOW(C.win), GTK_FILE_CHOOSER_ACTION_OPEN,
+    GtkWidget *fc = gtk_file_chooser_dialog_new(_("Catálogo de estándares del campo (CSV)"), GTK_WINDOW(C.win), GTK_FILE_CHOOSER_ACTION_OPEN,
         GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL, GTK_STOCK_OPEN, GTK_RESPONSE_ACCEPT, NULL);
     if (C.lastdir[0]) gtk_file_chooser_set_current_folder(GTK_FILE_CHOOSER(fc), C.lastdir);
-    GtkWidget *lab = gtk_label_new("Encabezado: id, x, y, V, B-V, V-R… (x, y en píxeles FITS de la PRIMERA imagen del campo).\n"
-                                   "Las magnitudes que falten se completan con los colores.");
+    GtkWidget *lab = gtk_label_new(_("Encabezado: id, x, y, V, B-V, V-R… (x, y en píxeles FITS de la PRIMERA imagen del campo).\n"
+                                   "Las magnitudes que falten se completan con los colores."));
     gtk_file_chooser_set_extra_widget(GTK_FILE_CHOOSER(fc), lab);
     if (gtk_dialog_run(GTK_DIALOG(fc)) == GTK_RESPONSE_ACCEPT) {
         char *p = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(fc));
@@ -150,7 +151,7 @@ static void on_catalog(GtkButton *b, gpointer d)
             C.F[i].cat = cat;
             C.F[i].has_cat = 1;
             refill_field(i);
-            if (msg[0]) pm_status(1, "Catálogo: %s", msg);
+            if (msg[0]) pm_status(1, _("Catálogo: %s"), msg);
             pm_log("stdcal.catalog", "campo=%d file=%s estrellas=%d", i + 1, p, cat.n);
         }
         g_free(p);
@@ -226,16 +227,16 @@ static GtkWidget *tbtn(const char *l, const char *tip, GCallback cb, int i)
 static void build_field(int i)
 {
     FieldUI *u = &C.fu[i];
-    snprintf(C.F[i].name, sizeof C.F[i].name, "Campo %d", i + 1);
+    snprintf(C.F[i].name, sizeof C.F[i].name, _("Campo %d"), i + 1);
     u->page = gtk_vbox_new(FALSE, 3);
     gtk_container_set_border_width(GTK_CONTAINER(u->page), 3);
     GtkWidget *hb = gtk_hbox_new(FALSE, 3);
-    gtk_box_pack_start(GTK_BOX(hb), tbtn("Agregar imágenes…", "Imágenes calibradas de este campo, de todos los filtros", G_CALLBACK(on_add), i), FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(hb), tbtn("Quitar", "Quitar la imagen elegida", G_CALLBACK(on_remove), i), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(hb), tbtn(_("Agregar imágenes…"), _("Imágenes calibradas de este campo, de todos los filtros"), G_CALLBACK(on_add), i), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(hb), tbtn(_("Quitar"), _("Quitar la imagen elegida"), G_CALLBACK(on_remove), i), FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(hb), gtk_vseparator_new(), FALSE, FALSE, 3);
-    gtk_box_pack_start(GTK_BOX(hb), tbtn("Catálogo…", "CSV de estándares: id, x, y, magnitudes y colores", G_CALLBACK(on_catalog), i), FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(hb), tbtn("Sin catálogo", "Usar las estrellas brillantes del campo solo para k′", G_CALLBACK(on_nocat), i), FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(hb), tbtn("Ver en la imagen", "Abrir la primera imagen con las estrellas del catálogo marcadas", G_CALLBACK(on_show), i), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(hb), tbtn(_("Catálogo…"), _("CSV de estándares: id, x, y, magnitudes y colores"), G_CALLBACK(on_catalog), i), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(hb), tbtn(_("Sin catálogo"), _("Usar las estrellas brillantes del campo solo para k′"), G_CALLBACK(on_nocat), i), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(hb), tbtn(_("Ver en la imagen"), _("Abrir la primera imagen con las estrellas del catálogo marcadas"), G_CALLBACK(on_show), i), FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(u->page), hb, FALSE, FALSE, 0);
     u->catlabel = gtk_label_new("");
     gtk_misc_set_alignment(GTK_MISC(u->catlabel), 0, 0.5);
@@ -243,7 +244,7 @@ static void build_field(int i)
     u->store = gtk_list_store_new(I_COLS, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_INT);
     u->tv = gtk_tree_view_new_with_model(GTK_TREE_MODEL(u->store));
     gtk_tree_view_set_rules_hint(GTK_TREE_VIEW(u->tv), TRUE);
-    const char *h[] = { "Archivo", "FILTER", "Banda", "Hora UT", "Exp. (s)", "Masa de aire", "Origen de X" };
+    const char *h[] = { _("Archivo"), "FILTER", _("Banda"), _("Hora UT"), "Exp. (s)", _("Masa de aire"), _("Origen de X") };
     for (int c = 0; c < 7; c++) {
         GtkCellRenderer *r = gtk_cell_renderer_text_new();
         if (c == I_BAND || c == I_X) {
@@ -255,7 +256,7 @@ static void build_field(int i)
         if (!c) gtk_tree_view_column_set_expand(col, TRUE);
         gtk_tree_view_append_column(GTK_TREE_VIEW(u->tv), col);
     }
-    gtk_widget_set_tooltip_text(u->tv, "Banda y masa de aire se pueden corregir con doble clic");
+    gtk_widget_set_tooltip_text(u->tv, _("Banda y masa de aire se pueden corregir con doble clic"));
     GtkWidget *sw = gtk_scrolled_window_new(NULL, NULL);
     gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(sw), GTK_POLICY_AUTOMATIC, GTK_POLICY_AUTOMATIC);
     gtk_scrolled_window_set_shadow_type(GTK_SCROLLED_WINDOW(sw), GTK_SHADOW_IN);
@@ -403,7 +404,7 @@ static void eq_toggled(GtkCellRendererToggle *r, char *path, gpointer d)
 static int progress(int i, int n, const char *name, void *d)
 {
     char t[300];
-    snprintf(t, sizeof t, "Midiendo %s (%d de %d)…", name, i + 1, n);
+    snprintf(t, sizeof t, _("Midiendo %s (%d de %d)…"), name, i + 1, n);
     gtk_label_set_text(GTK_LABEL(C.status), t);
     while (gtk_events_pending()) gtk_main_iteration();
     return 0;
@@ -415,12 +416,12 @@ static void on_measure(GtkButton *b, gpointer d)
 {
     int tot = 0;
     for (int i = 0; i < C.nf; i++) tot += C.F[i].nim;
-    if (!tot) { pm_message(GTK_MESSAGE_INFO, "Agregá las imágenes de cada campo."); return; }
+    if (!tot) { pm_message(GTK_MESSAGE_INFO, _("Agregá las imágenes de cada campo.")); return; }
     for (int i = 0; i < C.nf; i++)
         for (int j = 0; j < C.F[i].nim; j++)
             if (!isfinite(C.F[i].im[j].airmass)) {
-                pm_message(GTK_MESSAGE_WARNING, "Falta la masa de aire de %s.\nEscribila en la tabla (doble clic), o poné la latitud y "
-                           "longitud del sitio para calcularla con OBJCTRA/OBJCTDEC y la hora (hay que volver a agregar la imagen).",
+                pm_message(GTK_MESSAGE_WARNING, _("Falta la masa de aire de %s.\nEscribila en la tabla (doble clic), o poné la latitud y "
+                           "longitud del sitio para calcularla con OBJCTRA/OBJCTDEC y la hora (hay que volver a agregar la imagen)."),
                            C.F[i].im[j].name);
                 return;
             }
@@ -441,9 +442,9 @@ static void on_measure(GtkButton *b, gpointer d)
     int rc = pm_sc_measure(C.F, C.nf, &sp, &C.obs, &C.nobs, progress, NULL, msg, sizeof msg);
     gdk_window_set_cursor(C.win->window, NULL);
     for (int i = 0; i < C.nf; i++) refill_field(i);
-    if (rc) { gtk_label_set_text(GTK_LABEL(C.status), "No se pudo medir."); pm_message(GTK_MESSAGE_WARNING, "%s", msg[0] ? msg : "sin mediciones"); return; }
+    if (rc) { gtk_label_set_text(GTK_LABEL(C.status), _("No se pudo medir.")); pm_message(GTK_MESSAGE_WARNING, "%s", msg[0] ? msg : _("sin mediciones")); return; }
     char t[700];
-    snprintf(t, sizeof t, "%d mediciones%s%s", C.nobs, msg[0] ? " · " : "", msg);
+    snprintf(t, sizeof t, ngettext("%d medición%s%s", "%d mediciones%s%s", C.nobs), C.nobs, msg[0] ? " · " : "", msg);
     gtk_label_set_text(GTK_LABEL(C.status), t);
     pm_log("stdcal.measure", "campos=%d imagenes=%d mediciones=%d apertura=%.2fFWHM %s", C.nf, tot, C.nobs, sp.k_ap, msg);
     collect_bands();
@@ -515,21 +516,21 @@ static void plot_residuals(void)
             by[nbg++] = f->bouguer ? o->resid + f->k * o->X : o->resid + f->k * o->X + f->k2 * o->X * (isfinite(col) ? col : 0);
         }
     }
-    static const char *axn[] = { "masa de aire", "índice de color", "magnitud del catálogo", "campo · imagen" };
+    static const char *axn[] = { N_("masa de aire"), N_("índice de color"), N_("magnitud del catálogo"), N_("campo · imagen") };
     char lab[64];
-    snprintf(lab, sizeof lab, "residuos %s (mag)", c->band);
+    snprintf(lab, sizeof lab, _("residuos %s (mag)"), c->band);
     pm_plot_set(C.pres, 0, x, y, n, PM_PLOT_POINTS, 0.1, 0.3, 0.75, "usadas");
     pm_plot_set(C.pres, 1, xr, yr, nr, PM_PLOT_POINTS, 0.9, 0.15, 0.1, nr ? "descartadas" : NULL);
-    pm_plot_labels(C.pres, ax == 1 && c->color[0] ? c->color : axn[ax], lab);
+    pm_plot_labels(C.pres, ax == 1 && c->color[0] ? c->color : _(axn[ax]), lab);
     pm_plot_redraw(C.pres);
 
     double lx[2] = { f->Xmin, f->Xmax }, ly[2] = { f->k * f->Xmin, f->k * f->Xmax };
-    pm_plot_set(C.pboug, 0, bx, by, nbg, PM_PLOT_POINTS, 0.1, 0.3, 0.75, f->bouguer ? "m − ⟨m⟩ de cada estrella" : "m − M − Z − ε·c");
+    pm_plot_set(C.pboug, 0, bx, by, nbg, PM_PLOT_POINTS, 0.1, 0.3, 0.75, f->bouguer ? _("m − ⟨m⟩ de cada estrella") : "m − M − Z − ε·c");
     char kl[64];
     snprintf(kl, sizeof kl, "k′ = %.3f ± %.3f", f->k, f->ek);
     if (f->ok) pm_plot_set(C.pboug, 1, lx, ly, 2, PM_PLOT_LINE, 0.85, 0.2, 0.1, kl);
-    snprintf(lab, sizeof lab, "%s (mag)", c->band);
-    pm_plot_labels(C.pboug, "masa de aire X", lab);
+    snprintf(lab, sizeof lab, _("%s (mag)"), c->band);
+    pm_plot_labels(C.pboug, _("masa de aire X"), lab);
     pm_plot_redraw(C.pboug);
     g_free(x); g_free(y); g_free(xr); g_free(yr); g_free(bx); g_free(by);
 }
@@ -537,23 +538,23 @@ static void plot_residuals(void)
 static void show_results(void)
 {
     GString *g = g_string_new("<tt>");
-    g_string_append(g, "<b>Banda  color    Z (punto cero)       k′ (extinción)     ε (color)          k″       rms    N     estrellas</b>\n");
+    g_string_append(g, _("<b>Banda  color    Z (punto cero)       k′ (extinción)     ε (color)          k″       rms    N     estrellas</b>\n"));
     for (int b = 0; b < C.nb; b++) {
         PmScFitCfg *c = &C.cfg[b];
         PmScFit *f = &C.fit[b];
         if (!f->ok) { g_string_append_printf(g, "%-6s <span foreground='#b00000'>%s</span>\n", c->band, f->msg); continue; }
         char z[40], k[40], e[40], k2[24];
         if (isfinite(f->Z)) snprintf(z, sizeof z, "%8.3f ± %.3f", f->Z, f->eZ); else snprintf(z, sizeof z, "      —        ");
-        snprintf(k, sizeof k, c->fit_k || f->bouguer ? "%6.3f ± %.3f" : "%6.3f (fijo)", f->k, f->ek);
+        snprintf(k, sizeof k, c->fit_k || f->bouguer ? "%6.3f ± %.3f" : _("%6.3f (fijo)"), f->k, f->ek);
         if (f->bouguer || !c->color[0]) snprintf(e, sizeof e, "      —       ");
-        else snprintf(e, sizeof e, c->fit_eps ? "%6.3f ± %.3f" : "%6.3f (fijo)", f->eps, f->eeps);
+        else snprintf(e, sizeof e, c->fit_eps ? "%6.3f ± %.3f" : _("%6.3f (fijo)"), f->eps, f->eeps);
         if (c->fit_k2) snprintf(k2, sizeof k2, "%6.3f", f->k2); else snprintf(k2, sizeof k2, "   —  ");
-        g_string_append_printf(g, "%-6s %-8s %-20s %-18s %-18s %s  %.3f  %d/%-3d %d%s\n", c->band, f->bouguer ? "(Bouguer)" : c->color[0] ? c->color : "—",
+        g_string_append_printf(g, "%-6s %-8s %-20s %-18s %-18s %s  %.3f  %d/%-3d %d%s\n", c->band, f->bouguer ? _("(Bouguer)") : c->color[0] ? c->color : "—",
                                z, k, e, k2, f->rms, f->nused, f->n, f->nstars, f->bouguer ? "" : "");
     }
-    g_string_append(g, "</tt>\nEcuación por banda: m_inst − M = Z + k′·X + ε·c + k″·X·c   (m_inst = −2.5·log₁₀(F/t))\n"
-                       "Con la masa de aire en un rango chico, k′ queda mal determinado: fijalo con un valor conocido y ajustá el resto.");
-    if (!any_cat()) g_string_append(g, "\nSin catálogo: solo k′ por Bouguer (cada estrella con su constante).");
+    g_string_append(g, _("</tt>\nEcuación por banda: m_inst − M = Z + k′·X + ε·c + k″·X·c   (m_inst = −2.5·log₁₀(F/t))\n"
+                       "Con la masa de aire en un rango chico, k′ queda mal determinado: fijalo con un valor conocido y ajustá el resto."));
+    if (!any_cat()) g_string_append(g, _("\nSin catálogo: solo k′ por Bouguer (cada estrella con su constante)."));
     gtk_label_set_markup(GTK_LABEL(C.coef), g->str);
     g_string_free(g, TRUE);
 
@@ -575,12 +576,12 @@ static void show_results(void)
         nl++;
     }
     pm_plot_clear(C.plam);
-    pm_plot_set(C.plam, 0, lx, lu, nl, PM_PLOT_POINTS, 0.6, 0.6, 0.6, "± error");
+    pm_plot_set(C.plam, 0, lx, lu, nl, PM_PLOT_POINTS, 0.6, 0.6, 0.6, _("± error"));
     pm_plot_set(C.plam, 1, lx, ld, nl, PM_PLOT_POINTS, 0.6, 0.6, 0.6, NULL);
     pm_plot_set(C.plam, 2, lx, ly, nl, PM_PLOT_LINE, 0.1, 0.3, 0.75, "k′");
     pm_plot_set(C.plam, 3, lx, ly, nl, PM_PLOT_POINTS, 0.1, 0.3, 0.75, NULL);
     C.plam->ymin = 0;
-    pm_plot_labels(C.plam, "longitud de onda efectiva (Å)", "k′ (mag por masa de aire)");
+    pm_plot_labels(C.plam, _("longitud de onda efectiva (Å)"), _("k′ (mag por masa de aire)"));
     pm_plot_redraw(C.plam);
 
     /* estrellas: inversión */
@@ -611,7 +612,7 @@ static void on_res_changed(GtkComboBox *c, gpointer d) { plot_residuals(); }
 static void on_export(GtkButton *b, gpointer d)
 {
     if (!C.fitted) return;
-    GtkWidget *fc = gtk_file_chooser_dialog_new("Guardar coeficientes y mediciones", GTK_WINDOW(C.win), GTK_FILE_CHOOSER_ACTION_SAVE,
+    GtkWidget *fc = gtk_file_chooser_dialog_new(_("Guardar coeficientes y mediciones"), GTK_WINDOW(C.win), GTK_FILE_CHOOSER_ACTION_SAVE,
         GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL, GTK_STOCK_SAVE, GTK_RESPONSE_ACCEPT, NULL);
     gtk_file_chooser_set_do_overwrite_confirmation(GTK_FILE_CHOOSER(fc), TRUE);
     gtk_file_chooser_set_current_name(GTK_FILE_CHOOSER(fc), "coeficientes.txt");
@@ -619,7 +620,7 @@ static void on_export(GtkButton *b, gpointer d)
     if (gtk_dialog_run(GTK_DIALOG(fc)) == GTK_RESPONSE_ACCEPT) {
         char *p = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(fc));
         FILE *f = fopen(p, "w");
-        if (!f) pm_message(GTK_MESSAGE_ERROR, "No se pudo escribir «%s».", p);
+        if (!f) pm_message(GTK_MESSAGE_ERROR, _("No se pudo escribir «%s»."), p);
         else {
             fprintf(f, "# Photometria %s: calibración fotométrica estándar\n# m_inst - M = Z + k1*X + eps*c + k2*X*c,  m_inst = -2.5 log10(F/t)\n", PM_VERSION);
             fprintf(f, "# banda,color,Z,eZ,k1,ek1,eps,eeps,k2,ek2,rms,n_usadas,n,estrellas,campos,metodo\n");
@@ -637,7 +638,7 @@ static void on_export(GtkButton *b, gpointer d)
                         C.F[o->field].cat.s[o->star].id, o->band, o->X, o->jd, o->m, o->merr, o->x + 0.5, o->y + 0.5, o->fwhm, o->used, o->resid);
             }
             fclose(f);
-            pm_status(1, "Coeficientes guardados en %s", p);
+            pm_status(1, _("Coeficientes guardados en %s"), p);
         }
         g_free(p);
     }
@@ -685,7 +686,7 @@ static GtkWidget *scrolled(GtkWidget *w, int h)
 static void build(void)
 {
     C.win = gtk_window_new(GTK_WINDOW_TOPLEVEL);
-    gtk_window_set_title(GTK_WINDOW(C.win), "Calibración fotométrica estándar — Photometria");
+    gtk_window_set_title(GTK_WINDOW(C.win), _("Calibración fotométrica estándar — Photometria"));
     gtk_window_set_transient_for(GTK_WINDOW(C.win), GTK_WINDOW(A.window));
     gtk_window_set_destroy_with_parent(GTK_WINDOW(C.win), TRUE);
     gtk_window_set_default_size(GTK_WINDOW(C.win), 900, 780);
@@ -695,26 +696,26 @@ static void build(void)
     gtk_container_add(GTK_CONTAINER(C.win), vb);
 
     GtkWidget *hb = gtk_hbox_new(FALSE, 3);
-    gtk_box_pack_start(GTK_BOX(hb), gtk_label_new("Método"), FALSE, FALSE, 2);
+    gtk_box_pack_start(GTK_BOX(hb), gtk_label_new(_("Método")), FALSE, FALSE, 2);
     C.mode = gtk_combo_box_new_text();
-    gtk_combo_box_append_text(GTK_COMBO_BOX(C.mode), "Un campo a varias alturas");
-    gtk_combo_box_append_text(GTK_COMBO_BOX(C.mode), "Varios campos a distintas alturas");
-    gtk_widget_set_tooltip_text(C.mode, "Un campo: las mismas estrellas a varias masas de aire (Bouguer clásico).\n"
+    gtk_combo_box_append_text(GTK_COMBO_BOX(C.mode), _("Un campo a varias alturas"));
+    gtk_combo_box_append_text(GTK_COMBO_BOX(C.mode), _("Varios campos a distintas alturas"));
+    gtk_widget_set_tooltip_text(C.mode, _("Un campo: las mismas estrellas a varias masas de aire (Bouguer clásico).\n"
                                         "Varios campos: estrellas distintas, observadas casi a la vez a distintas alturas; "
-                                        "el término de color absorbe las diferencias de color entre estrellas.");
+                                        "el término de color absorbe las diferencias de color entre estrellas."));
     gtk_box_pack_start(GTK_BOX(hb), C.mode, FALSE, FALSE, 0);
-    C.nfields = spin(hb, "Campos", "Cantidad de campos (2 a 4 es lo usual)", 1, MAXF, 1, 1, 0);
-    C.kap = spin(hb, "Apertura ×FWHM", "Radio de apertura en FWHM de cada imagen (para estándares conviene grande: 2.5 a 3)", 1, 6, 0.1, 2.5, 1);
-    C.clip = spin(hb, "Recorte σ", "Rechazo de estrellas que se apartan del ajuste", 1.5, 10, 0.1, 2.5, 1);
-    gtk_box_pack_start(GTK_BOX(hb), gtk_label_new("Lat."), FALSE, FALSE, 4);
+    C.nfields = spin(hb, _("Campos"), _("Cantidad de campos (2 a 4 es lo usual)"), 1, MAXF, 1, 1, 0);
+    C.kap = spin(hb, _("Apertura ×FWHM"), _("Radio de apertura en FWHM de cada imagen (para estándares conviene grande: 2.5 a 3)"), 1, 6, 0.1, 2.5, 1);
+    C.clip = spin(hb, _("Recorte σ"), _("Rechazo de estrellas que se apartan del ajuste"), 1.5, 10, 0.1, 2.5, 1);
+    gtk_box_pack_start(GTK_BOX(hb), gtk_label_new(_("Lat.")), FALSE, FALSE, 4);
     C.lat = gtk_entry_new();
     gtk_entry_set_width_chars(GTK_ENTRY(C.lat), 9);
-    gtk_widget_set_tooltip_text(C.lat, "Latitud del sitio (grados o g m s), para calcular X si la cabecera no trae AIRMASS");
+    gtk_widget_set_tooltip_text(C.lat, _("Latitud del sitio (grados o g m s), para calcular X si la cabecera no trae AIRMASS"));
     gtk_box_pack_start(GTK_BOX(hb), C.lat, FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(hb), gtk_label_new("Long. E"), FALSE, FALSE, 2);
+    gtk_box_pack_start(GTK_BOX(hb), gtk_label_new(_("Long. E")), FALSE, FALSE, 2);
     C.lon = gtk_entry_new();
     gtk_entry_set_width_chars(GTK_ENTRY(C.lon), 9);
-    gtk_widget_set_tooltip_text(C.lon, "Longitud este positiva (oeste negativa: Uruguay ≈ −56)");
+    gtk_widget_set_tooltip_text(C.lon, _("Longitud este positiva (oeste negativa: Uruguay ≈ −56)"));
     gtk_box_pack_start(GTK_BOX(hb), C.lon, FALSE, FALSE, 0);
     if (isfinite(A.cfg.site_lat)) { char t[32]; snprintf(t, sizeof t, "%.4f", A.cfg.site_lat); gtk_entry_set_text(GTK_ENTRY(C.lat), t); }
     if (isfinite(A.cfg.site_lon)) { char t[32]; snprintf(t, sizeof t, "%.4f", A.cfg.site_lon); gtk_entry_set_text(GTK_ENTRY(C.lon), t); }
@@ -732,8 +733,8 @@ static void build(void)
     C.eqs = gtk_list_store_new(E_COLS, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_BOOLEAN, G_TYPE_STRING, G_TYPE_BOOLEAN, G_TYPE_STRING, G_TYPE_BOOLEAN);
     GtkWidget *etv = gtk_tree_view_new_with_model(GTK_TREE_MODEL(C.eqs));
     struct { const char *t; int col, kind; } ec[] = {
-        { "Banda", E_BAND, 0 }, { "Índice de color c", E_COLOR, 1 }, { "Ajustar k′", E_FITK, 2 }, { "k′ si es fijo", E_KFIX, 1 },
-        { "Término de color ε", E_FITE, 2 }, { "ε si es fijo", E_EFIX, 1 }, { "k″ (X·c)", E_FITK2, 2 },
+        { _("Banda"), E_BAND, 0 }, { _("Índice de color c"), E_COLOR, 1 }, { _("Ajustar k′"), E_FITK, 2 }, { _("k′ si es fijo"), E_KFIX, 1 },
+        { _("Término de color ε"), E_FITE, 2 }, { _("ε si es fijo"), E_EFIX, 1 }, { "k″ (X·c)", E_FITK2, 2 },
     };
     for (size_t c = 0; c < sizeof ec / sizeof ec[0]; c++) {
         GtkCellRenderer *r;
@@ -752,28 +753,28 @@ static void build(void)
         }
         gtk_tree_view_append_column(GTK_TREE_VIEW(etv), col);
     }
-    gtk_widget_set_tooltip_text(etv, "Una ecuación por banda. El índice de color se escribe como «B-V», «V-R»… con bandas del catálogo; vacío: sin término de color");
-    GtkWidget *ef = gtk_frame_new("Ecuaciones (m_inst − M = Z + k′·X + ε·c + k″·X·c)");
+    gtk_widget_set_tooltip_text(etv, _("Una ecuación por banda. El índice de color se escribe como «B-V», «V-R»… con bandas del catálogo; vacío: sin término de color"));
+    GtkWidget *ef = gtk_frame_new(_("Ecuaciones (m_inst − M = Z + k′·X + ε·c + k″·X·c)"));
     gtk_container_add(GTK_CONTAINER(ef), scrolled(etv, 124));
     gtk_box_pack_start(GTK_BOX(top), ef, FALSE, TRUE, 0);
 
     GtkWidget *bb = gtk_hbox_new(FALSE, 4);
-    GtkWidget *mb = gtk_button_new_with_label("Medir y ajustar");
-    gtk_widget_set_tooltip_text(mb, "Fotometría de apertura de las estrellas del catálogo en todas las imágenes, y ajuste");
+    GtkWidget *mb = gtk_button_new_with_label(_("Medir y ajustar"));
+    gtk_widget_set_tooltip_text(mb, _("Fotometría de apertura de las estrellas del catálogo en todas las imágenes, y ajuste"));
     g_signal_connect(mb, "clicked", G_CALLBACK(on_measure), NULL);
-    GtkWidget *fb = gtk_button_new_with_label("Ajustar de nuevo");
-    gtk_widget_set_tooltip_text(fb, "Con las mismas mediciones, después de cambiar las ecuaciones");
+    GtkWidget *fb = gtk_button_new_with_label(_("Ajustar de nuevo"));
+    gtk_widget_set_tooltip_text(fb, _("Con las mismas mediciones, después de cambiar las ecuaciones"));
     g_signal_connect(fb, "clicked", G_CALLBACK(on_fit), NULL);
-    GtkWidget *xb = gtk_button_new_with_label("Guardar coeficientes…");
+    GtkWidget *xb = gtk_button_new_with_label(_("Guardar coeficientes…"));
     g_signal_connect(xb, "clicked", G_CALLBACK(on_export), NULL);
-    GtkWidget *pb = gtk_button_new_with_label("Exportar gráfico…");
+    GtkWidget *pb = gtk_button_new_with_label(_("Exportar gráfico…"));
     g_signal_connect(pb, "clicked", G_CALLBACK(on_export_plot), NULL);
     gtk_box_pack_start(GTK_BOX(bb), mb, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(bb), fb, FALSE, FALSE, 0);
     gtk_box_pack_end(GTK_BOX(bb), xb, FALSE, FALSE, 0);
     gtk_box_pack_end(GTK_BOX(bb), pb, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(top), bb, FALSE, FALSE, 0);
-    C.status = gtk_label_new("Elegí el método, agregá las imágenes y el catálogo de cada campo.");
+    C.status = gtk_label_new(_("Elegí el método, agregá las imágenes y el catálogo de cada campo."));
     gtk_misc_set_alignment(GTK_MISC(C.status), 0, 0.5);
     gtk_label_set_ellipsize(GTK_LABEL(C.status), PANGO_ELLIPSIZE_END);
     gtk_box_pack_start(GTK_BOX(top), C.status, FALSE, FALSE, 0);
@@ -784,38 +785,38 @@ static void build(void)
     C.coef = gtk_label_new("");
     gtk_misc_set_alignment(GTK_MISC(C.coef), 0, 0);
     gtk_label_set_selectable(GTK_LABEL(C.coef), TRUE);
-    gtk_notebook_append_page(GTK_NOTEBOOK(C.rnb), scrolled(C.coef, 0), gtk_label_new("Coeficientes"));
+    gtk_notebook_append_page(GTK_NOTEBOOK(C.rnb), scrolled(C.coef, 0), gtk_label_new(_("Coeficientes")));
     GtkWidget *rv = gtk_vbox_new(FALSE, 2);
     C.pres = pm_plot_new(600, 220);
     gtk_box_pack_start(GTK_BOX(rv), C.pres->area, TRUE, TRUE, 0);
     GtkWidget *rh = gtk_hbox_new(FALSE, 4);
-    gtk_box_pack_start(GTK_BOX(rh), gtk_label_new("Banda"), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(rh), gtk_label_new(_("Banda")), FALSE, FALSE, 0);
     C.rband = gtk_combo_box_new_text();
     g_signal_connect(C.rband, "changed", G_CALLBACK(on_res_changed), NULL);
     gtk_box_pack_start(GTK_BOX(rh), C.rband, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(rh), gtk_label_new("contra"), FALSE, FALSE, 4);
     C.raxis = gtk_combo_box_new_text();
-    const char *axes[] = { "masa de aire", "índice de color", "magnitud", "campo e imagen" };
+    const char *axes[] = { _("masa de aire"), _("índice de color"), "magnitud", _("campo e imagen") };
     for (int i = 0; i < 4; i++) gtk_combo_box_append_text(GTK_COMBO_BOX(C.raxis), axes[i]);
     gtk_combo_box_set_active(GTK_COMBO_BOX(C.raxis), 0);
     g_signal_connect(C.raxis, "changed", G_CALLBACK(on_res_changed), NULL);
     gtk_box_pack_start(GTK_BOX(rh), C.raxis, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(rv), rh, FALSE, FALSE, 0);
-    gtk_notebook_append_page(GTK_NOTEBOOK(C.rnb), rv, gtk_label_new("Residuos"));
+    gtk_notebook_append_page(GTK_NOTEBOOK(C.rnb), rv, gtk_label_new(_("Residuos")));
     C.pboug = pm_plot_new(600, 240);
-    gtk_notebook_append_page(GTK_NOTEBOOK(C.rnb), C.pboug->area, gtk_label_new("Bouguer"));
+    gtk_notebook_append_page(GTK_NOTEBOOK(C.rnb), C.pboug->area, gtk_label_new(_("Bouguer")));
     C.plam = pm_plot_new(600, 240);
-    gtk_notebook_append_page(GTK_NOTEBOOK(C.rnb), C.plam->area, gtk_label_new("k′ según λ"));
+    gtk_notebook_append_page(GTK_NOTEBOOK(C.rnb), C.plam->area, gtk_label_new(_("k′ según λ")));
     C.stars = gtk_list_store_new(S_COLS, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_STRING);
     C.stv = gtk_tree_view_new_with_model(GTK_TREE_MODEL(C.stars));
     gtk_tree_view_set_rules_hint(GTK_TREE_VIEW(C.stv), TRUE);
-    const char *sh[] = { "Campo", "Estrella", "Banda", "Calculada", "Catálogo", "Diferencia" };
+    const char *sh[] = { _("Campo"), _("Estrella"), _("Banda"), _("Calculada"), _("Catálogo"), _("Diferencia") };
     for (int c = 0; c < S_COLS; c++) {
         GtkCellRenderer *r = gtk_cell_renderer_text_new();
         if (c >= S_CALC) g_object_set(r, "xalign", 1.0, NULL);
         gtk_tree_view_append_column(GTK_TREE_VIEW(C.stv), gtk_tree_view_column_new_with_attributes(sh[c], r, "text", c, NULL));
     }
-    gtk_notebook_append_page(GTK_NOTEBOOK(C.rnb), scrolled(C.stv, 0), gtk_label_new("Estrellas transformadas"));
+    gtk_notebook_append_page(GTK_NOTEBOOK(C.rnb), scrolled(C.stv, 0), gtk_label_new(_("Estrellas transformadas")));
     gtk_paned_pack2(GTK_PANED(pan), C.rnb, TRUE, FALSE);
     gtk_box_pack_start(GTK_BOX(vb), pan, TRUE, TRUE, 0);
 

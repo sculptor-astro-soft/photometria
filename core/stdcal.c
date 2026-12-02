@@ -8,6 +8,7 @@
 #include "phot.h"
 #include "seeing.h"
 #include "stats.h"
+#include "gettext.h"
 
 #include <ctype.h>
 #include <math.h>
@@ -68,7 +69,7 @@ int pm_sc_catalog_load(const char *path, PmScCatalog *c, char *msg, size_t len)
 {
     memset(c, 0, sizeof *c);
     FILE *f = fopen(path, "r");
-    if (!f) { snprintf(msg, len, "no se pudo abrir %s", path); return -1; }
+    if (!f) { snprintf(msg, len, _("no se pudo abrir %s"), path); return -1; }
     char line[2048], *tok[40];
     int ncol = 0, kind[40], bi[40], ca[40], cb[40], have_hdr = 0, cap = 0, bad = 0;
     while (fgets(line, sizeof line, f)) {
@@ -80,7 +81,7 @@ int pm_sc_catalog_load(const char *path, PmScCatalog *c, char *msg, size_t len)
         if (!have_hdr) {
             int any_text = 0;
             for (int i = 0; i < n; i++) if (!is_number(tok[i])) any_text = 1;
-            if (!any_text) { snprintf(msg, len, "falta la línea de encabezado (id, x, y, V, B-V…)"); fclose(f); return -1; }
+            if (!any_text) { snprintf(msg, len, _("falta la línea de encabezado (id, x, y, V, B-V…)")); fclose(f); return -1; }
             ncol = n;
             for (int i = 0; i < n; i++) {
                 char low[64];
@@ -109,7 +110,7 @@ int pm_sc_catalog_load(const char *path, PmScCatalog *c, char *msg, size_t len)
             }
             int hx = 0, hy = 0;
             for (int i = 0; i < n; i++) { hx |= kind[i] == COL_X; hy |= kind[i] == COL_Y; }
-            if (!hx || !hy) { snprintf(msg, len, "el encabezado no tiene columnas x e y"); fclose(f); pm_sc_catalog_free(c); return -1; }
+            if (!hx || !hy) { snprintf(msg, len, _("el encabezado no tiene columnas x e y")); fclose(f); pm_sc_catalog_free(c); return -1; }
             have_hdr = 1;
             continue;
         }
@@ -149,9 +150,9 @@ int pm_sc_catalog_load(const char *path, PmScCatalog *c, char *msg, size_t len)
         c->n++;
     }
     fclose(f);
-    if (!c->n) { snprintf(msg, len, "no hay estrellas con x, y en %s", path); pm_sc_catalog_free(c); return -1; }
+    if (!c->n) { snprintf(msg, len, _("no hay estrellas con x, y en %s"), path); pm_sc_catalog_free(c); return -1; }
     if (msg && len) {
-        if (bad) snprintf(msg, len, "%d renglones salteados", bad);
+        if (bad) snprintf(msg, len, _("%d renglones salteados"), bad);
         else msg[0] = '\0';
     }
     return 0;
@@ -314,7 +315,7 @@ int pm_sc_measure(PmScField *f, int nf, const PmScParams *p, PmScObs **obs, int 
                 int nm;
                 double rms;
                 if (ns < 3 || nrs < 3 || pm_match_stars(rs, nrs, st, ns, &xf, &nm, &rms) || pm_xform_invert(&xf, &inv)) {
-                    if (!fails++) snprintf(first, sizeof first, "%s: no se pudo alinear con %s", im->name, F->im[0].name);
+                    if (!fails++) snprintf(first, sizeof first, _("%s: no se pudo alinear con %s"), im->name, F->im[0].name);
                     pm_image_free(img);
                     continue;
                 }
@@ -335,7 +336,7 @@ int pm_sc_measure(PmScField *f, int nf, const PmScParams *p, PmScObs **obs, int 
                 if (*nobs == cap) {
                     cap = cap ? 2 * cap : 256;
                     PmScObs *no = realloc(*obs, sizeof(PmScObs) * (size_t)cap);
-                    if (!no) { pm_image_free(img); snprintf(msg, len, "sin memoria"); return -1; }
+                    if (!no) { pm_image_free(img); snprintf(msg, len, _("sin memoria")); return -1; }
                     *obs = no;
                 }
                 PmScObs *o = &(*obs)[(*nobs)++];
@@ -355,7 +356,7 @@ int pm_sc_measure(PmScField *f, int nf, const PmScParams *p, PmScObs **obs, int 
         }
     }
     if (msg && len) {
-        if (fails) snprintf(msg, len, "%d imágenes con problemas; la primera: %s", fails, first);
+        if (fails) snprintf(msg, len, _("%d imágenes con problemas; la primera: %s"), fails, first);
         else msg[0] = '\0';
     }
     return *nobs ? 0 : -1;
@@ -455,13 +456,13 @@ int pm_sc_fit(const PmScField *f, int nf, PmScObs *o, int n, const PmScFitCfg *c
     r->n = m;
     r->nfields = fields_seen;
     int ret = -1;
-    if (m < np + 2) { snprintf(r->msg, sizeof r->msg, "%s: %d mediciones con catálogo (hacen falta %d)", cfg->band, m, np + 2); goto out; }
+    if (m < np + 2) { snprintf(r->msg, sizeof r->msg, _("%s: %d mediciones con catálogo (hacen falta %d)"), cfg->band, m, np + 2); goto out; }
     if (fk && r->Xmax - r->Xmin < 0.1) {
-        snprintf(r->msg, sizeof r->msg, "%s: la masa de aire varía solo %.3f; fijá k′ o sumá observaciones más bajas", cfg->band, r->Xmax - r->Xmin);
+        snprintf(r->msg, sizeof r->msg, _("%s: la masa de aire varía solo %.3f; fijá k′ o sumá observaciones más bajas"), cfg->band, r->Xmax - r->Xmin);
         goto out;
     }
     if (fe && r->cmax - r->cmin < 0.2) {
-        snprintf(r->msg, sizeof r->msg, "%s: los colores varían solo %.2f mag; fijá el término de color", cfg->band, r->cmax - r->cmin);
+        snprintf(r->msg, sizeof r->msg, _("%s: los colores varían solo %.2f mag; fijá el término de color"), cfg->band, r->cmax - r->cmin);
         goto out;
     }
     double beta[6] = { 0 }, Cov[6][6];
@@ -483,7 +484,7 @@ int pm_sc_fit(const PmScField *f, int nf, PmScObs *o, int n, const PmScFitCfg *c
             }
             nu++;
         }
-        if (nu < np + 1 || solve(A, bb, np)) { snprintf(r->msg, sizeof r->msg, "%s: sistema degenerado", cfg->band); goto out; }
+        if (nu < np + 1 || solve(A, bb, np)) { snprintf(r->msg, sizeof r->msg, _("%s: sistema degenerado"), cfg->band); goto out; }
         memcpy(beta, bb, sizeof beta);
         memcpy(Cov, A, sizeof Cov);
         for (int i = 0; i < m; i++) {
@@ -562,7 +563,7 @@ int pm_sc_bouguer(PmScObs *o, int n, const char *band, double clip, PmScFit *r)
         }
     r->n = m;
     if (m < 4 || r->Xmax - r->Xmin < 0.1) {
-        snprintf(r->msg, sizeof r->msg, "%s: %s", band, m < 4 ? "pocas mediciones" : "la masa de aire casi no varía");
+        snprintf(r->msg, sizeof r->msg, "%s: %s", band, m < 4 ? _("pocas mediciones") : _("la masa de aire casi no varía"));
         free(sel);
         return -1;
     }
@@ -590,7 +591,7 @@ int pm_sc_bouguer(PmScObs *o, int n, const char *band, double clip, PmScFit *r)
             num += wt * dx * dm;
             den += wt * dx * dx;
         }
-        if (!(den > 0)) { snprintf(r->msg, sizeof r->msg, "%s: ninguna estrella a dos alturas distintas", band); goto fail; }
+        if (!(den > 0)) { snprintf(r->msg, sizeof r->msg, _("%s: ninguna estrella a dos alturas distintas"), band); goto fail; }
         k = num / den;
         sw2 = den;
         /* Residuos. */

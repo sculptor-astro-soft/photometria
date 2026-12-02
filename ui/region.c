@@ -6,13 +6,14 @@
 #include "app.h"
 #include "../core/fits.h"
 #include "../core/load.h"
+#include "i18n.h"
 
 #include <math.h>
 #include <string.h>
 #include <time.h>
 
 enum { G_SIZE, G_N, G_MEAN, G_MED, G_SIG, G_MINMAX, G_BG, G_SUM, G_RGB, G_ROWS };
-static const char *names[G_ROWS] = { "Región", "Píxeles", "Media", "Mediana", "σ", "Mín / máx", "Fondo (clip)", "Suma − fondo", "R G B" };
+static const char *names[G_ROWS] = { N_("Región"), N_("Píxeles"), N_("Media"), N_("Mediana"), "σ", N_("Mín / máx"), N_("Fondo (clip)"), N_("Suma − fondo"), "R G B" };
 
 static struct {
     GtkWidget *val[G_ROWS], *rgb_lbl, *box;
@@ -37,34 +38,34 @@ static void region_text(GString *s)
     time_t t = time(NULL);
     strftime(now, sizeof now, "%Y-%m-%dT%H:%M:%S", localtime(&t));
     g_string_append_printf(s, "# Photometria %s — estadística de una región\n", PM_VERSION);
-    g_string_append_printf(s, "# generado   %s\n", now);
-    g_string_append_printf(s, "imagen       %s\n", img->path ? img->path : pm_image_name(img));
+    g_string_append_printf(s, _("# generado   %s\n"), now);
+    g_string_append_printf(s, _("imagen       %s\n"), img->path ? img->path : pm_image_name(img));
     if (date[0]) g_string_append_printf(s, "DATE-OBS     %s\n", date);
     if (!isnan(exp)) g_string_append_printf(s, "EXPTIME      %g s\n", exp);
     if (filt[0]) g_string_append_printf(s, "FILTER       %s\n", filt);
-    g_string_append_printf(s, "tamaño       %d x %d px%s\n", img->w, img->h, img->nchan == 3 ? " RGB (estadística en G)" : "");
-    g_string_append_printf(s, "sección      [%d:%d,%d:%d]   (FITS, desde 1, extremos incluidos)\n", R.x0 + 1, R.x1, R.y0 + 1, R.y1);
-    g_string_append_printf(s, "región       %d x %d px", R.x1 - R.x0, R.y1 - R.y0);
+    g_string_append_printf(s, _("tamaño       %d x %d px%s\n"), img->w, img->h, img->nchan == 3 ? _(" RGB (estadística en G)") : "");
+    g_string_append_printf(s, _("sección      [%d:%d,%d:%d]   (FITS, desde 1, extremos incluidos)\n"), R.x0 + 1, R.x1, R.y0 + 1, R.y1);
+    g_string_append_printf(s, _("región       %d x %d px"), R.x1 - R.x0, R.y1 - R.y0);
     double sc = pm_arcsec_per_px(img, NULL);
     if (sc > 0) g_string_append_printf(s, "  =  %.2f\" x %.2f\"  (%.4g \"/px)", (R.x1 - R.x0) * sc, (R.y1 - R.y0) * sc, sc);
     g_string_append(s, "\n");
     PmStats *st = &R.st;
-    g_string_append_printf(s, "pixeles      %zu%s\n", st->n, st->sampled ? "   (mediana y fondo sobre una muestra)" : "");
-    g_string_append_printf(s, "media        %.8g\n", st->mean);
-    g_string_append_printf(s, "mediana      %.8g\n", st->median);
-    g_string_append_printf(s, "sigma        %.6g\n", st->sigma);
-    g_string_append_printf(s, "minimo       %.8g\n", st->min);
-    g_string_append_printf(s, "maximo       %.8g\n", st->max);
-    g_string_append_printf(s, "fondo        %.8g\n", st->bg);
-    g_string_append_printf(s, "sigma_fondo  %.6g   (sigma-clip)\n", st->bg_sigma);
+    g_string_append_printf(s, _("pixeles      %zu%s\n"), st->n, st->sampled ? _("   (mediana y fondo sobre una muestra)") : "");
+    g_string_append_printf(s, _("media        %.8g\n"), st->mean);
+    g_string_append_printf(s, _("mediana      %.8g\n"), st->median);
+    g_string_append_printf(s, _("sigma        %.6g\n"), st->sigma);
+    g_string_append_printf(s, _("minimo       %.8g\n"), st->min);
+    g_string_append_printf(s, _("maximo       %.8g\n"), st->max);
+    g_string_append_printf(s, _("fondo        %.8g\n"), st->bg);
+    g_string_append_printf(s, _("sigma_fondo  %.6g   (sigma-clip)\n"), st->bg_sigma);
     if (isfinite(st->mean) && isfinite(st->bg))
-        g_string_append_printf(s, "suma-fondo   %.8g\n", (st->mean - st->bg) * (double)st->n);
+        g_string_append_printf(s, _("suma-fondo   %.8g\n"), (st->mean - st->bg) * (double)st->n);
     if (isfinite(st->sigma) && st->sigma > 0 && isfinite(st->mean))
-        g_string_append_printf(s, "media/sigma  %.4g\n", st->mean / st->sigma);
+        g_string_append_printf(s, _("media/sigma  %.4g\n"), st->mean / st->sigma);
     if (R.rgb) {
-        g_string_append_printf(s, "media_R      %.8g\n", R.r.mean);
-        g_string_append_printf(s, "media_G      %.8g\n", R.st.mean);
-        g_string_append_printf(s, "media_B      %.8g\n", R.b.mean);
+        g_string_append_printf(s, _("media_R      %.8g\n"), R.r.mean);
+        g_string_append_printf(s, _("media_G      %.8g\n"), R.st.mean);
+        g_string_append_printf(s, _("media_B      %.8g\n"), R.b.mean);
     }
 }
 
@@ -74,7 +75,7 @@ static void on_copy(GtkButton *b, gpointer d)
     region_text(s);
     if (s->len) {
         gtk_clipboard_set_text(gtk_clipboard_get(GDK_SELECTION_CLIPBOARD), s->str, (gint)s->len);
-        pm_status(1, "Estadística de la región copiada al portapapeles.");
+        pm_status(1, _("Estadística de la región copiada al portapapeles."));
     }
     g_string_free(s, TRUE);
 }
@@ -83,7 +84,7 @@ static void on_export(GtkButton *b, gpointer d)
 {
     if (!R.win || !g_list_find(A.wins, R.win) || !R.win->has_srect) return;
     PmImage *img = R.win->doc->img;
-    GtkWidget *fc = gtk_file_chooser_dialog_new("Exportar la estadística de la región", GTK_WINDOW(A.window),
+    GtkWidget *fc = gtk_file_chooser_dialog_new(_("Exportar la estadística de la región"), GTK_WINDOW(A.window),
         GTK_FILE_CHOOSER_ACTION_SAVE, GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL, GTK_STOCK_SAVE, GTK_RESPONSE_ACCEPT, NULL);
     gtk_file_chooser_set_do_overwrite_confirmation(GTK_FILE_CHOOSER(fc), TRUE);
     if (img->path) {
@@ -107,11 +108,11 @@ static void on_export(GtkButton *b, gpointer d)
     region_text(s);
     GError *err = NULL;
     if (!g_file_set_contents(path, s->str, (gssize)s->len, &err)) {
-        pm_message(GTK_MESSAGE_ERROR, "No se pudo escribir «%s»:\n%s", path, err ? err->message : "?");
+        pm_message(GTK_MESSAGE_ERROR, _("No se pudo escribir «%s»:\n%s"), path, err ? err->message : "?");
         if (err) g_error_free(err);
     } else {
         pm_log("region.export", "file=%s out=%s sec=[%d:%d,%d:%d]", img->path ? img->path : "-", path, R.x0 + 1, R.x1, R.y0 + 1, R.y1);
-        pm_status(1, "Estadística de la región guardada en %s", path);
+        pm_status(1, _("Estadística de la región guardada en %s"), path);
     }
     g_string_free(s, TRUE);
     g_free(path);
@@ -147,7 +148,7 @@ GtkWidget *pm_region_new(void)
     R.box = vb;
     GtkWidget *hb = gtk_hbox_new(FALSE, 2);
     GtkWidget *title = gtk_label_new(NULL);
-    gtk_label_set_markup(GTK_LABEL(title), "<b>Estadística de la región</b>");
+    gtk_label_set_markup(GTK_LABEL(title), _("<b>Estadística de la región</b>"));
     gtk_misc_set_alignment(GTK_MISC(title), 0, 0.5);
     {
         PangoFontDescription *f = pango_font_description_from_string("Sans 8");
@@ -155,7 +156,7 @@ GtkWidget *pm_region_new(void)
         pango_font_description_free(f);
     }
     gtk_box_pack_start(GTK_BOX(hb), title, TRUE, TRUE, 0);
-    gtk_box_pack_start(GTK_BOX(hb), small_button("✕", "Borrar la región y volver a la apertura del cursor (o un clic en la imagen)",
+    gtk_box_pack_start(GTK_BOX(hb), small_button("✕", _("Borrar la región y volver a la apertura del cursor (o un clic en la imagen)"),
                                                  G_CALLBACK(on_clear)), FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(vb), hb, FALSE, FALSE, 0);
 
@@ -164,7 +165,7 @@ GtkWidget *pm_region_new(void)
     PangoFontDescription *mono = pango_font_description_from_string("Monospace 8");
     PangoFontDescription *sm8 = pango_font_description_from_string("Sans 8");
     for (int r = 0; r < G_ROWS; r++) {
-        GtkWidget *l = gtk_label_new(names[r]);
+        GtkWidget *l = gtk_label_new(_(names[r]));
         gtk_misc_set_alignment(GTK_MISC(l), 0, 0);
         gtk_widget_modify_font(l, sm8);
         if (r == G_RGB) R.rgb_lbl = l;
@@ -181,8 +182,8 @@ GtkWidget *pm_region_new(void)
     pango_font_description_free(sm8);
     gtk_box_pack_start(GTK_BOX(vb), table, FALSE, FALSE, 0);
     GtkWidget *bb = gtk_hbox_new(FALSE, 4);
-    gtk_box_pack_start(GTK_BOX(bb), small_button("Copiar", "Copiar la estadística al portapapeles", G_CALLBACK(on_copy)), FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(bb), small_button("Exportar a texto…", "Guardar la estadística en un archivo .txt", G_CALLBACK(on_export)), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(bb), small_button(_("Copiar"), _("Copiar la estadística al portapapeles"), G_CALLBACK(on_copy)), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(bb), small_button(_("Exportar a texto…"), _("Guardar la estadística en un archivo .txt"), G_CALLBACK(on_export)), FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(vb), bb, FALSE, FALSE, 2);
     gtk_widget_show_all(vb);
     gtk_widget_set_no_show_all(R.rgb_lbl, TRUE);
@@ -223,14 +224,14 @@ void pm_region_show(PmWin *w)
     pm_stats_region(img, c, x0, y0, x1, y1, st);
     char t[160];
     double sc = pm_arcsec_per_px(img, NULL);
-    int n = snprintf(t, sizeof t, "[%d:%d, %d:%d]\n%d×%d px", x0 + 1, x1, y0 + 1, y1, x1 - x0, y1 - y0);
+    int n = snprintf(t, sizeof t, _("[%d:%d, %d:%d]\n%d×%d px"), x0 + 1, x1, y0 + 1, y1, x1 - x0, y1 - y0);
     if (sc > 0 && n < (int)sizeof t) {
         double a = (x1 - x0) * sc, b = (y1 - y0) * sc;
         if (a > 120 || b > 120) snprintf(t + n, sizeof t - (size_t)n, " · %.1f′×%.1f′", a / 60, b / 60);
         else snprintf(t + n, sizeof t - (size_t)n, " · %.1f″×%.1f″", a, b);
     }
     gtk_label_set_text(GTK_LABEL(R.val[G_SIZE]), t);
-    snprintf(t, sizeof t, "%zu%s", st->n, st->sampled ? " (muestra)" : "");
+    snprintf(t, sizeof t, "%zu%s", st->n, st->sampled ? _(" (muestra)") : "");
     gtk_label_set_text(GTK_LABEL(R.val[G_N]), t);
     set(G_MEAN, "%.6g", st->mean, 0);
     set(G_MED, "%.6g", st->median, 0);

@@ -5,6 +5,7 @@
 #include "phot.h"
 #include "seeing.h"
 #include "stats.h"
+#include "gettext.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -283,10 +284,10 @@ int pm_limmag_measure(const PmImage *img, int c, const PmLimParams *p, PmLimResu
     memset(r, 0, sizeof *r);
     if (msg && len) msg[0] = '\0';
     int w = img->w, h = img->h;
-    if (w < 32 || h < 32) { snprintf(msg, len, "imagen demasiado chica"); return -1; }
+    if (w < 32 || h < 32) { snprintf(msg, len, _("imagen demasiado chica")); return -1; }
     double fwhm = p->fwhm > 0 ? p->fwhm : quick_fwhm(img, c, p->saturation);
     if (!isfinite(fwhm) || fwhm < 1 || fwhm > 50) {
-        snprintf(msg, len, "no se pudo medir el FWHM (pocas estrellas medibles); escribilo a mano");
+        snprintf(msg, len, _("no se pudo medir el FWHM (pocas estrellas medibles); escribilo a mano"));
         return -1;
     }
     r->fwhm = fwhm;
@@ -298,12 +299,12 @@ int pm_limmag_measure(const PmImage *img, int c, const PmLimParams *p, PmLimResu
     const float *src = pm_plane(img, c);
     size_t np = (size_t)w * h;
     float *sm = malloc(sizeof(float) * np);
-    if (!sm) { snprintf(msg, len, "sin memoria"); return -1; }
+    if (!sm) { snprintf(msg, len, _("sin memoria")); return -1; }
     /* NaN → mediana, para que no se propaguen. */
     PmStats st;
     pm_stats_image(img, c, &st);
     float *tmpin = malloc(sizeof(float) * np);
-    if (!tmpin) { free(sm); snprintf(msg, len, "sin memoria"); return -1; }
+    if (!tmpin) { free(sm); snprintf(msg, len, _("sin memoria")); return -1; }
     for (size_t i = 0; i < np; i++) tmpin[i] = isnan(src[i]) ? (float)st.bg : src[i];
     pm_gauss_plane(tmpin, sm, w, h, fwhm / 2.35482);
     /* Fondo y σ de la imagen filtrada, por muestreo con sigma-clip. */
@@ -317,12 +318,12 @@ int pm_limmag_measure(const PmImage *img, int c, const PmLimParams *p, PmLimResu
         pm_clipped_stats(samp, k, 3, 5, &sbg, &ssig, &used);
         free(samp);
     }
-    if (!(ssig > 0)) { free(sm); free(tmpin); snprintf(msg, len, "la imagen no tiene ruido medible"); return -1; }
+    if (!(ssig > 0)) { free(sm); free(tmpin); snprintf(msg, len, _("la imagen no tiene ruido medible")); return -1; }
     int border = (int)ceil(r->r_out) + 1;
-    if (2 * border >= w || 2 * border >= h) { free(sm); free(tmpin); snprintf(msg, len, "la imagen es chica para esta apertura"); return -1; }
+    if (2 * border >= w || 2 * border >= h) { free(sm); free(tmpin); snprintf(msg, len, _("la imagen es chica para esta apertura")); return -1; }
     int npk;
     Peak *pk = find_peaks(sm, w, h, sbg + p->nsigma * ssig, fwhm, border, &npk);
-    if (!pk || npk == 0) { free(pk); free(sm); free(tmpin); snprintf(msg, len, "no se detectaron fuentes"); return -1; }
+    if (!pk || npk == 0) { free(pk); free(sm); free(tmpin); snprintf(msg, len, _("no se detectaron fuentes")); return -1; }
 
     PmPhotParams pp;
     pm_phot_defaults(&pp);
@@ -347,7 +348,7 @@ int pm_limmag_measure(const PmImage *img, int c, const PmLimParams *p, PmLimResu
     pp.recenter = 0;
     r->exptime = pp.exptime > 0 ? pp.exptime : 1;
     r->s = malloc(sizeof(PmLimStar) * (size_t)npk);
-    if (!r->s) { free(pk); free(sm); free(tmpin); snprintf(msg, len, "sin memoria"); return -1; }
+    if (!r->s) { free(pk); free(sm); free(tmpin); snprintf(msg, len, _("sin memoria")); return -1; }
     for (int i = 0; i < npk; i++) {
         PmPhotResult q;
         pm_phot_measure(img, c, pk[i].x, pk[i].y, &pp, &q);
@@ -417,7 +418,7 @@ int pm_limmag_measure(const PmImage *img, int c, const PmLimParams *p, PmLimResu
     free(sm);
     free(tmpin);
     if (r->n_ok < 10) {
-        snprintf(msg, len, "solo %d fuentes medibles: el campo está poco poblado para este análisis", r->n_ok);
+        snprintf(msg, len, _("solo %d fuentes medibles: el campo está poco poblado para este análisis"), r->n_ok);
         pm_limmag_free(r);
         return -1;
     }
