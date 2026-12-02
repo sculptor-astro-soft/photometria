@@ -27,7 +27,7 @@ I18N    = -DGETTEXT_PACKAGE='"photometria"' -DLOCALEDIR='"$(LOCALEDIR)"'
 APP  = photometria
 CORE = core/header.o core/image.o core/fits.o core/stats.o core/stretch.o \
        core/phot.o core/bmp.o core/load.o core/filter.o core/profile.o core/align.o core/calib.o core/seeing.o core/growth.o core/series.o core/limmag.o core/airmass.o core/stdcal.o core/platesolve.o core/contour.o core/comet.o core/deconv.o core/ag/catalog.o core/ag/plate.o core/ag/wcs.o core/ag/match.o
-UI   = ui/main.o ui/splash.o ui/i18n.o ui/app.o ui/mdi.o ui/view.o ui/histo.o ui/mirilla.o \
+UI   = ui/main.o ui/splash.o ui/i18n.o ui/app_icon.o ui/app.o ui/mdi.o ui/view.o ui/histo.o ui/mirilla.o \
        ui/headedit.o ui/export.o ui/cli.o ui/config.o ui/plot.o ui/plots.o ui/process.o ui/calibui.o ui/seeing.o ui/growth.o ui/series.o ui/limmag.o ui/stdcal.o ui/help.o ui/region.o ui/solve.o ui/isophote.o ui/filters2.o
 
 all: $(APP) $(MO)
@@ -74,6 +74,22 @@ install: $(APP) $(MO)
 	  install -m 644 locale/$$l/LC_MESSAGES/photometria.mo $(DESTDIR)$(LOCALEDIR)/$$l/LC_MESSAGES/; done
 	install -m 644 photometria.desktop $(SHARE)/applications/
 	install -m 644 docs/DISENO.md README.md $(SHARE)/doc/photometria/
+	$(MAKE) install-icon
+
+# The icon of the family (the constellation of Sculptor), shared by the five desktop apps:
+# uninstall leaves it, another app of the family may be using it
+ICON_SIZES = 16 22 24 32 48 64 128 256
+install-icon:
+	for s in $(ICON_SIZES); do install -d $(DESTDIR)$(PREFIX)/share/icons/hicolor/$${s}x$${s}/apps; \
+	  install -m 644 art/icon/sculptor-astro-soft-$$s.png $(DESTDIR)$(PREFIX)/share/icons/hicolor/$${s}x$${s}/apps/sculptor-astro-soft.png; done
+	install -d $(DESTDIR)$(PREFIX)/share/icons/hicolor/scalable/apps
+	install -m 644 art/icon/sculptor-astro-soft.svg $(DESTDIR)$(PREFIX)/share/icons/hicolor/scalable/apps/
+	if [ -z "$(DESTDIR)" ] && [ -f $(PREFIX)/share/icons/hicolor/index.theme ]; then \
+	  gtk-update-icon-cache -q $(PREFIX)/share/icons/hicolor || true; fi
+
+# Redraws art/icon and ui/app_icon_img.h (needs rsvg-convert)
+icon:
+	python3 tools/app_icon.py art/icon && mv art/icon/app_icon_img.h ui/
 
 clean:
 	rm -rf locale
@@ -85,7 +101,7 @@ fuzz:
 	    -fno-omit-frame-pointer -o tests/fuzz tests/fuzz.c $(CORE:.o=.c) -lm
 	./tests/fuzz 4000
 
-.PHONY: all test asan fuzz install clean
+.PHONY: icon install-icon all test asan fuzz install clean
 
 tests/mkfield: tests/mkfield.c $(CORE:.o=.c) core/*.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) -o $@ tests/mkfield.c $(CORE:.o=.c) $(LDLIBS)
