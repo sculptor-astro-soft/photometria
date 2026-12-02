@@ -265,7 +265,33 @@ Para instalar (por defecto en `/usr/local`):
 make install                        # o: make PREFIX=/usr DESTDIR=/tmp/paquete install
 ```
 
-En otras distribuciones hace falta el paquete de desarrollo de GTK 2 (`libgtk2.0-dev`, `gtk2-devel`, `gtk2`).
+### Debian y Ubuntu
+
+GTK 2 sigue en los repositorios (Debian 12 y 13, Ubuntu 22.04 y 24.04). Hacen falta el compilador, `pkg-config`,
+los archivos de desarrollo de GTK 2 (que traen también los de GLib, Cairo y Pango) y `gettext`, que compila las
+traducciones:
+
+```sh
+sudo apt install build-essential pkg-config libgtk2.0-dev gettext curl git
+git clone https://github.com/sculptor-astro-soft/photometria.git
+cd photometria
+make
+make test
+sudo make install          # o ./photometria sin instalar
+```
+
+`curl` (o `wget`) solo se usa para bajar Gaia DR3 de VizieR al resolver placas; el resto anda sin red.
+
+Si falta algo, `make` lo avisa antes de compilar y dice qué paquete instalar. Para comprobarlo a mano:
+
+```sh
+pkg-config --modversion gtk+-2.0      # tiene que decir 2.24.x
+msgfmt --version                      # viene con gettext
+```
+
+Las pruebas (`make test`) no necesitan GTK: alcanza con `build-essential`.
+
+En Fedora: `sudo dnf install gcc make pkgconf-pkg-config gtk2-devel gettext curl`.
 
 ### Sistemas de 32 bits y otros Unix
 
