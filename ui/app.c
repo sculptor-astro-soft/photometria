@@ -1,6 +1,7 @@
 /* Photometria — ventana principal, menús, sesión, pestañas y teclado.
  * Copyright (C) 2026 Sculptor Astro Soft. GPL v3 o posterior. */
 #include "app.h"
+#include "sculptor_icons.h"
 #include <gdk/gdkkeysyms.h>
 #include "../core/fits.h"
 #include "../core/load.h"
@@ -77,7 +78,7 @@ void pm_apply_theme(void)
         pm_win_set_title(w);
         pm_view_redraw(w);
     }
-    if (A.toolbar) gtk_toolbar_set_style(GTK_TOOLBAR(A.toolbar), A.night ? GTK_TOOLBAR_TEXT : GTK_TOOLBAR_ICONS);
+    sculptor_toolbar_apply(A.toolbar, A.night);
     pm_histo_update();
     pm_mirilla_update(A.active);
 }
@@ -1568,8 +1569,7 @@ void pm_app_build(void)
     A.toolbar = gtk_ui_manager_get_widget(A.ui, "/Tools");
     /* Solo íconos, con el nombre en el tooltip, como Astrographia; en visión
      * nocturna, solo texto (los íconos de color arruinan el rojo). */
-    gtk_toolbar_set_style(GTK_TOOLBAR(A.toolbar), A.night ? GTK_TOOLBAR_TEXT : GTK_TOOLBAR_ICONS);
-    gtk_toolbar_set_icon_size(GTK_TOOLBAR(A.toolbar), pm_toolbar_icon_size);
+    sculptor_toolbar_apply(A.toolbar, A.night);
     {   /* La velocidad del blink, justo después de su botón (como en Astrographia). */
         GtkToolItem *ti = pm_blink_speed_item();
         GtkWidget *bi = gtk_ui_manager_get_widget(A.ui, "/Tools/Blink");

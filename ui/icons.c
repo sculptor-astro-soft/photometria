@@ -3,10 +3,10 @@
  * (blink, alinear, placa y visión nocturna son los mismos dibujos).
  * Copyright (C) 2026 Sculptor Astro Soft. GPL v3 o posterior. */
 #include "app.h"
+#include "sculptor_icons.h"
 
 #include <math.h>
 
-GtkIconSize pm_toolbar_icon_size = GTK_ICON_SIZE_SMALL_TOOLBAR;
 
 #define INK    0.1, 0.1, 0.15
 #define GRAY   0.45, 0.45, 0.5
@@ -250,61 +250,13 @@ static void icon_night(cairo_t *cr)
     star(cr, 15.5, 9.5, 7);
 }
 
-static GdkPixbuf *render(void (*draw)(cairo_t *), int sz)
-{
-    cairo_surface_t *s = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, sz, sz);
-    cairo_t *cr = cairo_create(s);
-    cairo_scale(cr, sz / 24.0, sz / 24.0);
-    draw(cr);
-    cairo_destroy(cr);
-    cairo_surface_flush(s);
-    /* ARGB32 premultiplicado → RGBA de GdkPixbuf, sin depender del orden de bytes. */
-    GdkPixbuf *pb = gdk_pixbuf_new(GDK_COLORSPACE_RGB, TRUE, 8, sz, sz);
-    unsigned char *src = cairo_image_surface_get_data(s), *dst = gdk_pixbuf_get_pixels(pb);
-    int ss = cairo_image_surface_get_stride(s), ds = gdk_pixbuf_get_rowstride(pb);
-    for (int y = 0; y < sz; y++)
-        for (int x = 0; x < sz; x++) {
-            guint32 v = *(guint32 *)(src + y * ss + x * 4);
-            unsigned a = v >> 24, r = (v >> 16) & 255, g = (v >> 8) & 255, b = v & 255;
-            unsigned char *o = dst + y * ds + x * 4;
-            o[0] = (unsigned char)(a ? r * 255 / a : 0);
-            o[1] = (unsigned char)(a ? g * 255 / a : 0);
-            o[2] = (unsigned char)(a ? b * 255 / a : 0);
-            o[3] = (unsigned char)a;
-        }
-    cairo_surface_destroy(s);
-    return pb;
-}
-
 void pm_icons_init(void)
 {
-    /* Un poco más chicos que los LARGE_TOOLBAR (24 px) de Astrographia. */
-    pm_toolbar_icon_size = gtk_icon_size_from_name("sculptor-toolbar");
-    if (pm_toolbar_icon_size == GTK_ICON_SIZE_INVALID)
-        pm_toolbar_icon_size = gtk_icon_size_register("sculptor-toolbar", 20, 20);
-    struct { const char *id; void (*draw)(cairo_t *); } I[] = {
+    static const SculptorIcon I[] = {
         { "pm-cascade", icon_cascade }, { "pm-tile", icon_tile }, { "pm-link", icon_link },
         { "pm-calib", icon_calib }, { "pm-align", icon_align }, { "pm-combine", icon_combine },
         { "pm-blink", icon_blink }, { "pm-plate", icon_plate }, { "pm-seeing", icon_seeing }, { "pm-series", icon_series },
         { "pm-night", icon_night },
     };
-    GtkIconFactory *fac = gtk_icon_factory_new();
-    for (size_t i = 0; i < G_N_ELEMENTS(I); i++) {
-        GtkIconSet *set = gtk_icon_set_new();
-        static const int sizes[] = { 16, 20, 24 };
-        for (int k = 0; k < 3; k++) {
-            GdkPixbuf *pb = render(I[i].draw, sizes[k]);
-            GtkIconSource *src = gtk_icon_source_new();
-            gtk_icon_source_set_pixbuf(src, pb);
-            gtk_icon_source_set_size(src, k == 0 ? GTK_ICON_SIZE_MENU : k == 1 ? pm_toolbar_icon_size : GTK_ICON_SIZE_LARGE_TOOLBAR);
-            gtk_icon_source_set_size_wildcarded(src, k == 2);
-            gtk_icon_set_add_source(set, src);
-            gtk_icon_source_free(src);
-            g_object_unref(pb);
-        }
-        gtk_icon_factory_add(fac, I[i].id, set);
-        gtk_icon_set_unref(set);
-    }
-    gtk_icon_factory_add_default(fac);
-    g_object_unref(fac);
+    sculptor_icons_add(I, (int)G_N_ELEMENTS(I));
 }
