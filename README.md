@@ -19,6 +19,10 @@ o BSD que tenga GTK 2.24. El núcleo (lectura FITS, estadística, fotometría) n
   - Las ventanas se ponen en cascada (C), en mosaico (T), maximizadas (X) o enrolladas (doble clic en el título).
   - **Enlazar vistas** (L) mueve y acerca todas juntas.
   - Espacio o Tab pasa a la ventana siguiente, como un blink a mano.
+  - **Blink automático** (B, o el botón de la barra) a 1×, 2×, 5× o 10×, como en Astrographia: las imágenes a la
+    vista se apilan en el lugar y con el encuadre de la activa y se recorren en el orden en que se abrieron; las
+    minimizadas no entran. Esc o B lo paran y cada ventana vuelve a su lugar. El intervalo a 1× (500 ms) está en
+    Ventana → Intervalo del blink.
 - **Histograma** de la ventana activa:
   - manijas de negro y blanco arrastrables, y zoom con la rueda;
   - curvas lineal, raíz, logarítmica, asinh y ecualización, con gamma;
@@ -305,6 +309,7 @@ F1 muestra la lista completa. Las teclas de una letra no actúan mientras se esc
 | H | Histograma automático | A | Histograma en todas |
 | C / T / X | Cascada, mosaico, maximizar | L | Enlazar vistas |
 | Espacio / Tab | Ventana siguiente | S | Estadística |
+| B | Blink automático (Esc para parar) | | |
 | N / F12 | Visión nocturna | F9 / F11 | Paneles, pantalla completa |
 | Botón derecho | Menú; arrastrar: corte | Mayús + derecho | Gráfico 3D |
 | P | Perfil radial | F8 | Imagen a pantalla completa |

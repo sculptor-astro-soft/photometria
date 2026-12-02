@@ -104,6 +104,7 @@ typedef struct {
     PmConfig cfg;
     int    image_only;             /* imagen a pantalla completa */
     int    night, theme, fullscreen;
+    int    blink_ms, blink_speed;     /* intervalo a 1× y velocidad (índice) */
     int    link_views;             /* mover y acercar todas juntas */
     int    apply_all;              /* histograma igual en todas */
     int    apply_relative;         /* en unidades de fondo y σ */
@@ -136,6 +137,17 @@ void   pm_doc_close(PmDoc *doc, int force);   /* todas sus ventanas; force: sin 
 void   pm_win_activate(PmWin *w);
 void   pm_win_set_title(PmWin *w);
 void   pm_win_set_shaded(PmWin *w, int on);
+void   pm_win_apply_geometry(PmWin *w);
+#define PM_BLINK_NSPEEDS 4
+void   pm_blink_start(void);
+void   pm_blink_stop(void);
+void   pm_blink_toggle(void);
+int    pm_blink_running(void);
+int    pm_blink_speed_factor(void);
+void   pm_blink_set_speed(int i);
+void   pm_blink_action(GtkToggleAction *t);
+GtkToolItem *pm_blink_speed_item(void);
+void   pm_blink_interval_dialog(void);
 void   pm_mdi_cascade(void);
 void   pm_mdi_tile(int mode);      /* 0 grilla, 1 horizontal, 2 vertical */
 void   pm_mdi_maximize(PmWin *w, int on);
