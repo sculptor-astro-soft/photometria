@@ -2,6 +2,7 @@
  * Copyright (C) 2026 Sculptor Astro Soft. GPL v3 o posterior. */
 #include "filter.h"
 #include "stats.h"
+#include "gettext.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -11,8 +12,8 @@
 const char *pm_filter_name(PmFilter f)
 {
     static const char *const n[] = {
-        "Gaussiano (paso bajo)", "Media móvil", "Mediana", "Mínimo (erosión)", "Máximo (dilatación)",
-        "Paso alto", "Máscara de enfoque", "Laplaciano", "Sobel (bordes)", "Kernel del usuario"
+        N_("Gaussiano (paso bajo)"), N_("Media móvil"), N_("Mediana"), N_("Mínimo (erosión)"), N_("Máximo (dilatación)"),
+        N_("Paso alto"), N_("Máscara de enfoque"), N_("Laplaciano"), N_("Sobel (bordes)"), N_("Kernel del usuario")
     };
     return (f >= 0 && f < PM_F_COUNT) ? n[f] : "?";
 }
@@ -197,18 +198,18 @@ PmImage *pm_filter_apply(const PmImage *src, const PmFilterParams *p, char *msg,
     int size = p->size | 1;
     if ((p->type == PM_F_BOX || p->type == PM_F_MEDIAN || p->type == PM_F_MIN || p->type == PM_F_MAX) &&
         (size < 3 || size > 101)) {
-        snprintf(msg, len, "el tamaño de la ventana debe ser impar, entre 3 y 101");
+        snprintf(msg, len, _("el tamaño de la ventana debe ser impar, entre 3 y 101"));
         return NULL;
     }
     if ((p->type == PM_F_GAUSS || p->type == PM_F_HIGHPASS || p->type == PM_F_UNSHARP) &&
         !(p->sigma > 0 && p->sigma <= 60)) {
-        snprintf(msg, len, "sigma debe estar entre 0 y 60 píxeles");
+        snprintf(msg, len, _("sigma debe estar entre 0 y 60 píxeles"));
         return NULL;
     }
     double kscale = 1;
     if (p->type == PM_F_KERNEL) {
         if (!p->kernel || p->kw < 1 || p->kh < 1 || !(p->kw & 1) || !(p->kh & 1) || p->kw > 31 || p->kh > 31) {
-            snprintf(msg, len, "el kernel debe tener lados impares de hasta 31");
+            snprintf(msg, len, _("el kernel debe tener lados impares de hasta 31"));
             return NULL;
         }
         if (p->normalize) {
@@ -219,7 +220,7 @@ PmImage *pm_filter_apply(const PmImage *src, const PmFilterParams *p, char *msg,
     }
 
     PmImage *dst = pm_image_new(src->w, src->h, src->nchan);
-    if (!dst) { snprintf(msg, len, "sin memoria"); return NULL; }
+    if (!dst) { snprintf(msg, len, _("sin memoria")); return NULL; }
     pm_header_free(dst->hdr);
     dst->hdr = pm_header_copy(src->hdr);
     dst->src_bitpix = -32;
@@ -258,7 +259,7 @@ PmImage *pm_filter_apply(const PmImage *src, const PmFilterParams *p, char *msg,
     }
     if (err) {
         pm_image_free(dst);
-        snprintf(msg, len, "sin memoria para el filtro");
+        snprintf(msg, len, _("sin memoria para el filtro"));
         return NULL;
     }
     char d[128], hist[200];

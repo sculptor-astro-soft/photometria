@@ -3,6 +3,7 @@
 #include "growth.h"
 #include "phot.h"
 #include "stats.h"
+#include "gettext.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -117,7 +118,7 @@ int pm_growth_measure(const PmImage *img, int c, const PmSeeingParams *sp, doubl
     g->n_stars = n;
     pm_seeing_free(&s);
     if (n < 3) {
-        snprintf(msg, len, "solo %d estrellas aisladas útiles (hacen falta 3): probá bajando la SNR mínima o la separación", n);
+        snprintf(msg, len, _("solo %d estrellas aisladas útiles (hacen falta 3): probá bajando la SNR mínima o la separación"), n);
         free(tot);
         return -1;
     }

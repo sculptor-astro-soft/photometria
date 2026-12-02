@@ -7,6 +7,7 @@
 #include "plot.h"
 #include "../core/load.h"
 #include "../core/series.h"
+#include "i18n.h"
 
 #include <gdk/gdkkeysyms.h>
 #include <math.h>
@@ -43,7 +44,7 @@ static void set_row(GtkTreeIter *it, int i)
 {
     PmFrame *f = &Q.s.f[i];
     char tm[32], ex[24] = "—", am[24] = "—", st[32] = "—", rms[24] = "—", fw[40] = "—", bg[40] = "—", tr[24] = "—";
-    const char *state = f->state == PM_FR_OK ? (i == Q.s.ref ? "referencia" : "ok") : f->state == PM_FR_FAILED ? f->why : "sin analizar";
+    const char *state = f->state == PM_FR_OK ? (i == Q.s.ref ? "referencia" : "ok") : f->state == PM_FR_FAILED ? f->why : _("sin analizar");
     fmt_time(tm, sizeof tm, f);
     if (isfinite(f->exptime)) snprintf(ex, sizeof ex, "%g", f->exptime);
     if (isfinite(f->airmass)) snprintf(am, sizeof am, "%.3f", f->airmass);
@@ -75,8 +76,8 @@ static void refill(void)
     char t[300];
     int ok = 0, ex = 0;
     for (int i = 0; i < Q.s.n; i++) { ok += Q.s.f[i].state == PM_FR_OK; ex += Q.s.f[i].excluded; }
-    snprintf(t, sizeof t, "%d cuadros · %d analizados · %d excluidos%s%s", Q.s.n, ok, ex,
-             Q.s.ref >= 0 ? " · referencia: " : "", Q.s.ref >= 0 ? Q.s.f[Q.s.ref].name : "");
+    snprintf(t, sizeof t, _("%d cuadros · %d analizados · %d excluidos%s%s"), Q.s.n, ok, ex,
+             Q.s.ref >= 0 ? _(" · referencia: ") : "", Q.s.ref >= 0 ? Q.s.f[Q.s.ref].name : "");
     gtk_label_set_text(GTK_LABEL(Q.info), t);
 }
 
@@ -114,13 +115,13 @@ static void quality_plot(void)
     pm_plot_set(Q.plot, 0, x, y, k, PM_PLOT_LINE, 0.55, 0.65, 0.85, NULL);
     pm_plot_set(Q.plot, 1, x, y, k, PM_PLOT_POINTS, 0.1, 0.25, 0.7, "usados");
     pm_plot_set(Q.plot, 2, xe, ye, ke, PM_PLOT_POINTS, 0.85, 0.1, 0.1, ke ? "excluidos" : NULL);
-    static const char *yl[] = { "FWHM", "transparencia relativa", "fondo (ADU)", "masa de aire", "residuo del alineado (px)" };
+    static const char *yl[] = { "FWHM", N_("transparencia relativa"), N_("fondo (ADU)"), N_("masa de aire"), N_("residuo del alineado (px)") };
     char ylab[64];
-    snprintf(ylab, sizeof ylab, "%s", what == 0 ? (sc > 0 ? "FWHM (″)" : "FWHM (px)") : yl[what]);
+    snprintf(ylab, sizeof ylab, "%s", what == 0 ? (sc > 0 ? "FWHM (″)" : _("FWHM (px)")) : _(yl[what]));
     Q.plot->ymin = (what == 3) ? NAN : 0;
     if (Q.cur >= 0 && Q.cur < n && isfinite(jd0) && isfinite(Q.s.f[Q.cur].jd)) Q.plot->cursor_x = (Q.s.f[Q.cur].jd - jd0) * 24;
     else Q.plot->cursor_x = NAN;
-    pm_plot_labels(Q.plot, isfinite(jd0) ? "hora UT (h)" : "cuadro", ylab);
+    pm_plot_labels(Q.plot, isfinite(jd0) ? _("hora UT (h)") : "cuadro", ylab);
     pm_plot_redraw(Q.plot);
     g_free(x); g_free(y); g_free(xe); g_free(ye);
 }
@@ -136,7 +137,7 @@ static gboolean preview_expose(GtkWidget *wd, GdkEventExpose *ev, gpointer d)
     if (Q.cur < 0 || Q.cur >= Q.s.n || !Q.s.f[Q.cur].thumb) {
         cairo_set_source_rgb(cr, 0.7, 0.7, 0.7);
         cairo_move_to(cr, 10, 20);
-        cairo_show_text(cr, Q.s.n ? "Analizá la serie para ver las miniaturas" : "Agregá imágenes a la serie");
+        cairo_show_text(cr, Q.s.n ? _("Analizá la serie para ver las miniaturas") : _("Agregá imágenes a la serie"));
         cairo_destroy(cr);
         return TRUE;
     }
@@ -178,8 +179,8 @@ static gboolean preview_expose(GtkWidget *wd, GdkEventExpose *ev, gpointer d)
     g_object_unref(pb);
     char t[400], tm[32];
     fmt_time(tm, sizeof tm, f);
-    snprintf(t, sizeof t, "%d/%d  %s  %s%s%s", Q.cur + 1, Q.s.n, f->name, tm, f->excluded ? "  [excluido]" : "",
-             aligned ? "  · alineada (solo vista)" : "");
+    snprintf(t, sizeof t, "%d/%d  %s  %s%s%s", Q.cur + 1, Q.s.n, f->name, tm, f->excluded ? _("  [excluido]") : "",
+             aligned ? _("  · alineada (solo vista)") : "");
     cairo_set_source_rgb(cr, f->excluded ? 0.9 : 0.85, f->excluded ? 0.4 : 0.85, f->excluded ? 0.4 : 0.85);
     cairo_set_font_size(cr, 11);
     cairo_move_to(cr, 6, H - 5);
@@ -246,8 +247,8 @@ static void on_play(GtkToggleButton *b, gpointer d)
     if (gtk_toggle_button_get_active(b)) {
         double fps = gtk_spin_button_get_value(GTK_SPIN_BUTTON(Q.speed));
         Q.timer = g_timeout_add((guint)(1000 / fmax(fps, 0.5)), tick, NULL);
-        gtk_button_set_label(GTK_BUTTON(b), "■ Detener");
-    } else gtk_button_set_label(GTK_BUTTON(b), "▶ Película");
+        gtk_button_set_label(GTK_BUTTON(b), _("■ Detener"));
+    } else gtk_button_set_label(GTK_BUTTON(b), _("▶ Película"));
 }
 
 static void on_speed(GtkSpinButton *s, gpointer d)
@@ -272,7 +273,7 @@ static void set_busy(int on)
 static void add_files(GtkButton *b, gpointer d)
 {
     if (Q.busy) return;
-    GtkWidget *fc = gtk_file_chooser_dialog_new("Agregar imágenes a la serie", GTK_WINDOW(Q.win), GTK_FILE_CHOOSER_ACTION_OPEN,
+    GtkWidget *fc = gtk_file_chooser_dialog_new(_("Agregar imágenes a la serie"), GTK_WINDOW(Q.win), GTK_FILE_CHOOSER_ACTION_OPEN,
         GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL, GTK_STOCK_ADD, GTK_RESPONSE_ACCEPT, NULL);
     gtk_file_chooser_set_select_multiple(GTK_FILE_CHOOSER(fc), TRUE);
     GtkFileFilter *ff = gtk_file_filter_new();
@@ -294,7 +295,7 @@ static void add_files(GtkButton *b, gpointer d)
             if (pm_series_add(&Q.s, l->data, msg, sizeof msg)) { if (!bad++) snprintf(first, sizeof first, "%s", msg); }
             if (n % 10 == 0) {
                 gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(Q.progress), (double)n / tot);
-                gtk_progress_bar_set_text(GTK_PROGRESS_BAR(Q.progress), "Leyendo cabeceras…");
+                gtk_progress_bar_set_text(GTK_PROGRESS_BAR(Q.progress), _("Leyendo cabeceras…"));
                 while (gtk_events_pending()) gtk_main_iteration();
             }
         }
@@ -303,7 +304,7 @@ static void add_files(GtkButton *b, gpointer d)
         set_busy(0);
         refill();
         quality_plot();
-        if (bad) pm_message(GTK_MESSAGE_WARNING, "%d archivos no se pudieron agregar. El primero:\n%s", bad, first);
+        if (bad) pm_message(GTK_MESSAGE_WARNING, _("%d archivos no se pudieron agregar. El primero:\n%s"), bad, first);
     }
     gtk_widget_destroy(fc);
 }
@@ -340,7 +341,7 @@ static void on_ref(GtkButton *b, gpointer d)
     Q.s.analyzed = 0;
     for (int k = 0; k < Q.s.n; k++) Q.s.f[k].state = PM_FR_PENDING;
     refill();
-    pm_status(1, "Referencia: %s. Analizá la serie de nuevo.", Q.s.f[i].name);
+    pm_status(1, _("Referencia: %s. Analizá la serie de nuevo."), Q.s.f[i].name);
 }
 
 static void on_excl_toggled(GtkCellRendererToggle *r, char *path, gpointer d)
@@ -356,7 +357,7 @@ static void on_excl_toggled(GtkCellRendererToggle *r, char *path, gpointer d)
 static void on_save(GtkButton *b, gpointer d)
 {
     if (!Q.s.n) return;
-    GtkWidget *fc = gtk_file_chooser_dialog_new("Guardar la serie", GTK_WINDOW(Q.win), GTK_FILE_CHOOSER_ACTION_SAVE,
+    GtkWidget *fc = gtk_file_chooser_dialog_new(_("Guardar la serie"), GTK_WINDOW(Q.win), GTK_FILE_CHOOSER_ACTION_SAVE,
         GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL, GTK_STOCK_SAVE, GTK_RESPONSE_ACCEPT, NULL);
     gtk_file_chooser_set_do_overwrite_confirmation(GTK_FILE_CHOOSER(fc), TRUE);
     if (Q.path[0]) gtk_file_chooser_set_filename(GTK_FILE_CHOOSER(fc), Q.path);
@@ -366,8 +367,8 @@ static void on_save(GtkButton *b, gpointer d)
     }
     if (gtk_dialog_run(GTK_DIALOG(fc)) == GTK_RESPONSE_ACCEPT) {
         char *p = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(fc));
-        if (pm_series_save(&Q.s, p)) pm_message(GTK_MESSAGE_ERROR, "No se pudo guardar «%s».", p);
-        else { snprintf(Q.path, sizeof Q.path, "%s", p); pm_status(1, "Serie guardada: %s", p); }
+        if (pm_series_save(&Q.s, p)) pm_message(GTK_MESSAGE_ERROR, _("No se pudo guardar «%s»."), p);
+        else { snprintf(Q.path, sizeof Q.path, "%s", p); pm_status(1, _("Serie guardada: %s"), p); }
         g_free(p);
     }
     gtk_widget_destroy(fc);
@@ -376,10 +377,10 @@ static void on_save(GtkButton *b, gpointer d)
 static void on_load(GtkButton *b, gpointer d)
 {
     if (Q.busy) return;
-    GtkWidget *fc = gtk_file_chooser_dialog_new("Abrir una serie", GTK_WINDOW(Q.win), GTK_FILE_CHOOSER_ACTION_OPEN,
+    GtkWidget *fc = gtk_file_chooser_dialog_new(_("Abrir una serie"), GTK_WINDOW(Q.win), GTK_FILE_CHOOSER_ACTION_OPEN,
         GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL, GTK_STOCK_OPEN, GTK_RESPONSE_ACCEPT, NULL);
     GtkFileFilter *ff = gtk_file_filter_new();
-    gtk_file_filter_set_name(ff, "Series de Photometria");
+    gtk_file_filter_set_name(ff, _("Series de Photometria"));
     gtk_file_filter_add_pattern(ff, "*.pmseries");
     gtk_file_chooser_add_filter(GTK_FILE_CHOOSER(fc), ff);
     if (A.last_dir[0]) gtk_file_chooser_set_current_folder(GTK_FILE_CHOOSER(fc), A.last_dir);
@@ -420,7 +421,7 @@ static int progress(int i, int n, const char *name, void *d)
     }
     last_i = i;
     char t[300];
-    snprintf(t, sizeof t, "Analizando %s (%d de %d)", name, i + 1, n);
+    snprintf(t, sizeof t, _("Analizando %s (%d de %d)"), name, i + 1, n);
     gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(Q.progress), (double)i / n);
     gtk_progress_bar_set_text(GTK_PROGRESS_BAR(Q.progress), t);
     while (gtk_events_pending()) gtk_main_iteration();
@@ -435,8 +436,8 @@ static void analyze(int only_pending)
     PmCalibParams cp, *pcp = NULL;
     if (gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(Q.calib))) {
         if (pm_calib_current(&m, &cp)) {
-            pm_message(GTK_MESSAGE_INFO, "Para calibrar al vuelo, cargá bias, dark y/o flat en Calibración → Calibrar imágenes "
-                                         "(no hace falta agregar las Light ahí).");
+            pm_message(GTK_MESSAGE_INFO, _("Para calibrar al vuelo, cargá bias, dark y/o flat en Calibración → Calibrar imágenes "
+                                         "(no hace falta agregar las Light ahí)."));
             pm_calib_window();
             return;
         }
@@ -458,7 +459,7 @@ static void analyze(int only_pending)
     pm_log("series", "cuadros=%d ok=%d referencia=%s calibrada=%d segundos=%.1f %s", Q.s.n, ok,
            Q.s.ref >= 0 ? Q.s.f[Q.s.ref].path : "-", pcp != NULL, secs, msg);
     if (r) pm_message(GTK_MESSAGE_WARNING, "%s", msg);
-    else pm_status(1, "Serie analizada: %d de %d cuadros en %.0f s%s%s", ok, Q.s.n, secs, msg[0] ? " · " : "", msg);
+    else pm_status(1, _("Serie analizada: %d de %d cuadros en %.0f s%s%s"), ok, Q.s.n, secs, msg[0] ? " · " : "", msg);
 }
 
 static void on_analyze(GtkButton *b, gpointer d) { analyze(0); }
@@ -468,8 +469,8 @@ static void on_cancel(GtkButton *b, gpointer d) { Q.cancel_flag = 1; }
 static void on_auto_exclude(GtkButton *b, gpointer d)
 {
     if (!Q.s.n) return;
-    GtkWidget *dlg = gtk_dialog_new_with_buttons("Excluir cuadros malos", GTK_WINDOW(Q.win), GTK_DIALOG_MODAL | GTK_DIALOG_DESTROY_WITH_PARENT,
-        GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL, "Excluir", GTK_RESPONSE_OK, NULL);
+    GtkWidget *dlg = gtk_dialog_new_with_buttons(_("Excluir cuadros malos"), GTK_WINDOW(Q.win), GTK_DIALOG_MODAL | GTK_DIALOG_DESTROY_WITH_PARENT,
+        GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL, _("Excluir"), GTK_RESPONSE_OK, NULL);
     gtk_dialog_set_default_response(GTK_DIALOG(dlg), GTK_RESPONSE_OK);
     GtkWidget *t = gtk_table_new(4, 2, FALSE);
     gtk_container_set_border_width(GTK_CONTAINER(t), 6);
@@ -477,9 +478,9 @@ static void on_auto_exclude(GtkButton *b, gpointer d)
     gtk_spin_button_set_value(GTK_SPIN_BUTTON(tr), 0.6);
     GtkWidget *fw = gtk_spin_button_new_with_range(1, 5, 0.05);
     gtk_spin_button_set_value(GTK_SPIN_BUTTON(fw), 1.5);
-    GtkWidget *fa = gtk_check_button_new_with_label("Los que no se pudieron analizar o alinear");
+    GtkWidget *fa = gtk_check_button_new_with_label(_("Los que no se pudieron analizar o alinear"));
     gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(fa), TRUE);
-    GtkWidget *l1 = gtk_label_new("Transparencia menor que"), *l2 = gtk_label_new("FWHM mayor que (× la mediana)");
+    GtkWidget *l1 = gtk_label_new(_("Transparencia menor que")), *l2 = gtk_label_new(_("FWHM mayor que (× la mediana)"));
     gtk_misc_set_alignment(GTK_MISC(l1), 0, 0.5);
     gtk_misc_set_alignment(GTK_MISC(l2), 0, 0.5);
     gtk_table_attach(GTK_TABLE(t), l1, 0, 1, 0, 1, GTK_FILL, 0, 4, 2);
@@ -511,7 +512,7 @@ static void on_auto_exclude(GtkButton *b, gpointer d)
         }
         refill();
         quality_plot();
-        pm_status(1, "Se excluyeron %d cuadros más", nx);
+        pm_status(1, _("Se excluyeron %d cuadros más"), nx);
     }
     gtk_widget_destroy(dlg);
 }
@@ -532,7 +533,7 @@ static void open_frame(int i)
 static void on_open(GtkButton *b, gpointer d)
 {
     int i = selected();
-    if (i < 0) { pm_message(GTK_MESSAGE_INFO, "Elegí un cuadro de la tabla."); return; }
+    if (i < 0) { pm_message(GTK_MESSAGE_INFO, _("Elegí un cuadro de la tabla.")); return; }
     open_frame(i);
 }
 
@@ -542,8 +543,8 @@ static void on_open_every(GtkButton *b, gpointer d)
     int cnt = 0;
     for (int i = 0; i < Q.s.n; i += step) if (!Q.s.f[i].excluded) cnt++;
     if (cnt > 24) {
-        pm_message(GTK_MESSAGE_INFO, "Serían %d ventanas: para no llenar la memoria se abren como máximo 24. "
-                                     "Subí el «1 de cada» o usá la película.", cnt);
+        pm_message(GTK_MESSAGE_INFO, _("Serían %d ventanas: para no llenar la memoria se abren como máximo 24. "
+                                     "Subí el «1 de cada» o usá la película."), cnt);
         return;
     }
     set_busy(1);
@@ -568,7 +569,7 @@ static void on_row_activated(GtkTreeView *tv, GtkTreePath *p, GtkTreeViewColumn 
 static void on_export(GtkButton *b, gpointer d)
 {
     if (!Q.s.n) return;
-    GtkWidget *fc = gtk_file_chooser_dialog_new("Exportar la tabla de la serie (CSV)", GTK_WINDOW(Q.win), GTK_FILE_CHOOSER_ACTION_SAVE,
+    GtkWidget *fc = gtk_file_chooser_dialog_new(_("Exportar la tabla de la serie (CSV)"), GTK_WINDOW(Q.win), GTK_FILE_CHOOSER_ACTION_SAVE,
         GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL, GTK_STOCK_SAVE, GTK_RESPONSE_ACCEPT, NULL);
     gtk_file_chooser_set_do_overwrite_confirmation(GTK_FILE_CHOOSER(fc), TRUE);
     gtk_file_chooser_set_current_name(GTK_FILE_CHOOSER(fc), "serie.csv");
@@ -576,7 +577,7 @@ static void on_export(GtkButton *b, gpointer d)
     if (gtk_dialog_run(GTK_DIALOG(fc)) == GTK_RESPONSE_ACCEPT) {
         char *path = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(fc));
         FILE *f = fopen(path, "w");
-        if (!f) pm_message(GTK_MESSAGE_ERROR, "No se pudo escribir «%s».", path);
+        if (!f) pm_message(GTK_MESSAGE_ERROR, _("No se pudo escribir «%s»."), path);
         else {
             fprintf(f, "n,archivo,jd_mitad,filtro,exptime,masa_aire,excluido,estado,estrellas,emparejadas,rms_px,fwhm_px,fondo_adu,"
                        "sigma_fondo,transparencia,a,b,c,d,e,f\n");
@@ -588,7 +589,7 @@ static void on_export(GtkButton *b, gpointer d)
                         r->rms, r->fwhm, r->bg, r->bg_sigma, r->transp, r->xf.a, r->xf.b, r->xf.c, r->xf.d, r->xf.e, r->xf.f);
             }
             fclose(f);
-            pm_status(1, "Tabla de la serie exportada: %s", path);
+            pm_status(1, _("Tabla de la serie exportada: %s"), path);
         }
         g_free(path);
     }
@@ -634,7 +635,7 @@ static void build(void)
     Q.cur = -1;
     pm_series_init(&Q.s);
     Q.win = gtk_window_new(GTK_WINDOW_TOPLEVEL);
-    gtk_window_set_title(GTK_WINDOW(Q.win), "Serie de imágenes — Photometria");
+    gtk_window_set_title(GTK_WINDOW(Q.win), _("Serie de imágenes — Photometria"));
     gtk_window_set_transient_for(GTK_WINDOW(Q.win), GTK_WINDOW(A.window));
     gtk_window_set_destroy_with_parent(GTK_WINDOW(Q.win), TRUE);
     gtk_window_set_default_size(GTK_WINDOW(Q.win), 900, 720);
@@ -645,21 +646,21 @@ static void build(void)
     gtk_container_add(GTK_CONTAINER(Q.win), vb);
 
     GtkWidget *tb = gtk_hbox_new(FALSE, 3);
-    gtk_box_pack_start(GTK_BOX(tb), tbtn("Agregar…", "Agregar archivos FITS (solo se leen las cabeceras)", G_CALLBACK(add_files)), FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(tb), tbtn("Quitar", "Quitar el cuadro elegido de la serie", G_CALLBACK(on_remove)), FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(tb), tbtn("Vaciar", "Empezar una serie nueva", G_CALLBACK(on_clear)), FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(tb), tbtn("Abrir serie…", "Abrir una lista guardada (.pmseries)", G_CALLBACK(on_load)), FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(tb), tbtn("Guardar serie…", "Guardar la lista de cuadros, la referencia y los excluidos", G_CALLBACK(on_save)), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(tb), tbtn(_("Agregar…"), _("Agregar archivos FITS (solo se leen las cabeceras)"), G_CALLBACK(add_files)), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(tb), tbtn(_("Quitar"), _("Quitar el cuadro elegido de la serie"), G_CALLBACK(on_remove)), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(tb), tbtn(_("Vaciar"), _("Empezar una serie nueva"), G_CALLBACK(on_clear)), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(tb), tbtn(_("Abrir serie…"), _("Abrir una lista guardada (.pmseries)"), G_CALLBACK(on_load)), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(tb), tbtn(_("Guardar serie…"), _("Guardar la lista de cuadros, la referencia y los excluidos"), G_CALLBACK(on_save)), FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(tb), gtk_vseparator_new(), FALSE, FALSE, 2);
-    gtk_box_pack_start(GTK_BOX(tb), tbtn("Referencia", "Usar el cuadro elegido como referencia del alineado", G_CALLBACK(on_ref)), FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(tb), tbtn("Analizar", "Leer cada cuadro una vez: miniatura, alineado (sin remuestrear), FWHM, fondo y transparencia",
+    gtk_box_pack_start(GTK_BOX(tb), tbtn(_("Referencia"), _("Usar el cuadro elegido como referencia del alineado"), G_CALLBACK(on_ref)), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(tb), tbtn(_("Analizar"), _("Leer cada cuadro una vez: miniatura, alineado (sin remuestrear), FWHM, fondo y transparencia"),
                                          G_CALLBACK(on_analyze)), FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(tb), tbtn("Analizar nuevos", "Solo los cuadros agregados después", G_CALLBACK(on_analyze_pending)), FALSE, FALSE, 0);
-    Q.calib = gtk_check_button_new_with_label("Calibrar al vuelo");
-    gtk_widget_set_tooltip_text(Q.calib, "Aplicar bias, dark, flat y overscan de la ventana de calibración al leer cada cuadro "
-                                         "(no se escribe nada a disco)");
+    gtk_box_pack_start(GTK_BOX(tb), tbtn(_("Analizar nuevos"), _("Solo los cuadros agregados después"), G_CALLBACK(on_analyze_pending)), FALSE, FALSE, 0);
+    Q.calib = gtk_check_button_new_with_label(_("Calibrar al vuelo"));
+    gtk_widget_set_tooltip_text(Q.calib, _("Aplicar bias, dark, flat y overscan de la ventana de calibración al leer cada cuadro "
+                                         "(no se escribe nada a disco)"));
     gtk_box_pack_start(GTK_BOX(tb), Q.calib, FALSE, FALSE, 4);
-    gtk_box_pack_end(GTK_BOX(tb), tbtn("Exportar CSV…", "Tabla de calidad y transformaciones", G_CALLBACK(on_export)), FALSE, FALSE, 0);
+    gtk_box_pack_end(GTK_BOX(tb), tbtn(_("Exportar CSV…"), _("Tabla de calidad y transformaciones"), G_CALLBACK(on_export)), FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(vb), tb, FALSE, FALSE, 0);
 
     Q.store = gtk_list_store_new(F_COLS, G_TYPE_INT, G_TYPE_BOOLEAN, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_STRING,
@@ -672,9 +673,9 @@ static void build(void)
         gtk_tree_view_append_column(GTK_TREE_VIEW(Q.tv), gtk_tree_view_column_new_with_attributes("#", r, "text", F_N, "foreground", F_FG, NULL));
         GtkCellRenderer *t = gtk_cell_renderer_toggle_new();
         g_signal_connect(t, "toggled", G_CALLBACK(on_excl_toggled), NULL);
-        gtk_tree_view_append_column(GTK_TREE_VIEW(Q.tv), gtk_tree_view_column_new_with_attributes("Excl.", t, "active", F_EXCL, NULL));
+        gtk_tree_view_append_column(GTK_TREE_VIEW(Q.tv), gtk_tree_view_column_new_with_attributes(_("Excl."), t, "active", F_EXCL, NULL));
     }
-    const char *h[] = { "Archivo", "Hora UT", "Filtro", "Exp. (s)", "X", "Estrellas", "rms (px)", "FWHM", "Fondo", "Transp.", "Estado" };
+    const char *h[] = { _("Archivo"), _("Hora UT"), _("Filtro"), "Exp. (s)", "X", _("Estrellas"), _("rms (px)"), "FWHM", _("Fondo"), _("Transp."), _("Estado") };
     for (int c = 0; c < 11; c++) {
         GtkCellRenderer *r = gtk_cell_renderer_text_new();
         if (c == 0) g_object_set(r, "ellipsize", PANGO_ELLIPSIZE_MIDDLE, NULL);
@@ -701,8 +702,8 @@ static void build(void)
     g_signal_connect(Q.preview, "expose-event", G_CALLBACK(preview_expose), NULL);
     gtk_box_pack_start(GTK_BOX(pv), Q.preview, TRUE, TRUE, 0);
     GtkWidget *ph = gtk_hbox_new(FALSE, 4);
-    Q.play = gtk_toggle_button_new_with_label("▶ Película");
-    gtk_widget_set_tooltip_text(Q.play, "Pasar las miniaturas de los cuadros no excluidos (espacio). X excluye el cuadro mostrado");
+    Q.play = gtk_toggle_button_new_with_label(_("▶ Película"));
+    gtk_widget_set_tooltip_text(Q.play, _("Pasar las miniaturas de los cuadros no excluidos (espacio). X excluye el cuadro mostrado"));
     g_signal_connect(Q.play, "toggled", G_CALLBACK(on_play), NULL);
     gtk_box_pack_start(GTK_BOX(ph), Q.play, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(ph), gtk_label_new("cuadros/s"), FALSE, FALSE, 0);
@@ -710,45 +711,45 @@ static void build(void)
     gtk_spin_button_set_value(GTK_SPIN_BUTTON(Q.speed), 5);
     g_signal_connect(Q.speed, "value-changed", G_CALLBACK(on_speed), NULL);
     gtk_box_pack_start(GTK_BOX(ph), Q.speed, FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(ph), gtk_label_new("1 de cada"), FALSE, FALSE, 4);
+    gtk_box_pack_start(GTK_BOX(ph), gtk_label_new(_("1 de cada")), FALSE, FALSE, 4);
     Q.every = gtk_spin_button_new_with_range(1, 100, 1);
     gtk_spin_button_set_value(GTK_SPIN_BUTTON(Q.every), 1);
-    gtk_widget_set_tooltip_text(Q.every, "Para la película y para abrir cuadros completos");
+    gtk_widget_set_tooltip_text(Q.every, _("Para la película y para abrir cuadros completos"));
     gtk_box_pack_start(GTK_BOX(ph), Q.every, FALSE, FALSE, 0);
-    Q.aligned = gtk_check_button_new_with_label("Alineada (solo vista)");
-    gtk_widget_set_tooltip_text(Q.aligned, "Muestra la miniatura llevada a la referencia. Es solo para mirar: "
-                                           "la fotometría usa los píxeles originales de cada cuadro");
+    Q.aligned = gtk_check_button_new_with_label(_("Alineada (solo vista)"));
+    gtk_widget_set_tooltip_text(Q.aligned, _("Muestra la miniatura llevada a la referencia. Es solo para mirar: "
+                                           "la fotometría usa los píxeles originales de cada cuadro"));
     gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(Q.aligned), TRUE);
     g_signal_connect_swapped(Q.aligned, "toggled", G_CALLBACK(gtk_widget_queue_draw), Q.preview);
     gtk_box_pack_start(GTK_BOX(ph), Q.aligned, FALSE, FALSE, 4);
-    gtk_box_pack_end(GTK_BOX(ph), tbtn("Abrir 1 de cada N", "Abrir en ventanas los cuadros completos (como máximo 24)", G_CALLBACK(on_open_every)), FALSE, FALSE, 0);
-    gtk_box_pack_end(GTK_BOX(ph), tbtn("Abrir cuadro", "Abrir el cuadro elegido en resolución completa (también con doble clic)", G_CALLBACK(on_open)), FALSE, FALSE, 0);
+    gtk_box_pack_end(GTK_BOX(ph), tbtn(_("Abrir 1 de cada N"), _("Abrir en ventanas los cuadros completos (como máximo 24)"), G_CALLBACK(on_open_every)), FALSE, FALSE, 0);
+    gtk_box_pack_end(GTK_BOX(ph), tbtn(_("Abrir cuadro"), _("Abrir el cuadro elegido en resolución completa (también con doble clic)"), G_CALLBACK(on_open)), FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(pv), ph, FALSE, FALSE, 0);
-    gtk_notebook_append_page(GTK_NOTEBOOK(Q.nb), pv, gtk_label_new("Miniaturas"));
+    gtk_notebook_append_page(GTK_NOTEBOOK(Q.nb), pv, gtk_label_new(_("Miniaturas")));
 
     GtkWidget *qv = gtk_vbox_new(FALSE, 2);
     Q.plot = pm_plot_new(600, 240);
     gtk_box_pack_start(GTK_BOX(qv), Q.plot->area, TRUE, TRUE, 0);
     GtkWidget *qh = gtk_hbox_new(FALSE, 4);
     Q.what = gtk_combo_box_new_text();
-    const char *opts[] = { "FWHM (seeing)", "Transparencia (nubes)", "Fondo del cielo", "Masa de aire", "Residuo del alineado" };
+    const char *opts[] = { _("FWHM (seeing)"), _("Transparencia (nubes)"), _("Fondo del cielo"), _("Masa de aire"), _("Residuo del alineado") };
     for (int i = 0; i < 5; i++) gtk_combo_box_append_text(GTK_COMBO_BOX(Q.what), opts[i]);
     gtk_combo_box_set_active(GTK_COMBO_BOX(Q.what), 0);
     g_signal_connect_swapped(Q.what, "changed", G_CALLBACK(quality_plot), NULL);
     gtk_box_pack_start(GTK_BOX(qh), Q.what, FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(qh), tbtn("Excluir malos…", "Excluir por transparencia, por FWHM o por falla de alineado",
+    gtk_box_pack_start(GTK_BOX(qh), tbtn(_("Excluir malos…"), _("Excluir por transparencia, por FWHM o por falla de alineado"),
                                          G_CALLBACK(on_auto_exclude)), FALSE, FALSE, 0);
-    GtkWidget *ex = gtk_button_new_with_label("Exportar gráfico…");
+    GtkWidget *ex = gtk_button_new_with_label(_("Exportar gráfico…"));
     g_signal_connect(ex, "clicked", G_CALLBACK(on_export_plot), NULL);
     gtk_box_pack_end(GTK_BOX(qh), ex, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(qv), qh, FALSE, FALSE, 0);
-    gtk_notebook_append_page(GTK_NOTEBOOK(Q.nb), qv, gtk_label_new("Calidad en el tiempo"));
+    gtk_notebook_append_page(GTK_NOTEBOOK(Q.nb), qv, gtk_label_new(_("Calidad en el tiempo")));
     gtk_paned_pack2(GTK_PANED(pan), Q.nb, TRUE, TRUE);
     gtk_box_pack_start(GTK_BOX(vb), pan, TRUE, TRUE, 0);
 
     Q.busy_box = gtk_hbox_new(FALSE, 4);
     Q.progress = gtk_progress_bar_new();
-    Q.cancel = gtk_button_new_with_label("Cancelar");
+    Q.cancel = gtk_button_new_with_label(_("Cancelar"));
     g_signal_connect(Q.cancel, "clicked", G_CALLBACK(on_cancel), NULL);
     gtk_box_pack_start(GTK_BOX(Q.busy_box), Q.progress, TRUE, TRUE, 0);
     gtk_box_pack_start(GTK_BOX(Q.busy_box), Q.cancel, FALSE, FALSE, 0);

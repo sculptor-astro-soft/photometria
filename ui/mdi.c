@@ -7,6 +7,7 @@
  * enrolla (como Window Maker). La ventana activa es la última de A.wins. */
 #include "app.h"
 #include "../core/load.h"
+#include "i18n.h"
 
 #include <math.h>
 #include <string.h>
@@ -62,9 +63,9 @@ void pm_win_set_title(PmWin *w)
 
     char info[128];
     double z = w->view.zoom;
-    if (z >= 1) snprintf(info, sizeof info, "%d×%d  %s  zoom %.3g:1", img->w, img->h,
+    if (z >= 1) snprintf(info, sizeof info, _("%d×%d  %s  zoom %.3g:1"), img->w, img->h,
                          img->nchan == 3 ? "RGB" : "mono", z);
-    else snprintf(info, sizeof info, "%d×%d  %s  zoom 1:%.3g", img->w, img->h,
+    else snprintf(info, sizeof info, _("%d×%d  %s  zoom 1:%.3g"), img->w, img->h,
                   img->nchan == 3 ? "RGB" : "mono", 1 / z);
     gtk_label_set_text(GTK_LABEL(w->info_lbl), info);
 }
@@ -229,9 +230,9 @@ PmWin *pm_win_new(PmDoc *doc)
     gtk_misc_set_padding(GTK_MISC(w->title_lbl), 4, 1);
     gtk_label_set_ellipsize(GTK_LABEL(w->title_lbl), PANGO_ELLIPSIZE_MIDDLE);
     gtk_box_pack_start(GTK_BOX(th), w->title_lbl, TRUE, TRUE, 0);
-    gtk_box_pack_start(GTK_BOX(th), title_button("–", "Enrollar (doble clic en el título)", G_CALLBACK(on_shade_clicked), w), FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(th), title_button("□", "Maximizar en la mesa", G_CALLBACK(on_max_clicked), w), FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(th), title_button("×", "Cerrar (Ctrl+W)", G_CALLBACK(on_close_clicked), w), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(th), title_button("–", _("Enrollar (doble clic en el título)"), G_CALLBACK(on_shade_clicked), w), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(th), title_button("□", _("Maximizar en la mesa"), G_CALLBACK(on_max_clicked), w), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(th), title_button("×", _("Cerrar (Ctrl+W)"), G_CALLBACK(on_close_clicked), w), FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(vb), w->title, FALSE, FALSE, 0);
 
     /* Cuerpo: lienzo y renglón de abajo con la esquina para el tamaño. */
@@ -253,7 +254,7 @@ PmWin *pm_win_new(PmDoc *doc)
     gtk_box_pack_start(GTK_BOX(bottom), w->info_lbl, TRUE, TRUE, 0);
     GtkWidget *grip = gtk_event_box_new();
     gtk_widget_set_size_request(grip, 14, 14);
-    gtk_widget_set_tooltip_text(grip, "Arrastrar para cambiar el tamaño");
+    gtk_widget_set_tooltip_text(grip, _("Arrastrar para cambiar el tamaño"));
     gtk_widget_add_events(grip, GDK_BUTTON_PRESS_MASK | GDK_BUTTON_RELEASE_MASK |
                           GDK_POINTER_MOTION_MASK | GDK_POINTER_MOTION_HINT_MASK);
     g_signal_connect(grip, "button-press-event", G_CALLBACK(on_grip_press), w);
@@ -286,11 +287,11 @@ static void win_close(PmWin *w, int force, int activate)
     if (!force && doc->img->modified && doc->nviews == 1) {
         GtkWidget *d = gtk_message_dialog_new(GTK_WINDOW(A.window), GTK_DIALOG_MODAL,
             GTK_MESSAGE_QUESTION, GTK_BUTTONS_NONE,
-            "«%s» tiene cambios sin guardar.", pm_image_name(doc->img));
+            _("«%s» tiene cambios sin guardar."), pm_image_name(doc->img));
         gtk_message_dialog_format_secondary_text(GTK_MESSAGE_DIALOG(d),
-            "Si cerrás la ventana, la imagen se descarga y los cambios se pierden.");
-        gtk_dialog_add_buttons(GTK_DIALOG(d), "Cancelar", GTK_RESPONSE_CANCEL,
-                               "Descartar cambios", GTK_RESPONSE_ACCEPT, NULL);
+            _("Si cerrás la ventana, la imagen se descarga y los cambios se pierden."));
+        gtk_dialog_add_buttons(GTK_DIALOG(d), _("Cancelar"), GTK_RESPONSE_CANCEL,
+                               _("Descartar cambios"), GTK_RESPONSE_ACCEPT, NULL);
         gtk_dialog_set_default_response(GTK_DIALOG(d), GTK_RESPONSE_CANCEL);
         int r = gtk_dialog_run(GTK_DIALOG(d));
         gtk_widget_destroy(d);

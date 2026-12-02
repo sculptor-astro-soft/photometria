@@ -2,6 +2,7 @@
  * incluido al compilar).
  * Copyright (C) 2026 Sculptor Astro Soft. GPL v3 o posterior. */
 #include "app.h"
+#include "i18n.h"
 
 #include <string.h>
 
@@ -65,7 +66,7 @@ void pm_help_refs(void)
 {
     if (!win) {
         win = gtk_window_new(GTK_WINDOW_TOPLEVEL);
-        gtk_window_set_title(GTK_WINDOW(win), "Referencias y métodos — Photometria");
+        gtk_window_set_title(GTK_WINDOW(win), _("Referencias y métodos — Photometria"));
         gtk_window_set_transient_for(GTK_WINDOW(win), GTK_WINDOW(A.window));
         gtk_window_set_destroy_with_parent(GTK_WINDOW(win), TRUE);
         gtk_window_set_default_size(GTK_WINDOW(win), 760, 680);

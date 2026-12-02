@@ -7,6 +7,7 @@
 #include "ag/catalog.h"
 #include "ag/plate.h"
 #include "ag/wcs.h"
+#include "gettext.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -85,17 +86,17 @@ int pm_plate_solve(PmImage *img, const PmSolveParams *p, PmSolveResult *r, char 
     double ra = p->ra, dec = p->dec;
     if (!isfinite(ra) || !isfinite(dec)) {
         if (!pm_header_center(img, &ra, &dec)) {
-            snprintf(msg, len, "la cabecera no trae el centro (OBJCTRA/OBJCTDEC): escribilo a mano");
+            snprintf(msg, len, _("la cabecera no trae el centro (OBJCTRA/OBJCTDEC): escribilo a mano"));
             return -1;
         }
     }
-    if (!(p->scale > 0)) { snprintf(msg, len, "falta la escala aproximada (focal y píxel en Telescopio, cámara y escala)"); return -1; }
+    if (!(p->scale > 0)) { snprintf(msg, len, _("falta la escala aproximada (focal y píxel en Telescopio, cámara y escala)")); return -1; }
     /* Detección con la de Photometria; Astrographia usa coordenadas desde 0
      * con el centro del primer píxel en 0, Photometria en 0.5. */
     int c = img->nchan == 3 ? 1 : 0, maxn = p->maxstars > 20 ? p->maxstars : 300;
     PmStar *ps = malloc(sizeof(PmStar) * (size_t)maxn);
     Star *st = calloc((size_t)maxn, sizeof(Star));
-    if (!ps || !st) { free(ps); free(st); snprintf(msg, len, "sin memoria"); return -1; }
+    if (!ps || !st) { free(ps); free(st); snprintf(msg, len, _("sin memoria")); return -1; }
     int n = pm_detect_stars(img, c, 5, ps, maxn);
     for (int i = 0; i < n; i++) {
         st[i].x = ps[i].x - 0.5;
@@ -117,13 +118,13 @@ int pm_plate_solve(PmImage *img, const PmSolveParams *p, PmSolveResult *r, char 
     char err[1600] = "";
     if (p->catalog == PM_CAT_UAST) {
         nc = cat_load_uast(&cat, p->uast_dir, ra, dec, R, p->mag_bright, p->mag_faint);
-        if (nc < 0) snprintf(err, sizeof err, "no hay paquetes de estrellas de Uranographia en %s", p->uast_dir);
+        if (nc < 0) snprintf(err, sizeof err, _("no hay paquetes de estrellas de Uranographia en %s"), p->uast_dir);
     } else if (p->catalog == PM_CAT_CSV) {
         nc = cat_load_table(&cat, p->csv, ra, dec, R, p->mag_bright, p->mag_faint);
-        if (nc < 0) snprintf(err, sizeof err, "no se pudo leer %s", p->csv);
+        if (nc < 0) snprintf(err, sizeof err, _("no se pudo leer %s"), p->csv);
     } else nc = cat_fetch_gaia(&cat, p->vizier, p->cachedir, ra, dec, R, p->mag_bright, p->mag_faint, p->timeout, err, sizeof err);
     if (nc < 5) {
-        if (!err[0]) snprintf(err, sizeof err, "el catálogo tiene solo %d estrellas en el campo (radio %.1f′)", nc < 0 ? 0 : nc, R * 60);
+        if (!err[0]) snprintf(err, sizeof err, _("el catálogo tiene solo %d estrellas en el campo (radio %.1f′)"), nc < 0 ? 0 : nc, R * 60);
         snprintf(msg, len, "%s", err);
         cat_free(&cat);
         free(st);
@@ -185,8 +186,8 @@ int pm_plate_solve(PmImage *img, const PmSolveParams *p, PmSolveResult *r, char 
     char a[32], d[32];
     pm_fmt_ra(r->ra_c, a, sizeof a);
     pm_fmt_dec(r->dec_c, d, sizeof d);
-    snprintf(msg, len, "centro %s %s · %.4f″/px · ángulo %.2f°%s · orden %d con %d de %d estrellas de %s · rms %.2f″ / %.2f″",
-             a, d, r->scale, r->rotation, r->flipped ? " (espejada)" : "", r->order, r->nused, r->nref, cat.name, r->rms_ra, r->rms_dec);
+    snprintf(msg, len, _("centro %s %s · %.4f″/px · ángulo %.2f°%s · orden %d con %d de %d estrellas de %s · rms %.2f″ / %.2f″"),
+             a, d, r->scale, r->rotation, r->flipped ? _(" (espejada)") : "", r->order, r->nused, r->nref, cat.name, r->rms_ra, r->rms_dec);
     free(refs);
     cat_free(&cat);
     return 0;

@@ -7,6 +7,7 @@
  * las ventanas, en ADU (absoluto) o en unidades de fondo y σ (relativo). */
 #include "app.h"
 #include "../core/load.h"
+#include "i18n.h"
 
 #include <math.h>
 #include <string.h>
@@ -98,7 +99,7 @@ static gboolean on_expose(GtkWidget *wd, GdkEventExpose *ev, gpointer d)
     if (!w) {
         gdk_cairo_set_source_color(cr, &st->text[GTK_STATE_INSENSITIVE]);
         cairo_move_to(cr, 8, Hh / 2.0);
-        cairo_show_text(cr, "Sin imagen");
+        cairo_show_text(cr, _("Sin imagen"));
         cairo_destroy(cr);
         return TRUE;
     }
@@ -409,8 +410,8 @@ GtkWidget *pm_histo_new(void)
     H.area = gtk_drawing_area_new();
     gtk_widget_set_size_request(H.area, 180, 64);
     gtk_widget_set_tooltip_text(H.area,
-        "Arrastrar: mover negro o blanco · Rueda: zoom en el histograma · "
-        "Botón del medio: correr · Doble clic: todo el rango");
+        _("Arrastrar: mover negro o blanco · Rueda: zoom en el histograma · "
+        "Botón del medio: correr · Doble clic: todo el rango"));
     gtk_widget_add_events(H.area, GDK_BUTTON_PRESS_MASK | GDK_BUTTON_RELEASE_MASK |
                           GDK_POINTER_MOTION_MASK | GDK_POINTER_MOTION_HINT_MASK | GDK_SCROLL_MASK);
     g_signal_connect(H.area, "expose-event", G_CALLBACK(on_expose), NULL);
@@ -429,47 +430,47 @@ GtkWidget *pm_histo_new(void)
     gtk_table_set_row_spacings(GTK_TABLE(t), 2);
 
     H.preset = gtk_combo_box_new_text();
-    for (int p = 0; p < PM_PRESET_COUNT; p++) gtk_combo_box_append_text(GTK_COMBO_BOX(H.preset), pm_preset_name((PmPreset)p));
-    gtk_widget_set_tooltip_text(H.preset, "Ajustes rápidos (H = Auto)");
+    for (int p = 0; p < PM_PRESET_COUNT; p++) gtk_combo_box_append_text(GTK_COMBO_BOX(H.preset), _(pm_preset_name((PmPreset)p)));
+    gtk_widget_set_tooltip_text(H.preset, _("Ajustes rápidos (H = Auto)"));
     g_signal_connect(H.preset, "changed", G_CALLBACK(on_preset), NULL);
     H.transfer = gtk_combo_box_new_text();
-    for (int k = 0; k < PM_TF_COUNT; k++) gtk_combo_box_append_text(GTK_COMBO_BOX(H.transfer), pm_transfer_name((PmTransfer)k));
-    gtk_widget_set_tooltip_text(H.transfer, "Función de transferencia");
+    for (int k = 0; k < PM_TF_COUNT; k++) gtk_combo_box_append_text(GTK_COMBO_BOX(H.transfer), _(pm_transfer_name((PmTransfer)k)));
+    gtk_widget_set_tooltip_text(H.transfer, _("Función de transferencia"));
     g_signal_connect(H.transfer, "changed", G_CALLBACK(on_transfer), NULL);
 
-    H.black = spin(-1e30, 1e30, 1, 1, "Punto negro (ADU)");
-    H.white = spin(-1e30, 1e30, 1, 1, "Punto blanco (ADU)");
-    H.gamma = spin(0.1, 5, 0.05, 2, "Medios tonos (gamma)");
+    H.black = spin(-1e30, 1e30, 1, 1, _("Punto negro (ADU)"));
+    H.white = spin(-1e30, 1e30, 1, 1, _("Punto blanco (ADU)"));
+    H.gamma = spin(0.1, 5, 0.05, 2, _("Medios tonos (gamma)"));
 
     GtkWidget *l;
-    l = gtk_label_new("Preset"); gtk_misc_set_alignment(GTK_MISC(l), 0, 0.5);
+    l = gtk_label_new(_("Preset")); gtk_misc_set_alignment(GTK_MISC(l), 0, 0.5);
     gtk_table_attach(GTK_TABLE(t), l, 0, 1, 0, 1, GTK_FILL, 0, 0, 0);
     gtk_table_attach(GTK_TABLE(t), H.preset, 1, 2, 0, 1, GTK_FILL | GTK_EXPAND, 0, 0, 0);
-    l = gtk_label_new("Curva"); gtk_misc_set_alignment(GTK_MISC(l), 0, 0.5);
+    l = gtk_label_new(_("Curva")); gtk_misc_set_alignment(GTK_MISC(l), 0, 0.5);
     gtk_table_attach(GTK_TABLE(t), l, 2, 3, 0, 1, GTK_FILL, 0, 0, 0);
     gtk_table_attach(GTK_TABLE(t), H.transfer, 3, 4, 0, 1, GTK_FILL | GTK_EXPAND, 0, 0, 0);
-    l = gtk_label_new("Negro"); gtk_misc_set_alignment(GTK_MISC(l), 0, 0.5);
+    l = gtk_label_new(_("Negro")); gtk_misc_set_alignment(GTK_MISC(l), 0, 0.5);
     gtk_table_attach(GTK_TABLE(t), l, 0, 1, 1, 2, GTK_FILL, 0, 0, 0);
     gtk_table_attach(GTK_TABLE(t), H.black, 1, 2, 1, 2, GTK_FILL | GTK_EXPAND, 0, 0, 0);
-    l = gtk_label_new("Blanco"); gtk_misc_set_alignment(GTK_MISC(l), 0, 0.5);
+    l = gtk_label_new(_("Blanco")); gtk_misc_set_alignment(GTK_MISC(l), 0, 0.5);
     gtk_table_attach(GTK_TABLE(t), l, 2, 3, 1, 2, GTK_FILL, 0, 0, 0);
     gtk_table_attach(GTK_TABLE(t), H.white, 3, 4, 1, 2, GTK_FILL | GTK_EXPAND, 0, 0, 0);
-    l = gtk_label_new("Gamma"); gtk_misc_set_alignment(GTK_MISC(l), 0, 0.5);
+    l = gtk_label_new(_("Gamma")); gtk_misc_set_alignment(GTK_MISC(l), 0, 0.5);
     gtk_table_attach(GTK_TABLE(t), l, 0, 1, 2, 3, GTK_FILL, 0, 0, 0);
     gtk_table_attach(GTK_TABLE(t), H.gamma, 1, 2, 2, 3, GTK_FILL | GTK_EXPAND, 0, 0, 0);
-    H.logy = gtk_check_button_new_with_label("Escala log");
-    gtk_widget_set_tooltip_text(H.logy, "Eje vertical logarítmico");
+    H.logy = gtk_check_button_new_with_label(_("Escala log"));
+    gtk_widget_set_tooltip_text(H.logy, _("Eje vertical logarítmico"));
     gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(H.logy), TRUE);
     g_signal_connect(H.logy, "toggled", G_CALLBACK(on_logy), NULL);
     gtk_table_attach(GTK_TABLE(t), H.logy, 2, 4, 2, 3, GTK_FILL, 0, 0, 0);
     gtk_box_pack_start(GTK_BOX(vb), t, FALSE, FALSE, 0);
 
     GtkWidget *hb = gtk_hbox_new(FALSE, 6);
-    H.all = gtk_check_button_new_with_label("Aplicar a todas");
-    gtk_widget_set_tooltip_text(H.all, "El mismo ajuste en todas las ventanas (A)");
-    H.rel = gtk_check_button_new_with_label("Relativo");
-    gtk_widget_set_tooltip_text(H.rel, "Copiar el ajuste en unidades de fondo y σ de cada imagen, "
-                                "así todas se ven igual aunque cambie el cielo (recomendado para blink)");
+    H.all = gtk_check_button_new_with_label(_("Aplicar a todas"));
+    gtk_widget_set_tooltip_text(H.all, _("El mismo ajuste en todas las ventanas (A)"));
+    H.rel = gtk_check_button_new_with_label(_("Relativo"));
+    gtk_widget_set_tooltip_text(H.rel, _("Copiar el ajuste en unidades de fondo y σ de cada imagen, "
+                                "así todas se ven igual aunque cambie el cielo (recomendado para blink)"));
     gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(H.rel), TRUE);
     gtk_widget_set_sensitive(H.rel, FALSE);
     g_signal_connect(H.all, "toggled", G_CALLBACK(on_all), NULL);

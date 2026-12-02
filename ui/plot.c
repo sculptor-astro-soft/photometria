@@ -2,6 +2,7 @@
  * Copyright (C) 2026 Sculptor Astro Soft. GPL v3 o posterior. */
 #include "plot.h"
 #include "app.h"
+#include "i18n.h"
 
 #include <math.h>
 #include <string.h>
@@ -218,20 +219,20 @@ int pm_plot_save_csv(PmPlot *p, const char *path)
 
 void pm_plot_export_dialog(PmPlot *p, GtkWindow *parent, const char *defname)
 {
-    GtkWidget *fc = gtk_file_chooser_dialog_new("Exportar gráfico (PNG o CSV)", parent,
+    GtkWidget *fc = gtk_file_chooser_dialog_new(_("Exportar gráfico (PNG o CSV)"), parent,
         GTK_FILE_CHOOSER_ACTION_SAVE, GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL, GTK_STOCK_SAVE, GTK_RESPONSE_ACCEPT, NULL);
     gtk_file_chooser_set_do_overwrite_confirmation(GTK_FILE_CHOOSER(fc), TRUE);
     gtk_file_chooser_set_current_name(GTK_FILE_CHOOSER(fc), defname);
     if (A.last_dir[0]) gtk_file_chooser_set_current_folder(GTK_FILE_CHOOSER(fc), A.last_dir);
-    GtkWidget *note = gtk_label_new("La extensión elige el formato: .png (imagen) o .csv (datos)");
+    GtkWidget *note = gtk_label_new(_("La extensión elige el formato: .png (imagen) o .csv (datos)"));
     gtk_widget_show(note);
     gtk_file_chooser_set_extra_widget(GTK_FILE_CHOOSER(fc), note);
     if (gtk_dialog_run(GTK_DIALOG(fc)) == GTK_RESPONSE_ACCEPT) {
         char *path = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(fc));
         const char *dot = strrchr(path, '.');
         int r = (dot && !strcasecmp(dot, ".csv")) ? pm_plot_save_csv(p, path) : pm_plot_save_png(p, path, 900, 560);
-        if (r) pm_message(GTK_MESSAGE_ERROR, "No se pudo guardar «%s».", path);
-        else pm_status(1, "Gráfico guardado: %s", path);
+        if (r) pm_message(GTK_MESSAGE_ERROR, _("No se pudo guardar «%s»."), path);
+        else pm_status(1, _("Gráfico guardado: %s"), path);
         g_free(path);
     }
     gtk_widget_destroy(fc);

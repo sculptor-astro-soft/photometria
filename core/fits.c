@@ -2,6 +2,7 @@
  * Copyright (C) 2026 Sculptor Astro Soft. GPL v3 o posterior. */
 #define _GNU_SOURCE
 #include "fits.h"
+#include "gettext.h"
 
 #include <errno.h>
 #include <math.h>
@@ -76,7 +77,7 @@ static int read_hdu_header(FILE *f, uint64_t fsize, Hdu *u, int want_cards,
             memset(block + r, ' ', BLOCK - r);
         }
         if (++nblocks > MAX_HEADER_BLOCKS) {
-            msgf(msg, msglen, "cabecera demasiado larga%s", "");
+            msgf(msg, msglen, _("cabecera demasiado larga%s"), "");
             return PM_ERR_FMT;
         }
         for (int i = 0; i < 36 && !got_end; i++) {
@@ -92,7 +93,7 @@ static int read_hdu_header(FILE *f, uint64_t fsize, Hdu *u, int want_cards,
                 else if (strcmp(key, "XTENSION") == 0) {
                     snprintf(u->xtension, sizeof u->xtension, "%s", val);
                 } else {
-                    if (start == 0) msgf(msg, msglen, "no es un archivo FITS%s", "");
+                    if (start == 0) msgf(msg, msglen, _("no es un archivo FITS%s"), "");
                     return start == 0 ? PM_ERR_FMT : 0;   /* basura al final: se ignora */
                 }
                 continue;
@@ -126,22 +127,22 @@ static int read_hdu_header(FILE *f, uint64_t fsize, Hdu *u, int want_cards,
         if (r < BLOCK) break;
     }
     if (!got_end) {
-        msg_append(msg, msglen, "cabecera sin END");
+        msg_append(msg, msglen, _("cabecera sin END"));
         if (nblocks == 0) return PM_ERR_FMT;
     }
 
     /* Validación de la estructura. */
     long ab = (u->bitpix < 0 && u->bitpix > -1000) ? -u->bitpix : u->bitpix;
     if (ab != 8 && ab != 16 && ab != 32 && ab != 64) {
-        msgf(msg, msglen, "BITPIX inválido%s", "");
+        msgf(msg, msglen, _("BITPIX inválido%s"), "");
         return PM_ERR_FMT;
     }
     if (u->naxis < 0 || u->naxis > 9) {
-        msgf(msg, msglen, "NAXIS inválido%s", "");
+        msgf(msg, msglen, _("NAXIS inválido%s"), "");
         return PM_ERR_FMT;
     }
     if (u->gcount < 0 || u->pcount < 0) {
-        msgf(msg, msglen, "PCOUNT o GCOUNT inválidos%s", "");
+        msgf(msg, msglen, _("PCOUNT o GCOUNT inválidos%s"), "");
         return PM_ERR_FMT;
     }
     if (u->bscale == 0.0) u->bscale = 1.0;
@@ -152,13 +153,13 @@ static int read_hdu_header(FILE *f, uint64_t fsize, Hdu *u, int want_cards,
         /* En los grupos aleatorios NAXIS1 = 0 no cuenta. */
         for (int k = 0; k < u->naxis; k++) {
             long v = u->naxisn[k];
-            if (v < 0) { msgf(msg, msglen, "NAXISn negativo%s", ""); return PM_ERR_FMT; }
+            if (v < 0) { msgf(msg, msglen, _("NAXISn negativo%s"), ""); return PM_ERR_FMT; }
             if (v == 0 && k == 0 && u->is_primary) continue;
-            if (v > 0 && n > UINT64_MAX / (uint64_t)v) { msgf(msg, msglen, "tamaño desbordado%s", ""); return PM_ERR_FMT; }
+            if (v > 0 && n > UINT64_MAX / (uint64_t)v) { msgf(msg, msglen, _("tamaño desbordado%s"), ""); return PM_ERR_FMT; }
             n *= (uint64_t)v;
         }
         n = (uint64_t)u->gcount * (n + (uint64_t)u->pcount);
-        if (n > UINT64_MAX / 8) { msgf(msg, msglen, "tamaño desbordado%s", ""); return PM_ERR_FMT; }
+        if (n > UINT64_MAX / 8) { msgf(msg, msglen, _("tamaño desbordado%s"), ""); return PM_ERR_FMT; }
         n *= (uint64_t)(ab / 8);
     }
     u->data_offset = (uint64_t)ftello(f);
@@ -192,8 +193,8 @@ static int locate(FILE *f, uint64_t fsize, int hdu, int want_cards, Hdu *u,
         if ((hdu < 0 && is_image_hdu(u)) || hdu == i) {
             if (!is_image_hdu(u)) {
                 pm_header_free(u->hdr); u->hdr = NULL;
-                if (u->zimage) { msgf(msg, msglen, "imagen comprimida (fpack): todavía no soportada%s", ""); return PM_ERR_UNSUP; }
-                msgf(msg, msglen, "la HDU pedida no es una imagen%s", "");
+                if (u->zimage) { msgf(msg, msglen, _("imagen comprimida (fpack): todavía no soportada%s"), ""); return PM_ERR_UNSUP; }
+                msgf(msg, msglen, _("la HDU pedida no es una imagen%s"), "");
                 return PM_ERR_NOIMG;
             }
             return PM_OK;
@@ -204,10 +205,10 @@ static int locate(FILE *f, uint64_t fsize, int hdu, int want_cards, Hdu *u,
         if (fseeko(f, (off_t)next, SEEK_SET) != 0) break;
     }
     if (saw_fpack) {
-        msgf(msg, msglen, "imagen comprimida (fpack): todavía no soportada%s", "");
+        msgf(msg, msglen, _("imagen comprimida (fpack): todavía no soportada%s"), "");
         return PM_ERR_UNSUP;
     }
-    msgf(msg, msglen, "el archivo no tiene una imagen de 2 ejes%s", "");
+    msgf(msg, msglen, _("el archivo no tiene una imagen de 2 ejes%s"), "");
     return PM_ERR_NOIMG;
 }
 
@@ -219,7 +220,7 @@ static void hdu_dims(const Hdu *u, int *w, int *h, int *nchan, char *msg, size_t
     if (n3 == 3) *nchan = 3;
     else {
         *nchan = 1;
-        if (n3 > 1) msg_append(msg, msglen, "cubo de datos: se lee solo el primer plano");
+        if (n3 > 1) msg_append(msg, msglen, _("cubo de datos: se lee solo el primer plano"));
     }
 }
 
@@ -237,10 +238,10 @@ static FILE *open_sized(const char *path, uint64_t *fsize, char *msg, size_t msg
 {
     struct stat st;
     FILE *f = fopen(path, "rb");
-    if (!f) { msgf(msg, msglen, "no se pudo abrir: %s", strerror(errno)); return NULL; }
+    if (!f) { msgf(msg, msglen, _("no se pudo abrir: %s"), strerror(errno)); return NULL; }
     if (fstat(fileno(f), &st) != 0 || !S_ISREG(st.st_mode)) {
         fclose(f);
-        msgf(msg, msglen, "no es un archivo común%s", "");
+        msgf(msg, msglen, _("no es un archivo común%s"), "");
         return NULL;
     }
     *fsize = (uint64_t)st.st_size;
@@ -294,7 +295,7 @@ int pm_fits_read(const char *path, int hdu, PmImage **out, char *msg, size_t msg
     if (!img) {
         fclose(f);
         pm_header_free(u.hdr);
-        msgf(msg, msglen, "imagen demasiado grande o sin memoria%s", "");
+        msgf(msg, msglen, _("imagen demasiado grande o sin memoria%s"), "");
         return PM_ERR_MEM;
     }
     pm_header_free(img->hdr);
@@ -306,12 +307,12 @@ int pm_fits_read(const char *path, int hdu, PmImage **out, char *msg, size_t msg
     uint64_t npix = (uint64_t)w * (uint64_t)h * (uint64_t)nchan;
     uint64_t avail = fsize > u.data_offset ? fsize - u.data_offset : 0;
     uint64_t can = avail / (uint64_t)bpp;
-    if (can < npix) msg_append(msg, msglen, "archivo truncado: faltan datos, completados con NaN");
+    if (can < npix) msg_append(msg, msglen, _("archivo truncado: faltan datos, completados con NaN"));
 
     /* Conversión por trozos de ~1 MB, para no duplicar la imagen en RAM. */
     enum { CHUNK = 1 << 20 };
     unsigned char *buf = malloc(CHUNK);
-    if (!buf) { fclose(f); pm_image_free(img); msgf(msg, msglen, "sin memoria%s", ""); return PM_ERR_MEM; }
+    if (!buf) { fclose(f); pm_image_free(img); msgf(msg, msglen, _("sin memoria%s"), ""); return PM_ERR_MEM; }
     fseeko(f, (off_t)u.data_offset, SEEK_SET);
 
     const double bz = u.bzero, bs = u.bscale;
@@ -364,7 +365,7 @@ int pm_fits_reader_open(PmFitsReader *r, const char *path, char *msg, size_t msg
     if (!pm_image_bytes(r->w, r->h, r->nchan)) {
         fclose(f);
         pm_header_free(u.hdr);
-        msgf(msg, msglen, "imagen demasiado grande%s", "");
+        msgf(msg, msglen, _("imagen demasiado grande%s"), "");
         return PM_ERR_MEM;
     }
     r->f = f;
@@ -471,7 +472,7 @@ int pm_fits_write(const char *path, const PmImage *img, int bitpix, char *msg, s
     if (!tmp) return PM_ERR_MEM;
     snprintf(tmp, tlen, "%s.tmp%ld", path, (long)getpid());
     FILE *f = fopen(tmp, "wb");
-    if (!f) { msgf(msg, msglen, "no se pudo escribir: %s", strerror(errno)); free(tmp); return PM_ERR_IO; }
+    if (!f) { msgf(msg, msglen, _("no se pudo escribir: %s"), strerror(errno)); free(tmp); return PM_ERR_IO; }
 
     size_t npix = (size_t)img->w * (size_t)img->h * (size_t)img->nchan;
     double mn = INFINITY, mx = -INFINITY;
@@ -545,7 +546,7 @@ int pm_fits_write(const char *path, const PmImage *img, int bitpix, char *msg, s
     if (fsync(fileno(f)) != 0 && errno != EINVAL) bad = 1;
     if (fclose(f) != 0) bad = 1;
     if (bad || rename(tmp, path) != 0) {
-        msgf(msg, msglen, "error al escribir: %s", strerror(errno));
+        msgf(msg, msglen, _("error al escribir: %s"), strerror(errno));
         unlink(tmp);
         free(tmp);
         return PM_ERR_IO;

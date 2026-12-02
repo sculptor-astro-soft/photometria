@@ -2,6 +2,7 @@
  * Copyright (C) 2026 Sculptor Astro Soft. GPL v3 o posterior. */
 #include "app.h"
 #include "../core/load.h"
+#include "i18n.h"
 
 #include <math.h>
 #include <string.h>
@@ -140,7 +141,7 @@ void pm_view_measure_at_cursor(PmWin *w)
     pm_phot_params_for(img, &p);
     PmPhotResult r;
     pm_phot_measure(img, ref_chan(img), w->cur_x, w->cur_y, &p, &r);
-    if (!r.ok) { pm_status(1, "No se pudo medir ahí."); return; }
+    if (!r.ok) { pm_status(1, _("No se pudo medir ahí.")); return; }
     w->mark = r;
     w->has_mark = 1;
     pm_phot_add_row(w, &r);

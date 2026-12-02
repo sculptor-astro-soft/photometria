@@ -6,6 +6,7 @@
  * no se muestran: las regenera el escritor al guardar. */
 #include "app.h"
 #include "../core/load.h"
+#include "i18n.h"
 
 #include <ctype.h>
 #include <math.h>
@@ -34,12 +35,12 @@ void pm_headedit_load(PmWin *w)
     gtk_list_store_clear(E.store);
     set_dirty(0);
     if (!w) {
-        gtk_label_set_text(GTK_LABEL(E.info), "Sin imagen");
+        gtk_label_set_text(GTK_LABEL(E.info), _("Sin imagen"));
         return;
     }
     PmImage *img = w->doc->img;
     char info[200];
-    snprintf(info, sizeof info, "%s · BITPIX %d · %d×%d%s · %d tarjetas",
+    snprintf(info, sizeof info, _("%s · BITPIX %d · %d×%d%s · %d tarjetas"),
              pm_image_name(img), img->src_bitpix, img->w, img->h,
              img->nchan == 3 ? "×3" : "", img->hdr->n);
     gtk_label_set_text(GTK_LABEL(E.info), info);
@@ -129,8 +130,8 @@ static void on_apply(GtkButton *b, gpointer d)
         else if (key[0] && pm_key_structural(key)) bad = 2;
         if (bad) {
             pm_message(GTK_MESSAGE_ERROR, bad == 1 ?
-                "Renglón %d: «%s» no es una palabra clave FITS válida (hasta 8 caracteres: A-Z, 0-9, - y _)." :
-                "Renglón %d: «%s» la escribe el programa al guardar; no se puede editar.", line, key);
+                _("Renglón %d: «%s» no es una palabra clave FITS válida (hasta 8 caracteres: A-Z, 0-9, - y _).") :
+                _("Renglón %d: «%s» la escribe el programa al guardar; no se puede editar."), line, key);
             g_free(key); g_free(val); g_free(com);
             pm_header_free(h);
             return;
@@ -159,7 +160,7 @@ static void on_apply(GtkButton *b, gpointer d)
     pm_session_refresh();
     pm_headedit_load(E.win);
     pm_mirilla_update(A.active);
-    pm_status(1, "Cabecera actualizada. Se escribe al guardar (Ctrl+S).");
+    pm_status(1, _("Cabecera actualizada. Se escribe al guardar (Ctrl+S)."));
 }
 
 static GtkTreeViewColumn *col(const char *title, int c, int width)
@@ -179,7 +180,7 @@ GtkWidget *pm_headedit_new(void)
     memset(&E, 0, sizeof E);
     GtkWidget *vb = gtk_vbox_new(FALSE, 3);
     gtk_container_set_border_width(GTK_CONTAINER(vb), 3);
-    E.info = gtk_label_new("Sin imagen");
+    E.info = gtk_label_new(_("Sin imagen"));
     gtk_misc_set_alignment(GTK_MISC(E.info), 0, 0.5);
     gtk_label_set_ellipsize(GTK_LABEL(E.info), PANGO_ELLIPSIZE_END);
     gtk_box_pack_start(GTK_BOX(vb), E.info, FALSE, FALSE, 0);
@@ -189,9 +190,9 @@ GtkWidget *pm_headedit_new(void)
     gtk_tree_view_set_rules_hint(GTK_TREE_VIEW(E.tree), TRUE);
     gtk_tree_view_set_enable_search(GTK_TREE_VIEW(E.tree), TRUE);
     gtk_tree_view_set_search_column(GTK_TREE_VIEW(E.tree), C_KEY);
-    gtk_tree_view_append_column(GTK_TREE_VIEW(E.tree), col("Clave", C_KEY, 74));
-    gtk_tree_view_append_column(GTK_TREE_VIEW(E.tree), col("Valor", C_VAL, 130));
-    gtk_tree_view_append_column(GTK_TREE_VIEW(E.tree), col("Comentario", C_COM, 200));
+    gtk_tree_view_append_column(GTK_TREE_VIEW(E.tree), col(_("Clave"), C_KEY, 74));
+    gtk_tree_view_append_column(GTK_TREE_VIEW(E.tree), col(_("Valor"), C_VAL, 130));
+    gtk_tree_view_append_column(GTK_TREE_VIEW(E.tree), col(_("Comentario"), C_COM, 200));
     {
         PangoFontDescription *fd = pango_font_description_from_string("Monospace 8");
         gtk_widget_modify_font(E.tree, fd);
@@ -204,12 +205,12 @@ GtkWidget *pm_headedit_new(void)
     gtk_box_pack_start(GTK_BOX(vb), sw, TRUE, TRUE, 0);
 
     GtkWidget *bb = gtk_hbox_new(FALSE, 4);
-    GtkWidget *add = gtk_button_new_with_label("Agregar");
-    GtkWidget *del = gtk_button_new_with_label("Borrar");
-    E.revert = gtk_button_new_with_label("Deshacer");
-    E.apply = gtk_button_new_with_label("Aplicar");
-    gtk_widget_set_tooltip_text(add, "Agregar una tarjeta debajo de la seleccionada");
-    gtk_widget_set_tooltip_text(E.apply, "Validar y pasar los cambios a la imagen (se escriben al guardar)");
+    GtkWidget *add = gtk_button_new_with_label(_("Agregar"));
+    GtkWidget *del = gtk_button_new_with_label(_("Borrar"));
+    E.revert = gtk_button_new_with_label(_("Deshacer"));
+    E.apply = gtk_button_new_with_label(_("Aplicar"));
+    gtk_widget_set_tooltip_text(add, _("Agregar una tarjeta debajo de la seleccionada"));
+    gtk_widget_set_tooltip_text(E.apply, _("Validar y pasar los cambios a la imagen (se escriben al guardar)"));
     g_signal_connect(add, "clicked", G_CALLBACK(on_add), NULL);
     g_signal_connect(del, "clicked", G_CALLBACK(on_del), NULL);
     g_signal_connect(E.revert, "clicked", G_CALLBACK(on_revert), NULL);

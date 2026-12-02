@@ -7,6 +7,7 @@
 #include "seeing.h"
 #include "stats.h"
 #include "stretch.h"
+#include "gettext.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -109,7 +110,7 @@ int pm_series_save(const PmSeries *s, const char *path)
 int pm_series_load(PmSeries *s, const char *path, char *msg, size_t len)
 {
     FILE *f = fopen(path, "r");
-    if (!f) { snprintf(msg, len, "no se pudo abrir %s", path); return -1; }
+    if (!f) { snprintf(msg, len, _("no se pudo abrir %s"), path); return -1; }
     pm_series_free(s);
     char line[4200], ref[4200] = "";
     int bad = 0;
@@ -131,7 +132,7 @@ int pm_series_load(PmSeries *s, const char *path, char *msg, size_t len)
     for (int i = 0; i < s->n; i++) if (!strcmp(s->f[i].path, ref)) s->ref = i;
     if (bad && msg && len) {
         size_t n = strlen(msg);
-        snprintf(msg + n, len - n, " (%d archivos no se encontraron)", bad);
+        snprintf(msg + n, len - n, _(" (%d archivos no se encontraron)"), bad);
     }
     return 0;
 }
@@ -225,7 +226,7 @@ int pm_series_analyze(PmSeries *s, const PmMasters *m, const PmCalibParams *cp, 
                       PmSeriesProgress cb, void *cbd, char *msg, size_t len)
 {
     if (msg && len) msg[0] = '\0';
-    if (s->n == 0 || s->ref < 0) { snprintf(msg, len, "la serie está vacía"); return -1; }
+    if (s->n == 0 || s->ref < 0) { snprintf(msg, len, _("la serie está vacía")); return -1; }
     if (!s->thumb_factor) {
         int big = s->f[s->ref].w > s->f[s->ref].h ? s->f[s->ref].w : s->f[s->ref].h;
         s->thumb_factor = big > 400 ? (big + 399) / 400 : 1;
@@ -234,11 +235,11 @@ int pm_series_analyze(PmSeries *s, const PmMasters *m, const PmCalibParams *cp, 
     if (!s->analyzed || !only_pending) {
         char m2[1024];
         PmImage *ri = pm_series_load_frame(s, s->ref, m, cp, m2, sizeof m2);
-        if (!ri) { snprintf(msg, len, "referencia %s: %s", s->f[s->ref].name, m2); return -1; }
+        if (!ri) { snprintf(msg, len, _("referencia %s: %s"), s->f[s->ref].name, m2); return -1; }
         int c = ri->nchan == 3 ? 1 : 0;
         s->nrs = pm_detect_stars(ri, c, 5, s->rs, 40);
         if (s->nrs < 3) {
-            snprintf(msg, len, "en la referencia %s se detectaron solo %d estrellas", s->f[s->ref].name, s->nrs);
+            snprintf(msg, len, _("en la referencia %s se detectaron solo %d estrellas"), s->f[s->ref].name, s->nrs);
             pm_image_free(ri);
             return -1;
         }
@@ -275,7 +276,7 @@ int pm_series_analyze(PmSeries *s, const PmMasters *m, const PmCalibParams *cp, 
         fr->nstars = n;
         if (n < 3 || pm_match_stars(s->rs, s->nrs, stars, n, &fr->xf, &fr->nmatch, &fr->rms) != 0) {
             fr->state = PM_FR_FAILED;
-            snprintf(fr->why, sizeof fr->why, n < 3 ? "solo %d estrellas (¿nubes?)" : "no se pudo alinear", n);
+            snprintf(fr->why, sizeof fr->why, n < 3 ? _("solo %d estrellas (¿nubes?)") : _("no se pudo alinear"), n);
             fr->transp = NAN;
             fails++;
             pm_image_free(img);
@@ -299,6 +300,6 @@ int pm_series_analyze(PmSeries *s, const PmMasters *m, const PmCalibParams *cp, 
         fr->state = PM_FR_OK;
         pm_image_free(img);
     }
-    if (fails) snprintf(msg, len, "%d cuadros no se pudieron analizar", fails);
+    if (fails) snprintf(msg, len, _("%d cuadros no se pudieron analizar"), fails);
     return 0;
 }

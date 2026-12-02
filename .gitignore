@@ -1,9 +1,10 @@
 *.o
+*.tmp[0-9]*
 /photometria
-/tests/test_core
-/tests/test_core_asan
 /tests/fuzz
 /tests/mkfield
-*.tmp[0-9]*
+/tests/test_core
+/tests/test_core_asan
+locale/
 tests/mkseries
 ui/refs.inc

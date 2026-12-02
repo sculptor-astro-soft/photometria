@@ -5,6 +5,7 @@
  * sirve para mostrar, no para medir (para eso está el FITS). */
 #include "app.h"
 #include "../core/load.h"
+#include "i18n.h"
 
 #include <string.h>
 #include <strings.h>
@@ -24,11 +25,11 @@ int pm_export_image(const PmImage *img, const PmLut *lut, const char *path, char
 {
     const char *type = type_for(path);
     if (!type) {
-        snprintf(msg, len, "extensión desconocida: usá .png, .jpg o .bmp");
+        snprintf(msg, len, _("extensión desconocida: usá .png, .jpg o .bmp"));
         return -1;
     }
     GdkPixbuf *pb = gdk_pixbuf_new(GDK_COLORSPACE_RGB, FALSE, 8, img->w, img->h);
-    if (!pb) { snprintf(msg, len, "sin memoria para exportar"); return -1; }
+    if (!pb) { snprintf(msg, len, _("sin memoria para exportar")); return -1; }
     PmView v = { 0, 0, 1.0, 1, 0, 0 };
     pm_render_rgb(img, lut, &v, gdk_pixbuf_get_pixels(pb), img->w, img->h,
                   gdk_pixbuf_get_rowstride(pb), 0);
@@ -39,7 +40,7 @@ int pm_export_image(const PmImage *img, const PmLut *lut, const char *path, char
     else ok = gdk_pixbuf_save(pb, path, type, &err, NULL);
     g_object_unref(pb);
     if (!ok) {
-        snprintf(msg, len, "%s", err ? err->message : "no se pudo guardar");
+        snprintf(msg, len, "%s", err ? err->message : _("no se pudo guardar"));
         if (err) g_error_free(err);
         return -1;
     }

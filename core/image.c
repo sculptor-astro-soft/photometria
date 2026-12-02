@@ -1,6 +1,7 @@
 /* Photometria — imagen en memoria.
  * Copyright (C) 2026 Sculptor Astro Soft. GPL v3 o posterior. */
 #include "image.h"
+#include "gettext.h"
 
 #include <math.h>
 #include <stdint.h>
@@ -61,7 +62,7 @@ void pm_image_set_path(PmImage *img, const char *path)
 
 const char *pm_image_name(const PmImage *img)
 {
-    if (!img->path) return "(sin nombre)";
+    if (!img->path) return _("(sin nombre)");
     const char *s = strrchr(img->path, '/');
     return s ? s + 1 : img->path;
 }

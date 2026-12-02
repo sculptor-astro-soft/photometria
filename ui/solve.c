@@ -5,6 +5,7 @@
 #include "../core/airmass.h"
 #include "../core/load.h"
 #include "../core/platesolve.h"
+#include "i18n.h"
 
 #include <math.h>
 #include <string.h>
@@ -46,9 +47,9 @@ static void load_conf(void)
 static void save_conf(void)
 {
     GKeyFile *k = g_key_file_new();
-    g_key_file_set_comment(k, NULL, NULL, " Photometria: solución de placa (catálogo y parámetros)", NULL);
+    g_key_file_set_comment(k, NULL, NULL, _(" Photometria: solución de placa (catálogo y parámetros)"), NULL);
     g_key_file_set_integer(k, "catalogo", "fuente", S.p.catalog);
-    g_key_file_set_comment(k, "catalogo", "fuente", " 0 = Gaia DR3 por VizieR (curl o wget), 1 = paquetes de Uranographia, 2 = tabla CSV", NULL);
+    g_key_file_set_comment(k, "catalogo", "fuente", _(" 0 = Gaia DR3 por VizieR (curl o wget), 1 = paquetes de Uranographia, 2 = tabla CSV"), NULL);
     g_key_file_set_string(k, "catalogo", "vizier", S.p.vizier);
     g_key_file_set_string(k, "catalogo", "paquetes", S.p.uast_dir);
     g_key_file_set_string(k, "catalogo", "csv", S.p.csv);
@@ -86,14 +87,14 @@ static void fill_from_image(PmImage *img)
     }
     char t[300];
     snprintf(t, sizeof t, "%s: %s", pm_image_name(img),
-             src == 2 ? "ya tiene WCS (se vuelve a resolver desde ese centro)" : src == 1 ? "centro de OBJCTRA/OBJCTDEC" :
-             "la cabecera no trae el centro: escribilo");
+             src == 2 ? _("ya tiene WCS (se vuelve a resolver desde ese centro)") : src == 1 ? _("centro de OBJCTRA/OBJCTDEC") :
+             _("la cabecera no trae el centro: escribilo"));
     gtk_label_set_text(GTK_LABEL(S.info), t);
 }
 
 static void on_csv(GtkButton *b, gpointer d)
 {
-    GtkWidget *fc = gtk_file_chooser_dialog_new("Catálogo (ra, dec, mag en grados)", GTK_WINDOW(S.dlg), GTK_FILE_CHOOSER_ACTION_OPEN,
+    GtkWidget *fc = gtk_file_chooser_dialog_new(_("Catálogo (ra, dec, mag en grados)"), GTK_WINDOW(S.dlg), GTK_FILE_CHOOSER_ACTION_OPEN,
         GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL, GTK_STOCK_OPEN, GTK_RESPONSE_ACCEPT, NULL);
     if (S.p.csv[0]) gtk_file_chooser_set_filename(GTK_FILE_CHOOSER(fc), S.p.csv);
     if (gtk_dialog_run(GTK_DIALOG(fc)) == GTK_RESPONSE_ACCEPT) {
@@ -165,21 +166,21 @@ static int solve_one(PmWin *w, const PmSolveParams *base, int use_entries, char 
 
 static void on_solve(GtkButton *b, gpointer all)
 {
-    if (!A.active) { pm_message(GTK_MESSAGE_INFO, "Abrí una imagen."); return; }
+    if (!A.active) { pm_message(GTK_MESSAGE_INFO, _("Abrí una imagen.")); return; }
     PmSolveParams p;
     read_params(&p);
     GdkCursor *cur = gdk_cursor_new(GDK_WATCH);
     gdk_window_set_cursor(S.dlg->window, cur);
     gdk_cursor_unref(cur);
-    gtk_label_set_text(GTK_LABEL(S.info), p.catalog == PM_CAT_GAIA_VIZIER ? "Bajando Gaia DR3 de VizieR y resolviendo…" : "Resolviendo…");
+    gtk_label_set_text(GTK_LABEL(S.info), p.catalog == PM_CAT_GAIA_VIZIER ? _("Bajando Gaia DR3 de VizieR y resolviendo…") : _("Resolviendo…"));
     while (gtk_events_pending()) gtk_main_iteration();
     char msg[1200];
     if (!all) {
         int rc = solve_one(A.active, &p, 1, msg, sizeof msg);
         char t[1400];
-        snprintf(t, sizeof t, "%s: %s%s", pm_image_name(A.active->doc->img), rc ? "no se pudo resolver: " : "", msg);
+        snprintf(t, sizeof t, "%s: %s%s", pm_image_name(A.active->doc->img), rc ? _("no se pudo resolver: ") : "", msg);
         gtk_label_set_text(GTK_LABEL(S.info), t);
-        if (!rc) pm_status(1, "WCS agregado a %s (guardá la imagen para conservarlo)", pm_image_name(A.active->doc->img));
+        if (!rc) pm_status(1, _("WCS agregado a %s (guardá la imagen para conservarlo)"), pm_image_name(A.active->doc->img));
     } else {
         int ok = 0, n = 0;
         GString *g = g_string_new(NULL);
@@ -195,7 +196,7 @@ static void on_solve(GtkButton *b, gpointer all)
             while (gtk_events_pending()) gtk_main_iteration();
         }
         g_list_free(done);
-        g_string_append_printf(g, "%d de %d imágenes con WCS (guardalas para conservarlo).", ok, n);
+        g_string_append_printf(g, _("%d de %d imágenes con WCS (guardalas para conservarlo)."), ok, n);
         gtk_label_set_text(GTK_LABEL(S.info), g->str);
         g_string_free(g, TRUE);
     }
@@ -219,11 +220,11 @@ static GtkWidget *row(GtkWidget *t, int r, const char *label, GtkWidget *w, cons
 
 void pm_solve_dialog(void)
 {
-    if (!A.active) { pm_message(GTK_MESSAGE_INFO, "Abrí primero una imagen."); return; }
+    if (!A.active) { pm_message(GTK_MESSAGE_INFO, _("Abrí primero una imagen.")); return; }
     if (!S.loaded) { load_conf(); S.loaded = 1; }
     if (!S.dlg) {
         S.dlg = gtk_window_new(GTK_WINDOW_TOPLEVEL);
-        gtk_window_set_title(GTK_WINDOW(S.dlg), "Resolver placa (WCS) — Photometria");
+        gtk_window_set_title(GTK_WINDOW(S.dlg), _("Resolver placa (WCS) — Photometria"));
         gtk_window_set_transient_for(GTK_WINDOW(S.dlg), GTK_WINDOW(A.window));
         gtk_window_set_destroy_with_parent(GTK_WINDOW(S.dlg), TRUE);
         g_signal_connect(S.dlg, "delete-event", G_CALLBACK(gtk_widget_hide_on_delete), NULL);
@@ -231,23 +232,23 @@ void pm_solve_dialog(void)
         gtk_container_set_border_width(GTK_CONTAINER(vb), 6);
         gtk_container_add(GTK_CONTAINER(S.dlg), vb);
         GtkWidget *t = gtk_table_new(8, 2, FALSE);
-        S.ra = row(t, 0, "AR del centro", gtk_entry_new(), "hh mm ss (en horas) o grados");
-        S.dec = row(t, 1, "Dec del centro", gtk_entry_new(), "±gg mm ss o grados");
-        S.scale = row(t, 2, "Escala aproximada (″/px)", gtk_entry_new(), "De la focal y el píxel; se acepta un 5 % de error");
-        S.point = row(t, 3, "Error del centro (′)", gtk_spin_button_new_with_range(1, 120, 1), "Cuánto puede estar corrido el centro");
+        S.ra = row(t, 0, _("AR del centro"), gtk_entry_new(), _("hh mm ss (en horas) o grados"));
+        S.dec = row(t, 1, _("Dec del centro"), gtk_entry_new(), _("±gg mm ss o grados"));
+        S.scale = row(t, 2, _("Escala aproximada (″/px)"), gtk_entry_new(), /* xgettext:no-c-format */ _("De la focal y el píxel; se acepta un 5 % de error"));
+        S.point = row(t, 3, _("Error del centro (′)"), gtk_spin_button_new_with_range(1, 120, 1), _("Cuánto puede estar corrido el centro"));
         gtk_spin_button_set_value(GTK_SPIN_BUTTON(S.point), S.p.pointing);
-        S.order = row(t, 4, "Orden de la placa", gtk_spin_button_new_with_range(1, 3, 1),
-                      "1: seis constantes (TAN); 2 o 3: absorbe la distorsión del campo (TAN-SIP)");
+        S.order = row(t, 4, _("Orden de la placa"), gtk_spin_button_new_with_range(1, 3, 1),
+                      _("1: seis constantes (TAN); 2 o 3: absorbe la distorsión del campo (TAN-SIP)"));
         gtk_spin_button_set_value(GTK_SPIN_BUTTON(S.order), S.p.order);
         S.cat = gtk_combo_box_new_text();
-        gtk_combo_box_append_text(GTK_COMBO_BOX(S.cat), "Gaia DR3 por VizieR (curl o wget)");
-        gtk_combo_box_append_text(GTK_COMBO_BOX(S.cat), "Paquetes Gaia de Uranographia");
-        gtk_combo_box_append_text(GTK_COMBO_BOX(S.cat), "Tabla CSV (ra, dec, mag)");
+        gtk_combo_box_append_text(GTK_COMBO_BOX(S.cat), _("Gaia DR3 por VizieR (curl o wget)"));
+        gtk_combo_box_append_text(GTK_COMBO_BOX(S.cat), _("Paquetes Gaia de Uranographia"));
+        gtk_combo_box_append_text(GTK_COMBO_BOX(S.cat), _("Tabla CSV (ra, dec, mag)"));
         gtk_combo_box_set_active(GTK_COMBO_BOX(S.cat), S.p.catalog);
-        row(t, 5, "Catálogo", S.cat, "Lo bajado de VizieR queda en ~/.cache/photometria/vizier");
-        S.csvbtn = gtk_button_new_with_label(S.p.csv[0] ? (strrchr(S.p.csv, '/') ? strrchr(S.p.csv, '/') + 1 : S.p.csv) : "Elegir tabla…");
+        row(t, 5, _("Catálogo"), S.cat, _("Lo bajado de VizieR queda en ~/.cache/photometria/vizier"));
+        S.csvbtn = gtk_button_new_with_label(S.p.csv[0] ? (strrchr(S.p.csv, '/') ? strrchr(S.p.csv, '/') + 1 : S.p.csv) : _("Elegir tabla…"));
         g_signal_connect(S.csvbtn, "clicked", G_CALLBACK(on_csv), NULL);
-        row(t, 6, "Tabla", S.csvbtn, NULL);
+        row(t, 6, _("Tabla"), S.csvbtn, NULL);
         GtkWidget *mh = gtk_hbox_new(FALSE, 4);
         S.mb = gtk_spin_button_new_with_range(-2, 22, 0.5);
         S.mf = gtk_spin_button_new_with_range(-2, 22, 0.5);
@@ -256,7 +257,7 @@ void pm_solve_dialog(void)
         gtk_box_pack_start(GTK_BOX(mh), S.mb, FALSE, FALSE, 0);
         gtk_box_pack_start(GTK_BOX(mh), gtk_label_new("a"), FALSE, FALSE, 0);
         gtk_box_pack_start(GTK_BOX(mh), S.mf, FALSE, FALSE, 0);
-        row(t, 7, "Magnitudes del catálogo", mh, "Las más débiles que el límite de la imagen solo confunden");
+        row(t, 7, _("Magnitudes del catálogo"), mh, _("Las más débiles que el límite de la imagen solo confunden"));
         gtk_box_pack_start(GTK_BOX(vb), t, FALSE, FALSE, 0);
         S.info = gtk_label_new("");
         gtk_misc_set_alignment(GTK_MISC(S.info), 0, 0);
@@ -265,10 +266,10 @@ void pm_solve_dialog(void)
         gtk_widget_set_size_request(S.info, 460, -1);
         gtk_box_pack_start(GTK_BOX(vb), S.info, FALSE, FALSE, 4);
         GtkWidget *bb = gtk_hbox_new(FALSE, 4);
-        GtkWidget *b1 = gtk_button_new_with_label("Resolver la imagen activa");
+        GtkWidget *b1 = gtk_button_new_with_label(_("Resolver la imagen activa"));
         g_signal_connect(b1, "clicked", G_CALLBACK(on_solve), GINT_TO_POINTER(0));
-        GtkWidget *b2 = gtk_button_new_with_label("Resolver todas las abiertas");
-        gtk_widget_set_tooltip_text(b2, "Cada una con el centro y la escala de su propia cabecera");
+        GtkWidget *b2 = gtk_button_new_with_label(_("Resolver todas las abiertas"));
+        gtk_widget_set_tooltip_text(b2, _("Cada una con el centro y la escala de su propia cabecera"));
         g_signal_connect(b2, "clicked", G_CALLBACK(on_solve), GINT_TO_POINTER(1));
         gtk_box_pack_start(GTK_BOX(bb), b1, FALSE, FALSE, 0);
         gtk_box_pack_start(GTK_BOX(bb), b2, FALSE, FALSE, 0);
