@@ -16,6 +16,17 @@ LDLIBS  += -lm
 # Archivos de más de 2 GB (videos SER, cubos) también en sistemas de 32 bits.
 CPPFLAGS += -D_FILE_OFFSET_BITS=64 -D_LARGEFILE_SOURCE
 
+# Sin los archivos de desarrollo de GTK 2, pkg-config no devuelve nada y el compilador se detiene en
+# «glib.h: No such file or directory». Se avisa antes, solo si se compila el programa (las pruebas no usan GTK).
+ifneq ($(if $(MAKECMDGOALS),$(filter all photometria install,$(MAKECMDGOALS)),si),)
+ifneq ($(shell pkg-config --exists gtk+-2.0 2>/dev/null && echo si),si)
+$(error Faltan pkg-config o los archivos de desarrollo de GTK 2 (gtk+-2.0). Debian/Ubuntu: sudo apt install build-essential pkg-config libgtk2.0-dev gettext ; Fedora: sudo dnf install gcc make pkgconf-pkg-config gtk2-devel gettext ; Slackware 15: vienen con gtk+2)
+endif
+ifeq ($(shell command -v msgfmt 2>/dev/null),)
+$(error Falta msgfmt para compilar las traducciones. Debian/Ubuntu: sudo apt install gettext ; Fedora: sudo dnf install gettext ; Slackware 15: paquete gettext-tools)
+endif
+endif
+
 GTK_CFLAGS := $(shell pkg-config --cflags gtk+-2.0)
 GTK_LIBS   := $(shell pkg-config --libs gtk+-2.0)
 
