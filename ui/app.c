@@ -77,6 +77,7 @@ void pm_apply_theme(void)
         pm_win_set_title(w);
         pm_view_redraw(w);
     }
+    if (A.toolbar) gtk_toolbar_set_style(GTK_TOOLBAR(A.toolbar), A.night ? GTK_TOOLBAR_TEXT : GTK_TOOLBAR_ICONS);
     pm_histo_update();
     pm_mirilla_update(A.active);
 }
@@ -1375,15 +1376,15 @@ static const GtkActionEntry entries[] = {
     { "WindowMenu", NULL, N_("Ve_ntana"), NULL, NULL, NULL },
     { "ProcessMenu", NULL, N_("_Procesar"), NULL, NULL, NULL },
     { "CalibMenu", NULL, N_("_Calibración"), NULL, NULL, NULL },
-    { "Calib", NULL, N_("_Calibrar imágenes…"), "<control>B", N_("Bias, dark, flat y overscan: masters y calibración de las Light (Ctrl+B)"), G_CALLBACK(act_calib) },
+    { "Calib", "pm-calib", N_("_Calibrar imágenes…"), "<control>B", N_("Bias, dark, flat y overscan: masters y calibración de las Light (Ctrl+B)"), G_CALLBACK(act_calib) },
     { "PhotTable", NULL, N_("_Tabla de mediciones"), NULL, N_("Las mediciones fijadas con clic; calibrar ZP y exportar CSV (F)"), G_CALLBACK(act_phot_table) },
     { "FilterMenu", NULL, N_("_Filtros"), NULL, NULL, NULL },
-    { "Align", NULL, N_("_Alinear imágenes…"), "<control>L", N_("Alinear por estrellas, por un punto marcado, siguiendo un objeto o por centro de brillo (Ctrl+L)"), G_CALLBACK(act_align) },
-    { "Seeing", NULL, N_("Medir _seeing…"), "<control>G", N_("FWHM del perfil promedio de todas las estrellas útiles, en segundos de arco (Ctrl+G)"), G_CALLBACK(act_seeing) },
+    { "Align", "pm-align", N_("_Alinear imágenes…"), "<control>L", N_("Alinear por estrellas, por un punto marcado, siguiendo un objeto o por centro de brillo (Ctrl+L)"), G_CALLBACK(act_align) },
+    { "Seeing", "pm-seeing", N_("Medir _seeing…"), "<control>G", N_("FWHM del perfil promedio de todas las estrellas útiles, en segundos de arco (Ctrl+G)"), G_CALLBACK(act_seeing) },
     { "Growth", NULL, N_("Curva de _crecimiento…"), "<control>U", N_("Flujo encerrado según el radio de apertura: pérdida, corrección de apertura y radio de SNR máxima (Ctrl+U)"), G_CALLBACK(act_growth) },
     { "LimMag", NULL, N_("Análisis de _magnitud límite…"), "<control>M", N_("Cuentas de estrellas por magnitud, completitud, SNR y brillo del cielo, calibrado con estrellas del campo (Ctrl+M)"), G_CALLBACK(act_limmag) },
-    { "Series", NULL, N_("_Serie de imágenes…"), "<control>R", N_("Cientos de cuadros sin cargarlos: alineado sin remuestrear, calidad, película y exclusión (Ctrl+R)"), G_CALLBACK(act_series) },
-    { "Combine", NULL, N_("_Combinar imágenes…"), "<control>K", N_("Media, mediana, suma o sigma-clip de imágenes alineadas (Ctrl+K)"), G_CALLBACK(act_combine) },
+    { "Series", "pm-series", N_("_Serie de imágenes…"), "<control>R", N_("Cientos de cuadros sin cargarlos: alineado sin remuestrear, calidad, película y exclusión (Ctrl+R)"), G_CALLBACK(act_series) },
+    { "Combine", "pm-combine", N_("_Combinar imágenes…"), "<control>K", N_("Media, mediana, suma o sigma-clip de imágenes alineadas (Ctrl+K)"), G_CALLBACK(act_combine) },
     { "FGauss", NULL, N_("_Gaussiano (paso bajo)…"), NULL, NULL, G_CALLBACK(act_f_gauss) },
     { "FBox", NULL, N_("Media _móvil…"), NULL, NULL, G_CALLBACK(act_f_box) },
     { "FMedian", NULL, N_("_Mediana…"), NULL, N_("Quita píxeles calientes y rayos cósmicos"), G_CALLBACK(act_f_median) },
@@ -1410,13 +1411,13 @@ static const GtkActionEntry entries[] = {
     { "AutoStretch", NULL, N_("_Histograma automático"), NULL, N_("Histograma automático (H)"), G_CALLBACK(act_auto) },
     { "Measure", NULL, N_("_Medir en la mirilla"), NULL, N_("Fijar la medición donde está el cursor (M o clic)"), G_CALLBACK(act_measure) },
     { "Stats", NULL, N_("_Estadística de la imagen"), NULL, N_("Estadística completa (S)"), G_CALLBACK(act_stats) },
-    { "Cascade", NULL, N_("_Cascada"), NULL, N_("Ventanas en cascada (C)"), G_CALLBACK(act_cascade) },
-    { "Tile", NULL, N_("_Mosaico"), NULL, N_("Ventanas en mosaico (T)"), G_CALLBACK(act_tile) },
+    { "Cascade", "pm-cascade", N_("_Cascada"), NULL, N_("Ventanas en cascada (C)"), G_CALLBACK(act_cascade) },
+    { "Tile", "pm-tile", N_("_Mosaico"), NULL, N_("Ventanas en mosaico (T)"), G_CALLBACK(act_tile) },
     { "TileH", NULL, N_("Mosaico _horizontal"), NULL, N_("Todas en una fila"), G_CALLBACK(act_tile_h) },
     { "TileV", NULL, N_("Mosaico _vertical"), NULL, N_("Todas en una columna"), G_CALLBACK(act_tile_v) },
     { "Max", NULL, N_("Ma_ximizar o restaurar"), NULL, N_("Maximizar en la mesa (X)"), G_CALLBACK(act_max) },
-    { "Next", NULL, N_("_Siguiente"), NULL, N_("Ventana siguiente (Espacio o Tab)"), G_CALLBACK(act_next) },
-    { "Prev", NULL, N_("_Anterior"), NULL, N_("Ventana anterior (Mayús+Tab)"), G_CALLBACK(act_prev) },
+    { "Next", "pm-blink", N_("_Siguiente"), NULL, N_("Ventana siguiente: blink a mano (Espacio o Tab)"), G_CALLBACK(act_next) },
+    { "Prev", GTK_STOCK_GO_BACK, N_("_Anterior"), NULL, N_("Ventana anterior (Mayús+Tab)"), G_CALLBACK(act_prev) },
     { "Keys", NULL, N_("_Teclas"), "F1", N_("Lista de teclas (F1)"), G_CALLBACK(act_keys) },
     { "Refs", NULL, N_("_Referencias y métodos"), "<shift>F1", N_("Libros, artículos y nombres de los métodos de cada operación"), G_CALLBACK(act_refs) },
     { "IsoView", NULL, N_("_Isofotas sobre la imagen…"), NULL, N_("Curvas de nivel en toda la imagen activa (Mayús+O)"), G_CALLBACK(act_isov) },
@@ -1425,19 +1426,19 @@ static const GtkActionEntry entries[] = {
     { "FRho", NULL, N_("Normalización 1/_ρ…"), NULL, N_("Multiplica por la distancia al núcleo (comas)"), G_CALLBACK(act_rho) },
     { "FAz", NULL, N_("División por el perfil _azimutal…"), NULL, N_("Asimetrías de una coma respecto de su promedio por anillos"), G_CALLBACK(act_az) },
     { "FRL", NULL, N_("_Deconvolución Richardson-Lucy…"), NULL, N_("Recuperar resolución con una PSF conocida (no para medir)"), G_CALLBACK(act_rl) },
-    { "Solve", NULL, N_("Resolver _placa (WCS)…"), "<control>P", N_("Astrometría de la imagen con Gaia DR3 (reducción de Astrographia): agrega el WCS a la cabecera (Ctrl+P)"), G_CALLBACK(act_solve) },
+    { "Solve", "pm-plate", N_("Resolver _placa (WCS)…"), "<control>P", N_("Astrometría de la imagen con Gaia DR3 (reducción de Astrographia): agrega el WCS a la cabecera (Ctrl+P)"), G_CALLBACK(act_solve) },
     { "StdCal", NULL, N_("Calibración fotométrica _estándar…"), NULL, N_("Coeficientes de extinción, transformación y puntos cero con estándares: un campo a varias alturas o varios campos"), G_CALLBACK(act_stdcal) },
     { "Language", NULL, N_("_Idioma…"), NULL, N_("El idioma de las aplicaciones de Sculptor Astro Soft"), G_CALLBACK(act_language) },
     { "About", GTK_STOCK_ABOUT, N_("_Acerca de Photometria"), NULL, NULL, G_CALLBACK(act_about) },
 };
 
 static const GtkToggleActionEntry toggles[] = {
-    { "Night", NULL, N_("Visión _nocturna"), "F12", N_("Rojo sobre negro en toda la aplicación (N o F12)"), G_CALLBACK(act_night), FALSE },
+    { "Night", "pm-night", N_("Visión _nocturna"), "F12", N_("Rojo sobre negro en toda la aplicación (N o F12)"), G_CALLBACK(act_night), FALSE },
     { "Classic", NULL, N_("Tema _clásico Unix"), NULL, N_("Aspecto gris tipo Motif / Window Maker"), G_CALLBACK(act_classic), FALSE },
     { "Fullscreen", NULL, N_("_Pantalla completa"), "F11", NULL, G_CALLBACK(act_fullscreen), FALSE },
     { "Panels", NULL, N_("_Paneles laterales"), "F9", NULL, G_CALLBACK(act_panels), TRUE },
     { "ImageOnly", NULL, N_("_Imagen a pantalla completa"), "F8", N_("Solo la imagen activa, ocupando toda la pantalla (F8; Esc para volver)"), G_CALLBACK(act_image_only), FALSE },
-    { "Link", NULL, N_("_Enlazar vistas"), NULL, N_("Zoom y desplazamiento comunes a todas las ventanas (L)"), G_CALLBACK(act_link), FALSE },
+    { "Link", "pm-link", N_("_Enlazar vistas"), NULL, N_("Zoom y desplazamiento comunes a todas las ventanas (L)"), G_CALLBACK(act_link), FALSE },
 };
 
 static const char *ui_xml =
@@ -1481,8 +1482,9 @@ static const char *ui_xml =
 " <toolbar name='Tools'>"
 "  <toolitem action='Open'/><toolitem action='Save'/><toolitem action='Export'/><separator/>"
 "  <toolitem action='ZoomIn'/><toolitem action='ZoomOut'/><toolitem action='Fit'/><toolitem action='One'/><separator/>"
-"  <toolitem action='Cascade'/><toolitem action='Tile'/><toolitem action='Link'/><separator/>"
-"  <toolitem action='Calib'/><toolitem action='Align'/><toolitem action='Combine'/><separator/>"
+"  <toolitem action='Cascade'/><toolitem action='Tile'/><toolitem action='Link'/><toolitem action='Prev'/><toolitem action='Next'/><separator/>"
+"  <toolitem action='Calib'/><toolitem action='Align'/><toolitem action='Combine'/><toolitem action='Series'/><separator/>"
+"  <toolitem action='Seeing'/><toolitem action='Solve'/><separator/>"
 "  <toolitem action='Night'/>"
 " </toolbar>"
 "</ui>";
@@ -1521,6 +1523,7 @@ void pm_app_build(void)
     g_signal_connect(A.window, "delete-event", G_CALLBACK(on_delete), NULL);
     g_signal_connect(A.window, "key-press-event", G_CALLBACK(on_key), NULL);
 
+    pm_icons_init();
     A.actions = gtk_action_group_new("pm");
     gtk_action_group_set_translation_domain(A.actions, GETTEXT_PACKAGE);
     gtk_action_group_add_actions(A.actions, entries, G_N_ELEMENTS(entries), NULL);
@@ -1536,20 +1539,14 @@ void pm_app_build(void)
     gtk_action_set_short_label(gtk_action_group_get_action(A.actions, "Open"), _("Abrir"));
     gtk_action_set_short_label(gtk_action_group_get_action(A.actions, "Fit"), _("Ajustar"));
     gtk_action_set_short_label(gtk_action_group_get_action(A.actions, "One"), "1:1");
-    /* Las acciones sin ícono muestran su nombre en la barra. */
-    gtk_action_set_short_label(gtk_action_group_get_action(A.actions, "Align"), _("Alinear"));
-    gtk_action_set_short_label(gtk_action_group_get_action(A.actions, "Calib"), _("Calibrar"));
-    gtk_action_set_short_label(gtk_action_group_get_action(A.actions, "Combine"), _("Combinar"));
-    const char *textual[] = { "Cascade", "Tile", "Link", "Night", "Calib", "Align", "Combine", NULL };
-    for (int i = 0; textual[i]; i++)
-        g_object_set(gtk_action_group_get_action(A.actions, textual[i]), "is-important", TRUE, NULL);
-
     GtkWidget *vb = gtk_vbox_new(FALSE, 0);
     gtk_container_add(GTK_CONTAINER(A.window), vb);
     A.menubar = gtk_ui_manager_get_widget(A.ui, "/Menu");
     A.toolbar = gtk_ui_manager_get_widget(A.ui, "/Tools");
-    gtk_toolbar_set_style(GTK_TOOLBAR(A.toolbar), GTK_TOOLBAR_BOTH_HORIZ);
-    gtk_toolbar_set_icon_size(GTK_TOOLBAR(A.toolbar), GTK_ICON_SIZE_SMALL_TOOLBAR);
+    /* Solo íconos, con el nombre en el tooltip, como Astrographia; en visión
+     * nocturna, solo texto (los íconos de color arruinan el rojo). */
+    gtk_toolbar_set_style(GTK_TOOLBAR(A.toolbar), A.night ? GTK_TOOLBAR_TEXT : GTK_TOOLBAR_ICONS);
+    gtk_toolbar_set_icon_size(GTK_TOOLBAR(A.toolbar), pm_toolbar_icon_size);
     /* Los botones de la barra no toman el foco del teclado (como en las
      * aplicaciones clásicas): así Enter y Espacio siguen yendo a la imagen. */
     {

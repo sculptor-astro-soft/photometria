@@ -125,6 +125,8 @@ void pm_session_refresh(void);
 void pm_active_changed(void);
 void pm_phot_add_row(PmWin *w, const PmPhotResult *r);
 void pm_apply_theme(void);
+void   pm_icons_init(void);
+extern GtkIconSize pm_toolbar_icon_size;
 int  pm_typing(void);
 
 /* mdi.c */
