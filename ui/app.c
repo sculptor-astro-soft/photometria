@@ -665,6 +665,13 @@ static void act_tile(GtkAction *a, gpointer d) { pm_mdi_tile(0); }
 static void act_tile_h(GtkAction *a, gpointer d) { pm_mdi_tile(1); }
 static void act_tile_v(GtkAction *a, gpointer d) { pm_mdi_tile(2); }
 static void act_next(GtkAction *a, gpointer d) { pm_mdi_next(1); }
+static void act_blink(GtkToggleAction *t, gpointer d) { pm_blink_action(t); }
+static void act_blink_interval(GtkAction *a, gpointer d) { pm_blink_interval_dialog(); }
+static void act_speed(GtkRadioAction *a, GtkRadioAction *cur, gpointer d)
+{
+    pm_blink_set_speed(gtk_radio_action_get_current_value(cur));
+    pm_config_save();
+}
 static void act_prev(GtkAction *a, gpointer d) { pm_mdi_next(-1); }
 static void act_max(GtkAction *a, gpointer d) { if (A.active) pm_mdi_maximize(A.active, !A.active->maximized); }
 static void act_measure(GtkAction *a, gpointer d) { pm_view_measure_at_cursor(A.active); }
@@ -757,6 +764,7 @@ static const char *const keys_help[][2] = {
     { "H", N_("Histograma automático") },
     { "A", N_("Aplicar el histograma a todas las ventanas") },
     { N_("Espacio  Tab"), N_("Ventana siguiente (blink a mano); con Mayús, la anterior") },
+    { "B", N_("Blink automático de las imágenes a la vista (Esc para parar)") },
     { "C", N_("Ventanas en cascada") },
     { "T", N_("Ventanas en mosaico") },
     { "L", N_("Enlazar vistas (zoom y desplazamiento comunes)") },
@@ -1238,7 +1246,9 @@ static gboolean on_key(GtkWidget *wd, GdkEventKey *ev, gpointer d)
         else pm_status(1, _("Poné el cursor sobre la estrella o el objeto y apretá O (Mayús+O: isofotas en toda la imagen)."));
         return TRUE;
     case GDK_O: pm_isophote_overlay_dialog(); return TRUE;
+    case GDK_b: case GDK_B: pm_blink_toggle(); return TRUE;
     case GDK_Escape:
+        if (pm_blink_running()) { pm_blink_stop(); return TRUE; }
         if (A.image_only) {
             gtk_toggle_action_set_active(GTK_TOGGLE_ACTION(gtk_action_group_get_action(A.actions, "ImageOnly")), FALSE);
             return TRUE;
@@ -1416,7 +1426,9 @@ static const GtkActionEntry entries[] = {
     { "TileH", NULL, N_("Mosaico _horizontal"), NULL, N_("Todas en una fila"), G_CALLBACK(act_tile_h) },
     { "TileV", NULL, N_("Mosaico _vertical"), NULL, N_("Todas en una columna"), G_CALLBACK(act_tile_v) },
     { "Max", NULL, N_("Ma_ximizar o restaurar"), NULL, N_("Maximizar en la mesa (X)"), G_CALLBACK(act_max) },
-    { "Next", "pm-blink", N_("_Siguiente"), NULL, N_("Ventana siguiente: blink a mano (Espacio o Tab)"), G_CALLBACK(act_next) },
+    { "Next", GTK_STOCK_GO_FORWARD, N_("_Siguiente"), NULL, N_("Ventana siguiente: blink a mano (Espacio o Tab)"), G_CALLBACK(act_next) },
+    { "BlinkSpeedMenu", NULL, N_("_Velocidad del blink"), NULL, NULL, NULL },
+    { "BlinkInterval", NULL, N_("_Intervalo del blink…"), NULL, N_("Cada cuánto cambia la imagen a 1× (por defecto 500 ms)"), G_CALLBACK(act_blink_interval) },
     { "Prev", GTK_STOCK_GO_BACK, N_("_Anterior"), NULL, N_("Ventana anterior (Mayús+Tab)"), G_CALLBACK(act_prev) },
     { "Keys", NULL, N_("_Teclas"), "F1", N_("Lista de teclas (F1)"), G_CALLBACK(act_keys) },
     { "Refs", NULL, N_("_Referencias y métodos"), "<shift>F1", N_("Libros, artículos y nombres de los métodos de cada operación"), G_CALLBACK(act_refs) },
@@ -1438,7 +1450,15 @@ static const GtkToggleActionEntry toggles[] = {
     { "Fullscreen", NULL, N_("_Pantalla completa"), "F11", NULL, G_CALLBACK(act_fullscreen), FALSE },
     { "Panels", NULL, N_("_Paneles laterales"), "F9", NULL, G_CALLBACK(act_panels), TRUE },
     { "ImageOnly", NULL, N_("_Imagen a pantalla completa"), "F8", N_("Solo la imagen activa, ocupando toda la pantalla (F8; Esc para volver)"), G_CALLBACK(act_image_only), FALSE },
+    { "Blink", "pm-blink", N_("_Blink"), NULL, N_("Recorrer las imágenes a la vista, todas en el mismo lugar (B; Esc para parar)"), G_CALLBACK(act_blink), FALSE },
     { "Link", "pm-link", N_("_Enlazar vistas"), NULL, N_("Zoom y desplazamiento comunes a todas las ventanas (L)"), G_CALLBACK(act_link), FALSE },
+};
+
+static const GtkRadioActionEntry speeds[] = {
+    { "Speed1", NULL, N_("_1× (normal)"), NULL, N_("Una imagen por intervalo"), 0 },
+    { "Speed2", NULL, "_2×", NULL, NULL, 1 },
+    { "Speed5", NULL, "_5×", NULL, NULL, 2 },
+    { "Speed10", NULL, "1_0×", NULL, NULL, 3 },
 };
 
 static const char *ui_xml =
@@ -1475,14 +1495,16 @@ static const char *ui_xml =
 "  <menu action='WindowMenu'>"
 "   <menuitem action='Cascade'/><menuitem action='Tile'/><menuitem action='TileH'/><menuitem action='TileV'/>"
 "   <separator/><menuitem action='Max'/><menuitem action='Link'/>"
-"   <separator/><menuitem action='Next'/><menuitem action='Prev'/>"
+"   <separator/><menuitem action='Next'/><menuitem action='Prev'/><menuitem action='Blink'/>"
+"   <menu action='BlinkSpeedMenu'><menuitem action='Speed1'/><menuitem action='Speed2'/><menuitem action='Speed5'/><menuitem action='Speed10'/></menu>"
+"   <menuitem action='BlinkInterval'/>"
 "  </menu>"
 "  <menu action='HelpMenu'><menuitem action='Keys'/><menuitem action='Refs'/><separator/><menuitem action='About'/></menu>"
 " </menubar>"
 " <toolbar name='Tools'>"
 "  <toolitem action='Open'/><toolitem action='Save'/><toolitem action='Export'/><separator/>"
 "  <toolitem action='ZoomIn'/><toolitem action='ZoomOut'/><toolitem action='Fit'/><toolitem action='One'/><separator/>"
-"  <toolitem action='Cascade'/><toolitem action='Tile'/><toolitem action='Link'/><toolitem action='Prev'/><toolitem action='Next'/><separator/>"
+"  <toolitem action='Cascade'/><toolitem action='Tile'/><toolitem action='Link'/><separator/><toolitem action='Prev'/><toolitem action='Next'/><toolitem action='Blink'/><separator/>"
 "  <toolitem action='Calib'/><toolitem action='Align'/><toolitem action='Combine'/><toolitem action='Series'/><separator/>"
 "  <toolitem action='Seeing'/><toolitem action='Solve'/><separator/>"
 "  <toolitem action='Night'/>"
@@ -1528,6 +1550,7 @@ void pm_app_build(void)
     gtk_action_group_set_translation_domain(A.actions, GETTEXT_PACKAGE);
     gtk_action_group_add_actions(A.actions, entries, G_N_ELEMENTS(entries), NULL);
     gtk_action_group_add_toggle_actions(A.actions, toggles, G_N_ELEMENTS(toggles), NULL);
+    gtk_action_group_add_radio_actions(A.actions, speeds, G_N_ELEMENTS(speeds), A.blink_speed, G_CALLBACK(act_speed), NULL);
     A.ui = gtk_ui_manager_new();
     gtk_ui_manager_insert_action_group(A.ui, A.actions, 0);
     gtk_ui_manager_add_ui_from_string(A.ui, ui_xml, -1, NULL);
@@ -1547,6 +1570,12 @@ void pm_app_build(void)
      * nocturna, solo texto (los íconos de color arruinan el rojo). */
     gtk_toolbar_set_style(GTK_TOOLBAR(A.toolbar), A.night ? GTK_TOOLBAR_TEXT : GTK_TOOLBAR_ICONS);
     gtk_toolbar_set_icon_size(GTK_TOOLBAR(A.toolbar), pm_toolbar_icon_size);
+    {   /* La velocidad del blink, justo después de su botón (como en Astrographia). */
+        GtkToolItem *ti = pm_blink_speed_item();
+        GtkWidget *bi = gtk_ui_manager_get_widget(A.ui, "/Tools/Blink");
+        int at = bi ? gtk_toolbar_get_item_index(GTK_TOOLBAR(A.toolbar), GTK_TOOL_ITEM(bi)) + 1 : -1;
+        gtk_toolbar_insert(GTK_TOOLBAR(A.toolbar), ti, at);
+    }
     /* Los botones de la barra no toman el foco del teclado (como en las
      * aplicaciones clásicas): así Enter y Espacio siguen yendo a la imagen. */
     {
