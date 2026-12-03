@@ -1,0 +1,1555 @@
+/* Photometria — ventana "Fotometría diferencial": curva de luz de una o más
+ * variables sobre una serie de cientos de cuadros, sin cargarlos.
+ *
+ * Flujo: lista de imágenes (la misma serie de la ventana Serie) → alinear
+ * (transformaciones sin remuestrear) → recorrer los cuadros de a uno, o en
+ * blink, en un solo marco que muestra cada cuadro llevado a la referencia
+ * → marcar variable, comparaciones y chequeo con clics → medir todo (cada
+ * cuadro se lee una vez) → revisar cuadro a cuadro dónde quedaron las
+ * aperturas y corregir a mano las que se perdieron → curva, CSV y AAVSO.
+ * En memoria hay un solo cuadro completo a la vez.
+ * Copyright (C) 2026 Sculptor Astro Soft. GPL v3 o posterior. */
+#include "app.h"
+#include "plot.h"
+#include "i18n.h"
+#include "../core/diffphot.h"
+#include "../core/load.h"
+#include "../core/stats.h"
+#include "../core/airmass.h"
+
+#include <gdk/gdkkeysyms.h>
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
+
+static const int SPEEDS[] = { 1, 2, 5, 10 };
+
+static struct {
+    GtkWidget *win, *view, *ftv, *stv, *busy_box, *progress, *info, *frame_lbl, *slider;
+    GtkWidget *role[3], *fix, *calib, *aligned, *play, *speed, *ap, *apunit, *gap, *width, *search, *sat, *contrast;
+    GtkWidget *xaxis, *lat, *lon;
+    GtkListStore *fstore, *sstore;
+    PmPlot *plot, *cplot;
+    PmDiffPhot dp;
+    int cur;                       /* cuadro mostrado */
+    PmImage *img;                  /* ese cuadro, completo (el único en memoria) */
+    int img_i;
+    cairo_surface_t *surf;
+    double zoom, cx, cy;           /* vista en coordenadas de la referencia */
+    int fitted;
+    int sel;                       /* estrella elegida */
+    guint timer;
+    int busy, cancel, updating;
+    int pressed, moved;
+    double px0, py0, pcx, pcy;
+} D;
+
+enum { FC_N, FC_EXCL, FC_TIME, FC_AM, FC_FWHM, FC_STATE, FC_DM, FC_WARN, FC_FG, FC_COLS };
+enum { SC_ROLE, SC_NAME, SC_X, SC_Y, SC_CAT, SC_HERE, SC_FG, SC_COLS };
+
+static PmSeries *S(void) { return pm_series_shared(); }
+
+static void refresh_all(void);
+static void show_frame(int i);
+static void update_curve(void);
+
+/* ---------- colores y nombres ---------- */
+
+static void role_rgb(int role, double *r, double *g, double *b)
+{
+    if (role == PM_DP_VAR) { *r = 1.0; *g = 0.35; *b = 0.2; }
+    else if (role == PM_DP_COMP) { *r = 0.25; *g = 0.9; *b = 0.35; }
+    else { *r = 0.35; *g = 0.65; *b = 1.0; }
+}
+
+static const char *role_name(int r) { return r == PM_DP_VAR ? _("Variable") : r == PM_DP_COMP ? _("Comparación") : _("Chequeo"); }
+
+static void flags_text(unsigned char f, char *o, size_t n)
+{
+    o[0] = 0;
+    if (!f) { snprintf(o, n, "—"); return; }
+    if (f & PM_DPF_LOST) snprintf(o + strlen(o), n - strlen(o), "%s", _("perdida "));
+    if (f & PM_DPF_SAT) snprintf(o + strlen(o), n - strlen(o), "%s", _("saturada "));
+    if (f & PM_DPF_EDGE) snprintf(o + strlen(o), n - strlen(o), "%s", _("borde "));
+    if (f & PM_DPF_MANUAL) snprintf(o + strlen(o), n - strlen(o), "%s", _("a mano "));
+    if (!o[0]) snprintf(o, n, (f & PM_DPF_OK) ? "ok" : "—");
+}
+
+/* ---------- sincronía con la serie ---------- */
+
+static void sync_tables(void)
+{
+    if (D.dp.nframes != S()->n) pm_dp_resize(&D.dp, S()->n);
+    if (D.cur >= S()->n) D.cur = S()->n - 1;
+}
+
+static int frame_ready(int i)
+{
+    PmSeries *s = S();
+    return i >= 0 && i < s->n && (i == s->ref || s->f[i].state == PM_FR_OK);
+}
+
+static void get_masters(const PmMasters **m, PmCalibParams *cp, PmCalibParams **pcp)
+{
+    *m = NULL;
+    *pcp = NULL;
+    if (gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(D.calib)) && pm_calib_current(m, cp) == 0) *pcp = cp;
+}
+
+/* ---------- parámetros ---------- */
+
+static void read_params(void)
+{
+    PmDpParams *p = &D.dp.p;
+    p->ap_fwhm = gtk_combo_box_get_active(GTK_COMBO_BOX(D.apunit)) == 0;
+    p->ap = gtk_spin_button_get_value(GTK_SPIN_BUTTON(D.ap));
+    p->gap = gtk_spin_button_get_value(GTK_SPIN_BUTTON(D.gap));
+    p->width = gtk_spin_button_get_value(GTK_SPIN_BUTTON(D.width));
+    p->search = gtk_spin_button_get_value(GTK_SPIN_BUTTON(D.search));
+    p->saturation = gtk_spin_button_get_value(GTK_SPIN_BUTTON(D.sat));
+}
+
+static void write_params(void)
+{
+    D.updating++;
+    PmDpParams *p = &D.dp.p;
+    gtk_combo_box_set_active(GTK_COMBO_BOX(D.apunit), p->ap_fwhm ? 0 : 1);
+    gtk_spin_button_set_value(GTK_SPIN_BUTTON(D.ap), p->ap);
+    gtk_spin_button_set_value(GTK_SPIN_BUTTON(D.gap), p->gap);
+    gtk_spin_button_set_value(GTK_SPIN_BUTTON(D.width), p->width);
+    gtk_spin_button_set_value(GTK_SPIN_BUTTON(D.search), p->search);
+    gtk_spin_button_set_value(GTK_SPIN_BUTTON(D.sat), p->saturation);
+    D.updating--;
+}
+
+static void on_param(GtkWidget *w, gpointer d)
+{
+    if (D.updating) return;
+    read_params();
+    int any = 0;
+    for (int i = 0; i < D.dp.nframes; i++) any |= D.dp.done[i];
+    if (any) {
+        pm_dp_forget(&D.dp);
+        pm_status(1, _("Cambiaron las aperturas: las mediciones se borraron; medí de nuevo."));
+        refresh_all();
+    }
+    gtk_widget_queue_draw(D.view);
+}
+
+/* ---------- el cuadro mostrado ---------- */
+
+static void build_surface(void)
+{
+    if (D.surf) { cairo_surface_destroy(D.surf); D.surf = NULL; }
+    PmImage *img = D.img;
+    if (!img) return;
+    int c = img->nchan == 3 ? 1 : 0;
+    PmStats st;
+    pm_stats_image(img, c, &st);
+    double k = gtk_spin_button_get_value(GTK_SPIN_BUTTON(D.contrast));
+    double lo = st.bg - 2 * st.bg_sigma, hi = st.bg + k * fmax(st.bg_sigma, 1e-3);
+    if (!(hi > lo)) hi = lo + 1;
+    D.surf = cairo_image_surface_create(CAIRO_FORMAT_RGB24, img->w, img->h);
+    if (cairo_surface_status(D.surf) != CAIRO_STATUS_SUCCESS) { cairo_surface_destroy(D.surf); D.surf = NULL; return; }
+    unsigned char *px = cairo_image_surface_get_data(D.surf);
+    int stride = cairo_image_surface_get_stride(D.surf);
+    const float *p = pm_plane(img, c);
+    double inv = 1 / (hi - lo);
+    for (int y = 0; y < img->h; y++) {
+        guint32 *row = (guint32 *)(px + (size_t)(img->h - 1 - y) * stride);   /* fila 1 abajo, como la vista */
+        const float *src = p + (size_t)y * img->w;
+        for (int x = 0; x < img->w; x++) {
+            double t = isnan(src[x]) ? 0 : (src[x] - lo) * inv;
+            t = t < 0 ? 0 : t > 1 ? 1 : sqrt(t);
+            unsigned v = (unsigned)(t * 255 + 0.5);
+            row[x] = A.night ? (v << 16) : (v << 16) | (v << 8) | v;
+        }
+    }
+    cairo_surface_mark_dirty(D.surf);
+}
+
+static void load_current(void)
+{
+    if (D.img && D.img_i == D.cur) return;
+    if (D.img) { pm_image_free(D.img); D.img = NULL; }
+    D.img_i = -1;
+    if (D.cur < 0 || D.cur >= S()->n) { build_surface(); return; }
+    const PmMasters *m;
+    PmCalibParams cp, *pcp;
+    get_masters(&m, &cp, &pcp);
+    char msg[600];
+    D.img = pm_series_load_frame(S(), D.cur, m, pcp, msg, sizeof msg);
+    if (!D.img) pm_status(1, "%s: %s", S()->f[D.cur].name, msg);
+    else D.img_i = D.cur;
+    build_surface();
+}
+
+/* Transformación del cuadro mostrado al marco de la vista. */
+static PmXform view_xf(void)
+{
+    PmXform t;
+    pm_xform_identity(&t);
+    if (gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(D.aligned)) && frame_ready(D.cur) && D.cur != S()->ref) t = S()->f[D.cur].xf;
+    return t;
+}
+
+static void ref_to_screen(double X, double Y, double *sx, double *sy)
+{
+    int W = D.view->allocation.width, H = D.view->allocation.height;
+    *sx = W / 2.0 + D.zoom * (X - D.cx);
+    *sy = H / 2.0 - D.zoom * (Y - D.cy);
+}
+
+static void screen_to_ref(double sx, double sy, double *X, double *Y)
+{
+    int W = D.view->allocation.width, H = D.view->allocation.height;
+    *X = D.cx + (sx - W / 2.0) / D.zoom;
+    *Y = D.cy - (sy - H / 2.0) / D.zoom;
+}
+
+/* Del cuadro (memoria) a la pantalla y al revés. */
+static void frame_to_screen(double x, double y, double *sx, double *sy)
+{
+    PmXform t = view_xf();
+    double X, Y;
+    pm_xform_apply(&t, x, y, &X, &Y);
+    ref_to_screen(X, Y, sx, sy);
+}
+
+static int screen_to_frame(double sx, double sy, double *x, double *y)
+{
+    PmXform t = view_xf(), inv;
+    if (pm_xform_invert(&t, &inv)) return 0;
+    double X, Y;
+    screen_to_ref(sx, sy, &X, &Y);
+    pm_xform_apply(&inv, X, Y, x, y);
+    return 1;
+}
+
+static void fit_view(void)
+{
+    PmSeries *s = S();
+    if (!s->n || s->ref < 0) return;
+    int W = D.view->allocation.width, H = D.view->allocation.height;
+    double w = s->f[s->ref].w, h = s->f[s->ref].h;
+    if (W < 10 || H < 10 || w < 1 || h < 1) return;
+    D.zoom = 0.98 * fmin(W / w, H / h);
+    D.cx = w / 2;
+    D.cy = h / 2;
+    D.fitted = 1;
+}
+
+static double frame_rap(int i)
+{
+    if (i >= 0 && i < D.dp.nframes && isfinite(D.dp.rap[i])) return D.dp.rap[i];
+    double f = (i >= 0 && i < S()->n) ? S()->f[i].fwhm : NAN;
+    if (!(f > 0.5 && f < 50)) f = 3;
+    double r = D.dp.p.ap_fwhm ? D.dp.p.ap * f : D.dp.p.ap;
+    return r < 1.5 ? 1.5 : r;
+}
+
+static gboolean view_expose(GtkWidget *wd, GdkEventExpose *ev, gpointer d)
+{
+    cairo_t *cr = gdk_cairo_create(wd->window);
+    int W = wd->allocation.width, H = wd->allocation.height;
+    cairo_set_source_rgb(cr, 0.12, 0.12, 0.14);
+    cairo_paint(cr);
+    PmSeries *s = S();
+    if (!s->n) {
+        cairo_set_source_rgb(cr, 0.75, 0.75, 0.75);
+        cairo_select_font_face(cr, "Sans", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_NORMAL);
+        cairo_set_font_size(cr, 13);
+        const char *t = _("Agregá las imágenes con «Imágenes…» y alinealas con «Alinear».");
+        cairo_text_extents_t te;
+        cairo_text_extents(cr, t, &te);
+        cairo_move_to(cr, (W - te.width) / 2, H / 2);
+        cairo_show_text(cr, t);
+        cairo_destroy(cr);
+        return TRUE;
+    }
+    if (!D.fitted) fit_view();
+    if (D.surf && D.img) {
+        PmXform t = view_xf();
+        int h = D.img->h;
+        /* superficie (u, v) → cuadro (x = u, y = h − v) → referencia (t) → pantalla */
+        cairo_matrix_t M;
+        cairo_matrix_init(&M, D.zoom * t.a, -D.zoom * t.d, -D.zoom * t.b, D.zoom * t.e,
+                          W / 2.0 + D.zoom * (t.b * h + t.c - D.cx), H / 2.0 - D.zoom * (t.e * h + t.f - D.cy));
+        cairo_save(cr);
+        cairo_transform(cr, &M);
+        cairo_set_source_surface(cr, D.surf, 0, 0);
+        cairo_pattern_set_filter(cairo_get_source(cr), D.zoom >= 2 ? CAIRO_FILTER_NEAREST : CAIRO_FILTER_GOOD);
+        cairo_paint(cr);
+        cairo_restore(cr);
+    }
+    /* Las aperturas: dónde quedaron (medidas) o dónde se esperan. */
+    int i = D.cur;
+    double rap = frame_rap(i), rin = rap + D.dp.p.gap, rout = rin + D.dp.p.width;
+    cairo_select_font_face(cr, "Sans", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD);
+    cairo_set_font_size(cr, 12);
+    for (int k = 0; k < D.dp.nst; k++) {
+        double x, y;
+        unsigned char fl = 0;
+        int measured = i < D.dp.nframes && D.dp.done[i];
+        if (measured) {
+            PmDpMeas *m = pm_dp_meas(&D.dp, i, k);
+            fl = m->flags;
+            if (!fl) continue;
+            x = m->x; y = m->y;
+        } else if (!pm_dp_predict(&D.dp, s, i, k, &x, &y)) continue;
+        double sx, sy, r, g, b;
+        frame_to_screen(x, y, &sx, &sy);
+        role_rgb(D.dp.st[k].role, &r, &g, &b);
+        if (A.night) { r = 0.9; g = b = 0; }
+        cairo_set_source_rgb(cr, r, g, b);
+        cairo_set_line_width(cr, k == D.sel ? 2.4 : 1.3);
+        double dash[] = { 4, 3 };
+        if (!measured) cairo_set_dash(cr, dash, 2, 0);
+        cairo_new_path(cr);
+        cairo_arc(cr, sx, sy, fmax(3, rap * D.zoom), 0, 2 * M_PI);
+        cairo_stroke(cr);
+        cairo_set_dash(cr, dash, 2, 0);
+        cairo_set_line_width(cr, 0.8);
+        cairo_new_path(cr);
+        cairo_arc(cr, sx, sy, fmax(5, rin * D.zoom), 0, 2 * M_PI);
+        cairo_stroke(cr);
+        cairo_new_path(cr);
+        cairo_arc(cr, sx, sy, fmax(7, rout * D.zoom), 0, 2 * M_PI);
+        cairo_stroke(cr);
+        cairo_set_dash(cr, NULL, 0, 0);
+        if (fl & (PM_DPF_LOST | PM_DPF_SAT | PM_DPF_EDGE)) {   /* problema: cruz roja */
+            cairo_set_source_rgb(cr, 1, 0.1, 0.1);
+            cairo_set_line_width(cr, 2);
+            double q = fmax(6, rap * D.zoom) + 3;
+            cairo_move_to(cr, sx - q, sy - q); cairo_line_to(cr, sx + q, sy + q);
+            cairo_move_to(cr, sx + q, sy - q); cairo_line_to(cr, sx - q, sy + q);
+            cairo_stroke(cr);
+            cairo_set_source_rgb(cr, r, g, b);
+        }
+        if (fl & PM_DPF_MANUAL) { cairo_rectangle(cr, sx - 2, sy - 2, 4, 4); cairo_fill(cr); }
+        cairo_move_to(cr, sx + fmax(7, rout * D.zoom) * 0.75 + 2, sy - fmax(7, rout * D.zoom) * 0.75);
+        cairo_show_text(cr, D.dp.st[k].name);
+    }
+    /* Rótulo del cuadro. */
+    if (i >= 0 && i < s->n) {
+        PmFrame *f = &s->f[i];
+        char t[400];
+        const char *T = strchr(f->date, 'T');
+        snprintf(t, sizeof t, "%d / %d   %s   %s%s%s", i + 1, s->n, f->name, T ? T + 1 : f->date,
+                 i == s->ref ? _("   · referencia") : "", f->excluded ? _("   · EXCLUIDO") : "");
+        cairo_select_font_face(cr, "Sans", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_NORMAL);
+        cairo_set_font_size(cr, 12);
+        cairo_set_source_rgba(cr, 0, 0, 0, 0.55);
+        cairo_text_extents_t te;
+        cairo_text_extents(cr, t, &te);
+        cairo_rectangle(cr, 6, 6, te.x_advance + 12, 20);
+        cairo_fill(cr);
+        cairo_set_source_rgb(cr, A.night ? 0.9 : 1, A.night ? 0 : 1, A.night ? 0 : 1);
+        cairo_move_to(cr, 12, 21);
+        cairo_show_text(cr, t);
+        if (!frame_ready(i)) {
+            cairo_set_source_rgb(cr, 1, 0.4, 0.3);
+            cairo_move_to(cr, 12, 40);
+            cairo_show_text(cr, f->state == PM_FR_FAILED ? f->why : _("sin alinear: usá «Alinear»"));
+        }
+    }
+    cairo_destroy(cr);
+    return TRUE;
+}
+
+/* ---------- listas ---------- */
+
+static void set_frame_row(GtkTreeIter *it, int i, const double *mv)
+{
+    PmSeries *s = S();
+    PmFrame *f = &s->f[i];
+    char tm[24] = "—", am[16] = "—", fw[24] = "—", dm[24] = "", warn[96] = "";
+    const char *T = strchr(f->date, 'T');
+    if (f->date[0]) snprintf(tm, sizeof tm, "%.8s", T ? T + 1 : f->date);
+    if (isfinite(f->airmass)) snprintf(am, sizeof am, "%.3f", f->airmass);
+    if (isfinite(f->fwhm)) snprintf(fw, sizeof fw, "%.2f", f->fwhm);
+    const char *state = i == s->ref ? _("referencia") : f->state == PM_FR_OK ? _("alineado") : f->state == PM_FR_FAILED ? _("falla") : _("pendiente");
+    if (mv && isfinite(mv[i])) snprintf(dm, sizeof dm, "%.4f", mv[i]);
+    if (i < D.dp.nframes && D.dp.done[i]) {
+        for (int k = 0; k < D.dp.nst; k++) {
+            unsigned char fl = pm_dp_meas(&D.dp, i, k)->flags;
+            if (fl & (PM_DPF_LOST | PM_DPF_SAT | PM_DPF_EDGE) || !(fl & PM_DPF_OK)) {
+                char ft[48];
+                flags_text(fl, ft, sizeof ft);
+                size_t L = strlen(warn);
+                if (L < sizeof warn - 20) snprintf(warn + L, sizeof warn - L, "%s%s %s", L ? ", " : "", D.dp.st[k].name, ft);
+            }
+        }
+    }
+    const char *fg = f->excluded ? "#999999" : warn[0] ? "#c04000" : f->state == PM_FR_FAILED ? "#b00000" : i == s->ref ? "#0040a0" : "#000000";
+    gtk_list_store_set(D.fstore, it, FC_N, i + 1, FC_EXCL, f->excluded, FC_TIME, tm, FC_AM, am, FC_FWHM, fw, FC_STATE, state,
+                       FC_DM, dm, FC_WARN, warn, FC_FG, fg, -1);
+}
+
+static int first_var(void)
+{
+    for (int k = 0; k < D.dp.nst; k++) if (D.dp.st[k].role == PM_DP_VAR) return k;
+    return -1;
+}
+
+static void refill_frames(void)
+{
+    PmSeries *s = S();
+    D.updating++;
+    double *mv = NULL;
+    int v = first_var();
+    if (v >= 0 && s->n) {
+        mv = g_new(double, s->n);
+        double *e = g_new(double, s->n);
+        pm_dp_curve(&D.dp, s, v, mv, e, NULL);
+        g_free(e);
+    }
+    GtkTreeModel *mdl = GTK_TREE_MODEL(D.fstore);
+    int rows = gtk_tree_model_iter_n_children(mdl, NULL);
+    if (rows != s->n) {
+        gtk_list_store_clear(D.fstore);
+        for (int i = 0; i < s->n; i++) { GtkTreeIter it; gtk_list_store_append(D.fstore, &it); set_frame_row(&it, i, mv); }
+    } else {
+        GtkTreeIter it;
+        int i = 0;
+        for (gboolean ok = gtk_tree_model_get_iter_first(mdl, &it); ok; ok = gtk_tree_model_iter_next(mdl, &it)) set_frame_row(&it, i++, mv);
+    }
+    g_free(mv);
+    D.updating--;
+}
+
+static void refill_stars(void)
+{
+    D.updating++;
+    gtk_list_store_clear(D.sstore);
+    int i = D.cur;
+    for (int k = 0; k < D.dp.nst; k++) {
+        PmDpStar *st = &D.dp.st[k];
+        char x[24], y[24], cat[24] = "", here[64] = "—";
+        snprintf(x, sizeof x, "%.1f", st->x + 0.5);
+        snprintf(y, sizeof y, "%.1f", st->y + 0.5);
+        if (isfinite(st->cat)) snprintf(cat, sizeof cat, "%.3f", st->cat);
+        if (i >= 0 && i < D.dp.nframes && D.dp.done[i]) flags_text(pm_dp_meas(&D.dp, i, k)->flags, here, sizeof here);
+        double r, g, b;
+        role_rgb(st->role, &r, &g, &b);
+        char fg[16];
+        snprintf(fg, sizeof fg, "#%02x%02x%02x", (int)(r * 160), (int)(g * 160), (int)(b * 160));
+        GtkTreeIter it;
+        gtk_list_store_append(D.sstore, &it);
+        gtk_list_store_set(D.sstore, &it, SC_ROLE, role_name(st->role), SC_NAME, st->name, SC_X, x, SC_Y, y, SC_CAT, cat,
+                           SC_HERE, here, SC_FG, fg, -1);
+    }
+    if (D.sel >= 0 && D.sel < D.dp.nst) {
+        GtkTreePath *p = gtk_tree_path_new_from_indices(D.sel, -1);
+        gtk_tree_selection_select_path(gtk_tree_view_get_selection(GTK_TREE_VIEW(D.stv)), p);
+        gtk_tree_path_free(p);
+    }
+    D.updating--;
+}
+
+static void update_info(void)
+{
+    PmSeries *s = S();
+    int al = 0, ex = 0, me = 0;
+    for (int i = 0; i < s->n; i++) {
+        al += frame_ready(i);
+        ex += s->f[i].excluded;
+        me += i < D.dp.nframes && D.dp.done[i];
+    }
+    int nv = 0, nc = 0, nk = 0;
+    for (int k = 0; k < D.dp.nst; k++) { nv += D.dp.st[k].role == PM_DP_VAR; nc += D.dp.st[k].role == PM_DP_COMP; nk += D.dp.st[k].role == PM_DP_CHECK; }
+    char t[400];
+    snprintf(t, sizeof t, _("%d cuadros · %d alineados · %d excluidos · %d medidos   |   %d variables, %d comparaciones, %d chequeo%s"),
+             s->n, al, ex, me, nv, nc, nk, nc ? "" : _("   — marcá al menos una comparación"));
+    gtk_label_set_text(GTK_LABEL(D.info), t);
+}
+
+static void refresh_all(void)
+{
+    sync_tables();
+    refill_frames();
+    refill_stars();
+    update_curve();
+    update_info();
+    gtk_widget_queue_draw(D.view);
+}
+
+/* ---------- curva ---------- */
+
+static double jd0_of(void)
+{
+    for (int i = 0; i < S()->n; i++) if (isfinite(S()->f[i].jd)) return floor(S()->f[i].jd - 0.5) + 0.5;
+    return NAN;
+}
+
+static double tx(int i, double jd0)
+{
+    PmSeries *s = S();
+    if (!isfinite(jd0) || !isfinite(s->f[i].jd)) return i + 1;
+    if (gtk_combo_box_get_active(GTK_COMBO_BOX(D.xaxis)) == 1) {
+        PmFrame *r = &s->f[s->ref >= 0 ? s->ref : 0];
+        double hc = pm_helio_correction(s->f[i].jd, r->ra, r->dec);
+        return s->f[i].jd + (isfinite(hc) ? hc : 0) - floor(jd0);
+    }
+    return (s->f[i].jd - jd0) * 24;
+}
+
+static void update_curve(void)
+{
+    PmSeries *s = S();
+    int n = s->n;
+    pm_plot_clear(D.plot);
+    pm_plot_clear(D.cplot);
+    double jd0 = jd0_of();
+    int hjd = gtk_combo_box_get_active(GTK_COMBO_BOX(D.xaxis)) == 1;
+    char xl[64];
+    if (!isfinite(jd0)) snprintf(xl, sizeof xl, "%s", _("cuadro"));
+    else if (hjd) snprintf(xl, sizeof xl, "HJD − %.0f", floor(jd0));
+    else snprintf(xl, sizeof xl, "%s", _("hora UT (h)"));
+    if (n && D.dp.nframes == n) {
+        double *x = g_new(double, n), *y = g_new(double, n), *e = g_new(double, n);
+        int slot = 0, allcat = 1, ncomp = 0;
+        for (int k = 0; k < D.dp.nst; k++) if (D.dp.st[k].role == PM_DP_COMP) { ncomp++; if (!isfinite(D.dp.st[k].cat)) allcat = 0; }
+        static const double col[2][3] = { { 0.85, 0.3, 0.1 }, { 0.6, 0.1, 0.6 } };
+        for (int k = 0; k < D.dp.nst && slot < 2; k++) {
+            if (D.dp.st[k].role != PM_DP_VAR) continue;
+            pm_dp_curve(&D.dp, s, k, y, e, NULL);
+            int m = 0;
+            for (int i = 0; i < n; i++) if (isfinite(y[i])) { x[m] = tx(i, jd0); y[m] = y[i]; m++; }
+            pm_plot_set(D.plot, slot, x, y, m, PM_PLOT_POINTS, col[slot][0], col[slot][1], col[slot][2], D.dp.st[k].name);
+            slot++;
+        }
+        /* El chequeo, centrado en su mediana, en el gráfico de abajo. */
+        for (int k = 0; k < D.dp.nst; k++) {
+            if (D.dp.st[k].role != PM_DP_CHECK) continue;
+            pm_dp_curve(&D.dp, s, k, y, e, NULL);
+            int m = 0;
+            double *tmp = g_new(double, n);
+            for (int i = 0; i < n; i++) if (isfinite(y[i])) tmp[m++] = y[i];
+            double med = 0;
+            if (m) {
+                for (int a = 1; a < m; a++) for (int b = a; b > 0 && tmp[b - 1] > tmp[b]; b--) { double q = tmp[b]; tmp[b] = tmp[b - 1]; tmp[b - 1] = q; }
+                med = tmp[m / 2];
+            }
+            g_free(tmp);
+            double ss = 0;
+            m = 0;
+            for (int i = 0; i < n; i++) if (isfinite(y[i])) { x[m] = tx(i, jd0); y[m] = y[i] - med; ss += y[m] * y[m]; m++; }
+            char lab[64];
+            snprintf(lab, sizeof lab, "%s  rms %.4f", D.dp.st[k].name, m ? sqrt(ss / m) : NAN);
+            pm_plot_set(D.cplot, 0, x, y, m, PM_PLOT_POINTS, 0.2, 0.45, 0.85, lab);
+            break;
+        }
+        g_free(x); g_free(y); g_free(e);
+        char yl[64];
+        snprintf(yl, sizeof yl, "%s", allcat && ncomp ? _("magnitud (catálogo)") : _("Δm respecto del ensamble"));
+        pm_plot_labels(D.plot, xl, yl);
+    } else pm_plot_labels(D.plot, xl, _("Δm"));
+    pm_plot_labels(D.cplot, xl, _("chequeo − mediana"));
+    D.plot->cursor_x = D.cplot->cursor_x = (D.cur >= 0 && D.cur < n) ? tx(D.cur, jd0) : NAN;
+    pm_plot_redraw(D.plot);
+    pm_plot_redraw(D.cplot);
+}
+
+static void on_plot_click(double x, double y, void *data)
+{
+    PmSeries *s = S();
+    double jd0 = jd0_of(), best = INFINITY;
+    int bi = -1;
+    for (int i = 0; i < s->n; i++) {
+        double d = fabs(tx(i, jd0) - x);
+        if (d < best) { best = d; bi = i; }
+    }
+    if (bi >= 0) show_frame(bi);
+}
+
+/* ---------- navegación ---------- */
+
+static void select_frame_row(int i)
+{
+    if (i < 0 || i >= gtk_tree_model_iter_n_children(GTK_TREE_MODEL(D.fstore), NULL)) return;
+    D.updating++;
+    GtkTreePath *p = gtk_tree_path_new_from_indices(i, -1);
+    gtk_tree_selection_select_path(gtk_tree_view_get_selection(GTK_TREE_VIEW(D.ftv)), p);
+    if (GTK_WIDGET_REALIZED(D.ftv)) gtk_tree_view_scroll_to_cell(GTK_TREE_VIEW(D.ftv), p, NULL, FALSE, 0, 0);
+    gtk_tree_path_free(p);
+    D.updating--;
+}
+
+static void show_frame(int i)
+{
+    PmSeries *s = S();
+    if (i < 0 || i >= s->n) return;
+    D.cur = i;
+    load_current();
+    D.updating++;
+    gtk_range_set_range(GTK_RANGE(D.slider), 1, s->n > 1 ? s->n : 2);
+    gtk_range_set_value(GTK_RANGE(D.slider), i + 1);
+    D.updating--;
+    select_frame_row(i);
+    refill_stars();
+    double jd0 = jd0_of();
+    D.plot->cursor_x = D.cplot->cursor_x = tx(i, jd0);
+    pm_plot_redraw(D.plot);
+    pm_plot_redraw(D.cplot);
+    PmFrame *f = &s->f[i];
+    char t[300];
+    char xs[64];
+    if (isfinite(f->airmass)) snprintf(xs, sizeof xs, "%.3f", f->airmass);
+    else snprintf(xs, sizeof xs, "%s", _("— (poné el sitio)"));
+    snprintf(t, sizeof t, _("FWHM %.2f px · fondo %.0f · X %s%s"), f->fwhm, f->bg, xs, D.img ? "" : _(" · no se pudo leer"));
+    gtk_label_set_text(GTK_LABEL(D.frame_lbl), t);
+    gtk_widget_queue_draw(D.view);
+}
+
+static int next_frame(int from, int dir, int skip_excluded)
+{
+    PmSeries *s = S();
+    for (int k = 1; k <= s->n; k++) {
+        int i = ((from + dir * k) % s->n + s->n) % s->n;
+        if (skip_excluded && (s->f[i].excluded || !frame_ready(i))) continue;
+        return i;
+    }
+    return from;
+}
+
+static void stop_play(void)
+{
+    if (D.timer) { g_source_remove(D.timer); D.timer = 0; }
+    if (D.play && gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(D.play))) {
+        D.updating++;
+        gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(D.play), FALSE);
+        D.updating--;
+    }
+}
+
+static gboolean tick(gpointer d)
+{
+    if (!S()->n) { stop_play(); return FALSE; }
+    show_frame(next_frame(D.cur, 1, 1));
+    return TRUE;
+}
+
+static int interval(void)
+{
+    int k = gtk_combo_box_get_active(GTK_COMBO_BOX(D.speed));
+    int ms = (A.blink_ms > 0 ? A.blink_ms : 500) / SPEEDS[k < 0 ? 0 : k > 3 ? 3 : k];
+    return ms < 30 ? 30 : ms;
+}
+
+static void on_play(GtkToggleButton *b, gpointer d)
+{
+    if (D.updating) return;
+    if (D.timer) { g_source_remove(D.timer); D.timer = 0; }
+    if (gtk_toggle_button_get_active(b)) D.timer = g_timeout_add((guint)interval(), tick, NULL);
+}
+
+static void on_speed(GtkComboBox *c, gpointer d)
+{
+    if (D.timer) { g_source_remove(D.timer); D.timer = g_timeout_add((guint)interval(), tick, NULL); }
+}
+
+static void on_slider(GtkRange *r, gpointer d)
+{
+    if (D.updating) return;
+    show_frame((int)gtk_range_get_value(r) - 1);
+}
+
+static void on_frame_sel(GtkTreeSelection *sel, gpointer d)
+{
+    if (D.updating) return;
+    GtkTreeModel *m;
+    GtkTreeIter it;
+    if (!gtk_tree_selection_get_selected(sel, &m, &it)) return;
+    int n;
+    gtk_tree_model_get(m, &it, FC_N, &n, -1);
+    if (n - 1 != D.cur) show_frame(n - 1);
+}
+
+static void toggle_exclude(int i)
+{
+    PmSeries *s = S();
+    if (i < 0 || i >= s->n || i == s->ref) return;
+    s->f[i].excluded = !s->f[i].excluded;
+    pm_series_shared_changed();
+    refill_frames();
+    update_curve();
+    update_info();
+    gtk_widget_queue_draw(D.view);
+}
+
+static void on_excl_toggled(GtkCellRendererToggle *r, char *path, gpointer d) { toggle_exclude(atoi(path)); }
+
+/* ---------- estrellas ---------- */
+
+static int star_at(double sx, double sy)
+{
+    int best = -1;
+    double bd = INFINITY, rap = frame_rap(D.cur);
+    for (int k = 0; k < D.dp.nst; k++) {
+        double x, y;
+        if (D.cur < D.dp.nframes && D.dp.done[D.cur] && pm_dp_meas(&D.dp, D.cur, k)->flags) {
+            x = pm_dp_meas(&D.dp, D.cur, k)->x;
+            y = pm_dp_meas(&D.dp, D.cur, k)->y;
+        } else if (!pm_dp_predict(&D.dp, S(), D.cur, k, &x, &y)) continue;
+        double qx, qy;
+        frame_to_screen(x, y, &qx, &qy);
+        double d = hypot(qx - sx, qy - sy);
+        if (d < bd && d < fmax(10, rap * D.zoom + 4)) { bd = d; best = k; }
+    }
+    return best;
+}
+
+static int current_role(void)
+{
+    for (int r = 0; r < 3; r++) if (gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(D.role[r]))) return r;
+    return PM_DP_VAR;
+}
+
+/* Centroide cerca de (x, y) en el cuadro mostrado. */
+static int snap(double *x, double *y)
+{
+    if (!D.img) return 0;
+    double cx = *x, cy = *y, r = fmax(3, frame_rap(D.cur));
+    int c = D.img->nchan == 3 ? 1 : 0;
+    if (!pm_centroid(D.img, c, &cx, &cy, fmax(r, 6), r + D.dp.p.gap, r + D.dp.p.gap + D.dp.p.width)) return 0;
+    if (hypot(cx - *x, cy - *y) > fmax(8, 2 * r)) return 0;
+    *x = cx; *y = cy;
+    return 1;
+}
+
+static void measure_current(void)
+{
+    if (!D.img || !frame_ready(D.cur) || !D.dp.nst) return;
+    read_params();
+    pm_dp_measure_frame(&D.dp, S(), D.cur, D.img);
+}
+
+static void click_at(double sx, double sy)
+{
+    PmSeries *s = S();
+    if (!s->n || D.cur < 0) return;
+    if (!frame_ready(D.cur)) { pm_status(1, _("Este cuadro no está alineado: alineá la serie primero.")); return; }
+    sync_tables();
+    double x, y;
+    if (!screen_to_frame(sx, sy, &x, &y)) return;
+    int hit = star_at(sx, sy);
+    int fix = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(D.fix));
+    if (fix) {
+        /* Corregir a mano la estrella elegida en este cuadro. */
+        if (D.sel < 0 || D.sel >= D.dp.nst) { pm_status(1, _("Elegí en la lista la estrella a corregir.")); return; }
+        snap(&x, &y);
+        size_t o = (size_t)D.cur * PM_DP_MAX + D.sel;
+        D.dp.ovx[o] = (float)x;
+        D.dp.ovy[o] = (float)y;
+        if (D.dp.done[D.cur]) measure_current();
+        pm_status(1, _("%s puesta a mano en este cuadro (%.1f, %.1f)."), D.dp.st[D.sel].name, x + 0.5, y + 0.5);
+        refresh_all();
+        return;
+    }
+    if (hit >= 0) { D.sel = hit; refill_stars(); gtk_widget_queue_draw(D.view); return; }
+    /* Estrella nueva: al centroide, llevada a la referencia. */
+    if (!snap(&x, &y)) { pm_status(1, _("No hay una estrella ahí (o está saturada sin pico claro).")); return; }
+    double X = x, Y = y;
+    if (D.cur != s->ref) pm_xform_apply(&s->f[D.cur].xf, x, y, &X, &Y);
+    int k = pm_dp_add_star(&D.dp, current_role(), X, Y);
+    if (k < 0) { pm_message(GTK_MESSAGE_INFO, _("Se pueden marcar hasta %d estrellas."), PM_DP_MAX); return; }
+    D.sel = k;
+    if (D.img && D.dp.done[D.cur] == 0) measure_current();
+    pm_log("diffphot.star", "rol=%d nombre=%s x=%.2f y=%.2f", D.dp.st[k].role, D.dp.st[k].name, X + 0.5, Y + 0.5);
+    refresh_all();
+}
+
+static void on_star_sel(GtkTreeSelection *sel, gpointer d)
+{
+    if (D.updating) return;
+    GtkTreeModel *m;
+    GtkTreeIter it;
+    if (!gtk_tree_selection_get_selected(sel, &m, &it)) return;
+    GtkTreePath *p = gtk_tree_model_get_path(m, &it);
+    D.sel = gtk_tree_path_get_indices(p)[0];
+    gtk_tree_path_free(p);
+    gtk_widget_queue_draw(D.view);
+}
+
+static void on_remove_star(GtkButton *b, gpointer d)
+{
+    if (D.sel < 0 || D.sel >= D.dp.nst) return;
+    pm_dp_remove_star(&D.dp, D.sel);
+    if (D.sel >= D.dp.nst) D.sel = D.dp.nst - 1;
+    refresh_all();
+}
+
+static void on_clear_manual(GtkButton *b, gpointer d)
+{
+    if (D.sel < 0 || D.sel >= D.dp.nst || D.cur < 0 || D.cur >= D.dp.nframes) return;
+    size_t o = (size_t)D.cur * PM_DP_MAX + D.sel;
+    D.dp.ovx[o] = D.dp.ovy[o] = NAN;
+    if (D.dp.done[D.cur]) measure_current();
+    refresh_all();
+}
+
+static void on_name_edited(GtkCellRendererText *r, char *path, char *text, gpointer d)
+{
+    int k = atoi(path);
+    if (k < 0 || k >= D.dp.nst || !text[0]) return;
+    snprintf(D.dp.st[k].name, sizeof D.dp.st[k].name, "%s", text);
+    for (char *p = D.dp.st[k].name; *p; p++) if (*p == ' ' || *p == ',') *p = '_';
+    refresh_all();
+}
+
+static void on_cat_edited(GtkCellRendererText *r, char *path, char *text, gpointer d)
+{
+    int k = atoi(path);
+    if (k < 0 || k >= D.dp.nst) return;
+    char *end;
+    double v = g_ascii_strtod(text, &end);
+    D.dp.st[k].cat = (end != text && isfinite(v)) ? v : NAN;
+    refresh_all();
+}
+
+/* ---------- mouse y teclado ---------- */
+
+static gboolean on_press(GtkWidget *w, GdkEventButton *ev, gpointer d)
+{
+    gtk_widget_grab_focus(w);
+    if (ev->type != GDK_BUTTON_PRESS) return TRUE;
+    if (ev->button == 1 || ev->button == 2) {
+        D.pressed = (int)ev->button;
+        D.moved = 0;
+        D.px0 = ev->x; D.py0 = ev->y;
+        D.pcx = D.cx; D.pcy = D.cy;
+    }
+    return TRUE;
+}
+
+static gboolean on_motion(GtkWidget *w, GdkEventMotion *ev, gpointer d)
+{
+    if (!D.pressed) return TRUE;
+    if (hypot(ev->x - D.px0, ev->y - D.py0) > 4) D.moved = 1;
+    if (D.moved) {
+        D.cx = D.pcx - (ev->x - D.px0) / D.zoom;
+        D.cy = D.pcy + (ev->y - D.py0) / D.zoom;
+        gtk_widget_queue_draw(D.view);
+    }
+    return TRUE;
+}
+
+static gboolean on_release(GtkWidget *w, GdkEventButton *ev, gpointer d)
+{
+    int was = D.pressed;
+    D.pressed = 0;
+    if (was == 1 && !D.moved) click_at(ev->x, ev->y);
+    return TRUE;
+}
+
+static gboolean on_scroll(GtkWidget *w, GdkEventScroll *ev, gpointer d)
+{
+    double X, Y;
+    screen_to_ref(ev->x, ev->y, &X, &Y);
+    double f = ev->direction == GDK_SCROLL_UP ? 1.25 : ev->direction == GDK_SCROLL_DOWN ? 0.8 : 1;
+    D.zoom = fmin(40, fmax(0.02, D.zoom * f));
+    /* el punto bajo el cursor queda quieto */
+    D.cx = X - (ev->x - w->allocation.width / 2.0) / D.zoom;
+    D.cy = Y + (ev->y - w->allocation.height / 2.0) / D.zoom;
+    gtk_widget_queue_draw(w);
+    return TRUE;
+}
+
+static gboolean on_key(GtkWidget *w, GdkEventKey *ev, gpointer d)
+{
+    GtkWidget *f = gtk_window_get_focus(GTK_WINDOW(D.win));
+    if (f && (GTK_IS_ENTRY(f) || GTK_IS_SPIN_BUTTON(f))) return FALSE;
+    PmSeries *s = S();
+    if (!s->n || D.busy) return FALSE;
+    switch (ev->keyval) {
+    case GDK_Right: case GDK_Page_Down: show_frame(next_frame(D.cur, 1, (ev->state & GDK_SHIFT_MASK) == 0)); return TRUE;
+    case GDK_Left: case GDK_Page_Up: show_frame(next_frame(D.cur, -1, (ev->state & GDK_SHIFT_MASK) == 0)); return TRUE;
+    case GDK_Home: show_frame(0); return TRUE;
+    case GDK_End: show_frame(s->n - 1); return TRUE;
+    case GDK_space: case GDK_b: case GDK_B:
+        gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(D.play), !gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(D.play)));
+        return TRUE;
+    case GDK_Escape: stop_play(); return TRUE;
+    case GDK_x: case GDK_X: toggle_exclude(D.cur); return TRUE;
+    case GDK_0: case GDK_KP_0: fit_view(); gtk_widget_queue_draw(D.view); return TRUE;
+    case GDK_plus: case GDK_KP_Add: case GDK_equal: D.zoom *= 1.25; gtk_widget_queue_draw(D.view); return TRUE;
+    case GDK_minus: case GDK_KP_Subtract: D.zoom *= 0.8; gtk_widget_queue_draw(D.view); return TRUE;
+    case GDK_v: case GDK_V: gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(D.role[0]), TRUE); return TRUE;
+    case GDK_c: case GDK_C: gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(D.role[1]), TRUE); return TRUE;
+    case GDK_k: case GDK_K: gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(D.role[2]), TRUE); return TRUE;
+    case GDK_m: case GDK_M: gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(D.fix), !gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(D.fix))); return TRUE;
+    case GDK_Delete: on_remove_star(NULL, NULL); return TRUE;
+    }
+    return FALSE;
+}
+
+/* ---------- tareas largas ---------- */
+
+static void set_busy(int on)
+{
+    D.busy = on;
+    D.cancel = 0;
+    if (on) { stop_play(); gtk_widget_show(D.busy_box); } else gtk_widget_hide(D.busy_box);
+    GdkCursor *c = on ? gdk_cursor_new(GDK_WATCH) : NULL;
+    if (D.win->window) gdk_window_set_cursor(D.win->window, c);
+    if (c) gdk_cursor_unref(c);
+    while (gtk_events_pending()) gtk_main_iteration();
+}
+
+static int progress_cb(int i, int n, const char *name, void *d)
+{
+    const char *what = d;
+    char t[300];
+    snprintf(t, sizeof t, "%s %s (%d de %d)", what, name, i + 1, n);
+    gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(D.progress), (double)i / (n > 0 ? n : 1));
+    gtk_progress_bar_set_text(GTK_PROGRESS_BAR(D.progress), t);
+    static gint64 last;
+    gint64 now = g_get_monotonic_time();
+    if (now - last > 400000) { last = now; refill_frames(); update_curve(); }
+    while (gtk_events_pending()) gtk_main_iteration();
+    return D.cancel;
+}
+
+static int need_align(void)
+{
+    PmSeries *s = S();
+    for (int i = 0; i < s->n; i++) if (s->f[i].state == PM_FR_PENDING) return 1;
+    return !s->analyzed;
+}
+
+static int do_align(void)
+{
+    PmSeries *s = S();
+    if (!s->n || D.busy || pm_series_shared_busy()) return -1;
+    const PmMasters *m;
+    PmCalibParams cp, *pcp;
+    get_masters(&m, &cp, &pcp);
+    set_busy(1);
+    char msg[400];
+    GTimer *tm = g_timer_new();
+    int r = pm_series_analyze(s, m, pcp, 0, progress_cb, (void *)_("Alineando"), msg, sizeof msg);
+    double secs = g_timer_elapsed(tm, NULL);
+    g_timer_destroy(tm);
+    set_busy(0);
+    /* Las transformaciones cambiaron: las mediciones viejas no valen. */
+    pm_dp_forget(&D.dp);
+    pm_series_shared_changed();
+    D.fitted = 0;
+    if (D.img) { pm_image_free(D.img); D.img = NULL; }
+    D.img_i = -1;
+    int ok = 0;
+    for (int i = 0; i < s->n; i++) ok += frame_ready(i);
+    pm_log("diffphot.align", "cuadros=%d alineados=%d segundos=%.1f calibrada=%d %s", s->n, ok, secs, pcp != NULL, msg);
+    if (r && !D.cancel) pm_message(GTK_MESSAGE_WARNING, "%s", msg);
+    else pm_status(1, _("Alineados %d de %d cuadros en %.0f s%s%s"), ok, s->n, secs, msg[0] ? " · " : "", msg);
+    show_frame(D.cur >= 0 ? D.cur : s->ref);
+    refresh_all();
+    return r;
+}
+
+static void on_align(GtkButton *b, gpointer d) { do_align(); }
+
+static void do_measure(int only_pending)
+{
+    PmSeries *s = S();
+    if (!s->n || D.busy) return;
+    int nc = 0;
+    for (int k = 0; k < D.dp.nst; k++) nc += D.dp.st[k].role == PM_DP_COMP;
+    if (!nc || first_var() < 0) {
+        pm_message(GTK_MESSAGE_INFO, _("Marcá con clics al menos una variable (V) y una comparación (C) sobre la imagen. "
+                                     "Conviene agregar una estrella de chequeo (K)."));
+        return;
+    }
+    if (need_align() && do_align()) return;
+    read_params();
+    sync_tables();
+    const PmMasters *m;
+    PmCalibParams cp, *pcp;
+    get_masters(&m, &cp, &pcp);
+    set_busy(1);
+    char msg[400];
+    GTimer *tm = g_timer_new();
+    int r = pm_dp_measure_all(&D.dp, s, m, pcp, only_pending, progress_cb, (void *)_("Midiendo"), msg, sizeof msg);
+    double secs = g_timer_elapsed(tm, NULL);
+    g_timer_destroy(tm);
+    set_busy(0);
+    /* Cuántos cuadros tienen alguna estrella con problemas. */
+    int warn = 0;
+    for (int i = 0; i < D.dp.nframes; i++) {
+        if (!D.dp.done[i]) continue;
+        for (int k = 0; k < D.dp.nst; k++) {
+            unsigned char fl = pm_dp_meas(&D.dp, i, k)->flags;
+            if ((fl & (PM_DPF_LOST | PM_DPF_SAT | PM_DPF_EDGE)) || !(fl & PM_DPF_OK)) { warn++; break; }
+        }
+    }
+    pm_log("diffphot.measure", "cuadros=%d estrellas=%d segundos=%.1f avisos=%d calibrada=%d %s", r, D.dp.nst, secs, warn, pcp != NULL, msg);
+    refresh_all();
+    show_frame(D.cur);
+    if (r < 0) pm_status(1, _("Medición cancelada."));
+    else pm_status(1, _("Medidos %d cuadros en %.0f s%s%s"), r, secs,
+                   warn ? _(" · revisá los cuadros en naranja (estrellas perdidas, saturadas o en el borde)") : "", msg[0] ? msg : "");
+}
+
+static void on_measure(GtkButton *b, gpointer d) { do_measure(0); }
+static void on_measure_pending(GtkButton *b, gpointer d) { do_measure(1); }
+
+static void on_measure_this(GtkButton *b, gpointer d)
+{
+    measure_current();
+    refresh_all();
+}
+
+static void on_cancel(GtkButton *b, gpointer d) { D.cancel = 1; }
+
+static void on_images(GtkButton *b, gpointer d)
+{
+    if (D.busy) return;
+    int n0 = S()->n;
+    if (pm_series_shared_add_dialog(GTK_WINDOW(D.win)) > 0) {
+        sync_tables();
+        D.fitted = 0;
+        if (D.cur < 0 && S()->n) D.cur = S()->ref >= 0 ? S()->ref : 0;
+        show_frame(D.cur);
+        refresh_all();
+        pm_status(1, _("%d imágenes en la lista (se agregaron %d). Ahora «Alinear»."), S()->n, S()->n - n0);
+    }
+}
+
+static void on_series(GtkButton *b, gpointer d) { pm_series_window(); }
+
+static int confirm(const char *text)
+{
+    GtkWidget *q = gtk_message_dialog_new(GTK_WINDOW(D.win), GTK_DIALOG_MODAL, GTK_MESSAGE_QUESTION, GTK_BUTTONS_OK_CANCEL, "%s", text);
+    int r = gtk_dialog_run(GTK_DIALOG(q)) == GTK_RESPONSE_OK;
+    gtk_widget_destroy(q);
+    return r;
+}
+
+static void on_ref(GtkButton *b, gpointer d)
+{
+    PmSeries *s = S();
+    if (D.busy || D.cur < 0 || D.cur >= s->n) return;
+    if (D.dp.nst && !confirm(_("Las estrellas están marcadas sobre la referencia actual. Si cambiás la referencia "
+                                         "hay que volver a marcarlas. ¿Seguir?"))) return;
+    s->ref = D.cur;
+    s->analyzed = 0;
+    for (int k = 0; k < s->n; k++) s->f[k].state = PM_FR_PENDING;
+    D.dp.nst = 0;
+    pm_dp_forget(&D.dp);
+    pm_series_shared_changed();
+    refresh_all();
+    pm_status(1, _("Referencia: %s. Alineá de nuevo."), s->f[D.cur].name);
+}
+
+static void on_contrast(GtkSpinButton *sp, gpointer d)
+{
+    build_surface();
+    gtk_widget_queue_draw(D.view);
+}
+
+static void on_aligned(GtkToggleButton *b, gpointer d) { gtk_widget_queue_draw(D.view); }
+
+static void on_calib(GtkToggleButton *b, gpointer d)
+{
+    if (gtk_toggle_button_get_active(b)) {
+        const PmMasters *m;
+        PmCalibParams cp;
+        if (pm_calib_current(&m, &cp)) {
+            pm_message(GTK_MESSAGE_INFO, _("Para calibrar al vuelo, armá los masters en Calibración (Ctrl+B) o con clic derecho "
+                                         "en los grupos Bias, Dark y Flat de la sesión."));
+            gtk_toggle_button_set_active(b, FALSE);
+            return;
+        }
+    }
+    if (D.img) { pm_image_free(D.img); D.img = NULL; }
+    D.img_i = -1;
+    pm_dp_forget(&D.dp);
+    show_frame(D.cur);
+    refresh_all();
+}
+
+/* ---------- exportar, guardar ---------- */
+
+static char *save_dialog(const char *title, const char *defname)
+{
+    GtkWidget *fc = gtk_file_chooser_dialog_new(title, GTK_WINDOW(D.win), GTK_FILE_CHOOSER_ACTION_SAVE,
+        GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL, GTK_STOCK_SAVE, GTK_RESPONSE_ACCEPT, NULL);
+    gtk_file_chooser_set_do_overwrite_confirmation(GTK_FILE_CHOOSER(fc), TRUE);
+    gtk_file_chooser_set_current_name(GTK_FILE_CHOOSER(fc), defname);
+    if (A.last_dir[0]) gtk_file_chooser_set_current_folder(GTK_FILE_CHOOSER(fc), A.last_dir);
+    char *p = NULL;
+    if (gtk_dialog_run(GTK_DIALOG(fc)) == GTK_RESPONSE_ACCEPT) p = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(fc));
+    gtk_widget_destroy(fc);
+    return p;
+}
+
+static void ref_radec(double *ra, double *dec)
+{
+    PmSeries *s = S();
+    *ra = *dec = NAN;
+    if (s->ref >= 0 && s->ref < s->n) { *ra = s->f[s->ref].ra; *dec = s->f[s->ref].dec; }
+}
+
+static void on_export_csv(GtkButton *b, gpointer d)
+{
+    if (!D.dp.nst) return;
+    char *p = save_dialog(_("Exportar la fotometría (CSV)"), "fotometria_diferencial.csv");
+    if (!p) return;
+    double ra, dec;
+    ref_radec(&ra, &dec);
+    if (pm_dp_export_csv(&D.dp, S(), ra, dec, p)) pm_message(GTK_MESSAGE_ERROR, _("No se pudo escribir «%s»."), p);
+    else { pm_status(1, _("Fotometría exportada: %s"), p); pm_log("diffphot.csv", "out=%s", p); }
+    g_free(p);
+}
+
+static void on_export_aavso(GtkButton *b, gpointer d)
+{
+    int v = first_var();
+    if (v < 0) return;
+    GtkWidget *dlg = gtk_dialog_new_with_buttons(_("Exportar para la AAVSO (formato extendido)"), GTK_WINDOW(D.win), GTK_DIALOG_MODAL,
+                                                 GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL, GTK_STOCK_OK, GTK_RESPONSE_OK, NULL);
+    gtk_dialog_set_default_response(GTK_DIALOG(dlg), GTK_RESPONSE_OK);
+    GtkWidget *t = gtk_table_new(4, 2, FALSE);
+    gtk_table_set_row_spacings(GTK_TABLE(t), 4);
+    gtk_table_set_col_spacings(GTK_TABLE(t), 6);
+    gtk_container_set_border_width(GTK_CONTAINER(t), 8);
+    GtkWidget *obs = gtk_entry_new(), *name = gtk_entry_new(), *filt = gtk_entry_new();
+    gtk_entry_set_text(GTK_ENTRY(name), D.dp.st[v].name);
+    PmSeries *s = S();
+    gtk_entry_set_text(GTK_ENTRY(filt), s->n && s->f[0].filter[0] ? s->f[0].filter : "CV");
+    gtk_widget_set_tooltip_text(filt, _("Código de filtro de la AAVSO: V, B, R, I… o CV / CR para sin filtro con cero en V o en R"));
+    const char *lab[] = { _("Código de observador"), _("Nombre de la variable (AAVSO)"), _("Filtro") };
+    GtkWidget *ent[] = { obs, name, filt };
+    for (int i = 0; i < 3; i++) {
+        GtkWidget *l = gtk_label_new(lab[i]);
+        gtk_misc_set_alignment(GTK_MISC(l), 0, 0.5);
+        gtk_table_attach(GTK_TABLE(t), l, 0, 1, (guint)i, (guint)i + 1, GTK_FILL, 0, 0, 0);
+        gtk_table_attach(GTK_TABLE(t), ent[i], 1, 2, (guint)i, (guint)i + 1, GTK_FILL | GTK_EXPAND, 0, 0, 0);
+        gtk_entry_set_activates_default(GTK_ENTRY(ent[i]), TRUE);
+    }
+    GtkWidget *note = gtk_label_new(_("Fecha en HJD con el centro nominal del campo. Con varias comparaciones hace falta "
+                                    "la magnitud de catálogo de cada una (columna «Catálogo»)."));
+    gtk_label_set_line_wrap(GTK_LABEL(note), TRUE);
+    gtk_table_attach(GTK_TABLE(t), note, 0, 2, 3, 4, GTK_FILL, 0, 0, 4);
+    gtk_box_pack_start(GTK_BOX(GTK_DIALOG(dlg)->vbox), t, TRUE, TRUE, 0);
+    gtk_widget_show_all(dlg);
+    if (gtk_dialog_run(GTK_DIALOG(dlg)) == GTK_RESPONSE_OK) {
+        char o[32], nm[64], f[16];
+        snprintf(o, sizeof o, "%s", gtk_entry_get_text(GTK_ENTRY(obs)));
+        snprintf(nm, sizeof nm, "%s", gtk_entry_get_text(GTK_ENTRY(name)));
+        snprintf(f, sizeof f, "%s", gtk_entry_get_text(GTK_ENTRY(filt)));
+        gtk_widget_hide(dlg);
+        char *p = save_dialog(_("Guardar el informe AAVSO"), "aavso.txt");
+        if (p) {
+            double ra, dec;
+            ref_radec(&ra, &dec);
+            char msg[300];
+            if (pm_dp_export_aavso(&D.dp, s, v, o, nm, f, ra, dec, p, msg, sizeof msg)) pm_message(GTK_MESSAGE_WARNING, "%s", msg);
+            else pm_status(1, _("Informe AAVSO: %s (%s)"), p, msg);
+            g_free(p);
+        }
+    }
+    gtk_widget_destroy(dlg);
+}
+
+static void on_export_plot(GtkButton *b, gpointer d) { pm_plot_export_dialog(D.plot, GTK_WINDOW(D.win), "curva_de_luz.png"); }
+
+static void on_save_stars(GtkButton *b, gpointer d)
+{
+    if (!D.dp.nst) return;
+    char *p = save_dialog(_("Guardar las estrellas marcadas"), "estrellas.pmdiff");
+    if (!p) return;
+    read_params();
+    if (pm_dp_save(&D.dp, p)) pm_message(GTK_MESSAGE_ERROR, _("No se pudo escribir «%s»."), p);
+    else pm_status(1, _("Estrellas guardadas: %s"), p);
+    g_free(p);
+}
+
+static void load_stars(const char *p)
+{
+    char msg[300];
+    if (pm_dp_load(&D.dp, p, msg, sizeof msg)) { pm_message(GTK_MESSAGE_ERROR, "%s", msg); return; }
+    sync_tables();
+    write_params();
+    D.sel = D.dp.nst ? 0 : -1;
+    refresh_all();
+    pm_status(1, _("Estrellas: %s (%s). Se marcan sobre la referencia de la serie."), p, msg);
+}
+
+static void on_load_stars(GtkButton *b, gpointer d)
+{
+    GtkWidget *fc = gtk_file_chooser_dialog_new(_("Abrir estrellas marcadas"), GTK_WINDOW(D.win), GTK_FILE_CHOOSER_ACTION_OPEN,
+        GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL, GTK_STOCK_OPEN, GTK_RESPONSE_ACCEPT, NULL);
+    GtkFileFilter *ff = gtk_file_filter_new();
+    gtk_file_filter_set_name(ff, _("Estrellas de Photometria (.pmdiff)"));
+    gtk_file_filter_add_pattern(ff, "*.pmdiff");
+    gtk_file_chooser_add_filter(GTK_FILE_CHOOSER(fc), ff);
+    if (A.last_dir[0]) gtk_file_chooser_set_current_folder(GTK_FILE_CHOOSER(fc), A.last_dir);
+    char *p = NULL;
+    if (gtk_dialog_run(GTK_DIALOG(fc)) == GTK_RESPONSE_ACCEPT) p = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(fc));
+    gtk_widget_destroy(fc);
+    if (p) { load_stars(p); g_free(p); }
+}
+
+/* ---------- sitio: masa de aire cuando la cabecera no sirve ---------- */
+
+static void recompute_airmass(void)
+{
+    PmSeries *s = S();
+    for (int i = 0; i < s->n; i++) {
+        PmFrame *f = &s->f[i];
+        if (!isfinite(s->site_lat) || !isfinite(s->site_lon) || !isfinite(f->jd) || !isfinite(f->ra) || !isfinite(f->dec)) continue;
+        double alt = pm_altitude(f->jd, f->ra, f->dec, s->site_lat, s->site_lon);
+        f->airmass = alt > 3 ? pm_airmass_hardie(alt) : NAN;
+    }
+}
+
+static void on_site(GtkEditable *e, gpointer d)
+{
+    if (D.updating) return;
+    double la = NAN, lo = NAN;
+    pm_parse_angle(gtk_entry_get_text(GTK_ENTRY(D.lat)), &la, NULL);
+    pm_parse_angle(gtk_entry_get_text(GTK_ENTRY(D.lon)), &lo, NULL);
+    if (!isfinite(la) || !isfinite(lo) || fabs(la) > 90 || fabs(lo) > 360) return;
+    A.cfg.site_lat = S()->site_lat = la;
+    A.cfg.site_lon = S()->site_lon = lo;
+    recompute_airmass();
+    refill_frames();
+    if (D.cur >= 0) show_frame(D.cur);
+}
+
+/* ---------- la ventana ---------- */
+
+static GtkWidget *btn(const char *label, const char *tip, GCallback cb)
+{
+    GtkWidget *b = gtk_button_new_with_label(label);
+    gtk_widget_set_tooltip_text(b, tip);
+    gtk_button_set_focus_on_click(GTK_BUTTON(b), FALSE);
+    g_signal_connect(b, "clicked", cb, NULL);
+    return b;
+}
+
+static GtkWidget *spin(double lo, double hi, double step, int digits, double val, const char *tip)
+{
+    GtkWidget *s = gtk_spin_button_new_with_range(lo, hi, step);
+    gtk_spin_button_set_digits(GTK_SPIN_BUTTON(s), (guint)digits);
+    gtk_spin_button_set_value(GTK_SPIN_BUTTON(s), val);
+    gtk_widget_set_tooltip_text(s, tip);
+    gtk_widget_set_size_request(s, 62, -1);
+    g_signal_connect(s, "value-changed", G_CALLBACK(on_param), NULL);
+    return s;
+}
+
+static GtkWidget *framed(const char *t, GtkWidget *w)
+{
+    GtkWidget *f = gtk_frame_new(t);
+    gtk_container_set_border_width(GTK_CONTAINER(w), 4);
+    gtk_container_add(GTK_CONTAINER(f), w);
+    return f;
+}
+
+static void build(void)
+{
+    pm_dp_init(&D.dp);
+    D.cur = -1;
+    D.img_i = -1;
+    D.sel = -1;
+    D.zoom = 1;
+    D.dp.p.saturation = A.cfg.saturation;
+    D.win = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+    gtk_window_set_title(GTK_WINDOW(D.win), _("Fotometría diferencial — Sculptor Photometria"));
+    gtk_window_set_transient_for(GTK_WINDOW(D.win), GTK_WINDOW(A.window));
+    gtk_window_set_destroy_with_parent(GTK_WINDOW(D.win), TRUE);
+    {
+        GdkScreen *sc = gdk_screen_get_default();
+        int sw = gdk_screen_get_width(sc), sh = gdk_screen_get_height(sc);
+        gtk_window_set_default_size(GTK_WINDOW(D.win), sw - 40 < 1280 ? sw - 40 : 1280, sh - 60 < 860 ? sh - 60 : 860);
+    }
+    g_signal_connect(D.win, "delete-event", G_CALLBACK(gtk_widget_hide_on_delete), NULL);
+    g_signal_connect(D.win, "key-press-event", G_CALLBACK(on_key), NULL);
+    GtkWidget *vb = gtk_vbox_new(FALSE, 3);
+    gtk_container_set_border_width(GTK_CONTAINER(vb), 4);
+    gtk_container_add(GTK_CONTAINER(D.win), vb);
+
+    /* Barra: los pasos en orden. */
+    GtkWidget *tb = gtk_hbox_new(FALSE, 3);
+    gtk_box_pack_start(GTK_BOX(tb), btn(_("1. Imágenes…"), _("Agregar archivos FITS a la lista (solo se leen las cabeceras); es la misma lista de la ventana Serie"),
+                                        G_CALLBACK(on_images)), FALSE, FALSE, 0);
+    D.calib = gtk_check_button_new_with_label(_("Calibrar al vuelo"));
+    gtk_widget_set_tooltip_text(D.calib, _("Aplicar los masters de Calibración al leer cada cuadro (no se escribe nada a disco)"));
+    {
+        const PmMasters *m;
+        PmCalibParams cp;
+        gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(D.calib), pm_calib_current(&m, &cp) == 0);
+    }
+    g_signal_connect(D.calib, "toggled", G_CALLBACK(on_calib), NULL);
+    gtk_box_pack_start(GTK_BOX(tb), D.calib, FALSE, FALSE, 2);
+    gtk_box_pack_start(GTK_BOX(tb), btn(_("2. Alinear"), _("Leer cada cuadro una vez y calcular su transformación a la referencia (sin remuestrear)"),
+                                        G_CALLBACK(on_align)), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(tb), btn(_("Referencia"), _("Usar el cuadro mostrado como referencia"), G_CALLBACK(on_ref)), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(tb), gtk_vseparator_new(), FALSE, FALSE, 2);
+    gtk_box_pack_start(GTK_BOX(tb), gtk_label_new(_("3. Marcar:")), FALSE, FALSE, 0);
+    const char *rl[] = { _("Variable (V)"), _("Comparación (C)"), _("Chequeo (K)") };
+    GSList *grp = NULL;
+    for (int r = 0; r < 3; r++) {
+        D.role[r] = gtk_radio_button_new_with_label(grp, rl[r]);
+        grp = gtk_radio_button_get_group(GTK_RADIO_BUTTON(D.role[r]));
+        gtk_toggle_button_set_mode(GTK_TOGGLE_BUTTON(D.role[r]), FALSE);
+        gtk_widget_set_tooltip_text(D.role[r], _("Un clic sobre una estrella de la imagen la agrega con este papel (al centroide)"));
+        gtk_box_pack_start(GTK_BOX(tb), D.role[r], FALSE, FALSE, 0);
+    }
+    D.fix = gtk_toggle_button_new_with_label(_("Corregir a mano (M)"));
+    gtk_widget_set_tooltip_text(D.fix, _("Con esto apretado, un clic pone la estrella elegida en la lista en ese lugar, solo en este cuadro "
+                                       "(para estrellas perdidas). Se vuelve a medir el cuadro"));
+    gtk_box_pack_start(GTK_BOX(tb), D.fix, FALSE, FALSE, 4);
+    gtk_box_pack_start(GTK_BOX(tb), gtk_vseparator_new(), FALSE, FALSE, 2);
+    gtk_box_pack_start(GTK_BOX(tb), btn(_("4. Medir todo"), _("Leer cada cuadro alineado y no excluido una vez y medir todas las estrellas"),
+                                        G_CALLBACK(on_measure)), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(tb), btn(_("Medir pendientes"), _("Solo los cuadros que todavía no se midieron"), G_CALLBACK(on_measure_pending)), FALSE, FALSE, 0);
+    gtk_box_pack_end(GTK_BOX(tb), btn(_("Serie…"), _("Abrir la ventana Serie: calidad, transparencia, FWHM y exclusión automática"),
+                                      G_CALLBACK(on_series)), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(vb), tb, FALSE, FALSE, 0);
+
+    /* Centro: cuadros | imagen | estrellas y parámetros. */
+    GtkWidget *hp = gtk_hpaned_new();
+    D.fstore = gtk_list_store_new(FC_COLS, G_TYPE_INT, G_TYPE_BOOLEAN, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_STRING,
+                                  G_TYPE_STRING, G_TYPE_STRING, G_TYPE_STRING);
+    D.ftv = gtk_tree_view_new_with_model(GTK_TREE_MODEL(D.fstore));
+    gtk_tree_view_set_rules_hint(GTK_TREE_VIEW(D.ftv), TRUE);
+    {
+        GtkCellRenderer *r = gtk_cell_renderer_text_new();
+        gtk_tree_view_append_column(GTK_TREE_VIEW(D.ftv), gtk_tree_view_column_new_with_attributes("#", r, "text", FC_N, "foreground", FC_FG, NULL));
+        GtkCellRenderer *t = gtk_cell_renderer_toggle_new();
+        g_signal_connect(t, "toggled", G_CALLBACK(on_excl_toggled), NULL);
+        gtk_tree_view_append_column(GTK_TREE_VIEW(D.ftv), gtk_tree_view_column_new_with_attributes(_("Excl."), t, "active", FC_EXCL, NULL));
+        const char *h[] = { _("Hora UT"), "X", "FWHM", _("Estado"), "Δm V", _("Avisos") };
+        for (int c = 0; c < 6; c++) {
+            GtkCellRenderer *rr = gtk_cell_renderer_text_new();
+            GtkTreeViewColumn *col = gtk_tree_view_column_new_with_attributes(h[c], rr, "text", FC_TIME + c, "foreground", FC_FG, NULL);
+            gtk_tree_view_column_set_resizable(col, TRUE);
+            gtk_tree_view_append_column(GTK_TREE_VIEW(D.ftv), col);
+        }
+    }
+    g_signal_connect(gtk_tree_view_get_selection(GTK_TREE_VIEW(D.ftv)), "changed", G_CALLBACK(on_frame_sel), NULL);
+    GtkWidget *fsw = gtk_scrolled_window_new(NULL, NULL);
+    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(fsw), GTK_POLICY_AUTOMATIC, GTK_POLICY_AUTOMATIC);
+    gtk_scrolled_window_set_shadow_type(GTK_SCROLLED_WINDOW(fsw), GTK_SHADOW_IN);
+    gtk_container_add(GTK_CONTAINER(fsw), D.ftv);
+    gtk_widget_set_size_request(fsw, 300, -1);
+    gtk_paned_pack1(GTK_PANED(hp), fsw, FALSE, TRUE);
+
+    GtkWidget *hp2 = gtk_hpaned_new();
+    GtkWidget *cv = gtk_vbox_new(FALSE, 2);
+    D.view = gtk_drawing_area_new();
+    gtk_widget_set_size_request(D.view, 380, 260);
+    GTK_WIDGET_SET_FLAGS(D.view, GTK_CAN_FOCUS);
+    gtk_widget_add_events(D.view, GDK_BUTTON_PRESS_MASK | GDK_BUTTON_RELEASE_MASK | GDK_POINTER_MOTION_MASK | GDK_SCROLL_MASK);
+    g_signal_connect(D.view, "expose-event", G_CALLBACK(view_expose), NULL);
+    g_signal_connect(D.view, "button-press-event", G_CALLBACK(on_press), NULL);
+    g_signal_connect(D.view, "button-release-event", G_CALLBACK(on_release), NULL);
+    g_signal_connect(D.view, "motion-notify-event", G_CALLBACK(on_motion), NULL);
+    g_signal_connect(D.view, "scroll-event", G_CALLBACK(on_scroll), NULL);
+    gtk_box_pack_start(GTK_BOX(cv), D.view, TRUE, TRUE, 0);
+    GtkWidget *nav = gtk_hbox_new(FALSE, 3);
+    D.play = gtk_toggle_button_new_with_label(_("▶ Blink"));
+    gtk_widget_set_tooltip_text(D.play, _("Pasar los cuadros alineados y no excluidos de a uno (Espacio o B; Esc para). "
+                                        "Solo hay un cuadro en memoria a la vez"));
+    g_signal_connect(D.play, "toggled", G_CALLBACK(on_play), NULL);
+    gtk_box_pack_start(GTK_BOX(nav), D.play, FALSE, FALSE, 0);
+    D.speed = gtk_combo_box_new_text();
+    for (int k = 0; k < 4; k++) { char t[8]; snprintf(t, sizeof t, "%d×", SPEEDS[k]); gtk_combo_box_append_text(GTK_COMBO_BOX(D.speed), t); }
+    gtk_combo_box_set_active(GTK_COMBO_BOX(D.speed), A.blink_speed >= 0 && A.blink_speed < 4 ? A.blink_speed : 0);
+    gtk_widget_set_tooltip_text(D.speed, _("Velocidad del blink (1× = el intervalo de Ventana → Intervalo del blink)"));
+    g_signal_connect(D.speed, "changed", G_CALLBACK(on_speed), NULL);
+    gtk_box_pack_start(GTK_BOX(nav), D.speed, FALSE, FALSE, 0);
+    D.slider = gtk_hscale_new_with_range(1, 2, 1);
+    gtk_scale_set_digits(GTK_SCALE(D.slider), 0);
+    gtk_scale_set_value_pos(GTK_SCALE(D.slider), GTK_POS_LEFT);
+    g_signal_connect(D.slider, "value-changed", G_CALLBACK(on_slider), NULL);
+    gtk_box_pack_start(GTK_BOX(nav), D.slider, TRUE, TRUE, 4);
+    D.aligned = gtk_check_button_new_with_label(_("Alineada"));
+    gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(D.aligned), TRUE);
+    gtk_widget_set_tooltip_text(D.aligned, _("Mostrar cada cuadro llevado a la referencia (solo para mirar: se mide sobre los píxeles originales)"));
+    g_signal_connect(D.aligned, "toggled", G_CALLBACK(on_aligned), NULL);
+    gtk_box_pack_start(GTK_BOX(nav), D.aligned, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(nav), gtk_label_new(_("Contraste")), FALSE, FALSE, 2);
+    D.contrast = gtk_spin_button_new_with_range(5, 2000, 5);
+    gtk_spin_button_set_value(GTK_SPIN_BUTTON(D.contrast), 40);
+    gtk_widget_set_tooltip_text(D.contrast, _("Blanco en fondo + N·σ"));
+    g_signal_connect(D.contrast, "value-changed", G_CALLBACK(on_contrast), NULL);
+    gtk_box_pack_start(GTK_BOX(nav), D.contrast, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(cv), nav, FALSE, FALSE, 0);
+    D.frame_lbl = gtk_label_new("");
+    gtk_misc_set_alignment(GTK_MISC(D.frame_lbl), 0, 0.5);
+    gtk_box_pack_start(GTK_BOX(cv), D.frame_lbl, FALSE, FALSE, 0);
+    gtk_paned_pack1(GTK_PANED(hp2), cv, TRUE, TRUE);
+
+    /* Derecha: estrellas y aperturas. */
+    GtkWidget *rv = gtk_vbox_new(FALSE, 4);
+    D.sstore = gtk_list_store_new(SC_COLS, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_STRING);
+    D.stv = gtk_tree_view_new_with_model(GTK_TREE_MODEL(D.sstore));
+    {
+        const char *h[] = { _("Papel"), _("Nombre"), "x", "y", _("Catálogo"), _("En este cuadro") };
+        for (int c = 0; c < 6; c++) {
+            GtkCellRenderer *r = gtk_cell_renderer_text_new();
+            if (c == SC_NAME) { g_object_set(r, "editable", TRUE, NULL); g_signal_connect(r, "edited", G_CALLBACK(on_name_edited), NULL); }
+            if (c == SC_CAT) { g_object_set(r, "editable", TRUE, NULL); g_signal_connect(r, "edited", G_CALLBACK(on_cat_edited), NULL); }
+            GtkTreeViewColumn *col = gtk_tree_view_column_new_with_attributes(h[c], r, "text", c, "foreground", SC_FG, NULL);
+            gtk_tree_view_column_set_resizable(col, TRUE);
+            gtk_tree_view_append_column(GTK_TREE_VIEW(D.stv), col);
+        }
+    }
+    gtk_widget_set_tooltip_text(D.stv, _("Nombre y magnitud de catálogo se editan con un clic. Con catálogo en todas las comparaciones "
+                                       "la curva queda en esa escala"));
+    g_signal_connect(gtk_tree_view_get_selection(GTK_TREE_VIEW(D.stv)), "changed", G_CALLBACK(on_star_sel), NULL);
+    GtkWidget *ssw = gtk_scrolled_window_new(NULL, NULL);
+    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(ssw), GTK_POLICY_AUTOMATIC, GTK_POLICY_AUTOMATIC);
+    gtk_scrolled_window_set_shadow_type(GTK_SCROLLED_WINDOW(ssw), GTK_SHADOW_IN);
+    gtk_container_add(GTK_CONTAINER(ssw), D.stv);
+    gtk_widget_set_size_request(ssw, 320, 150);
+    GtkWidget *sv = gtk_vbox_new(FALSE, 3);
+    gtk_box_pack_start(GTK_BOX(sv), ssw, TRUE, TRUE, 0);
+    GtkWidget *sb = gtk_hbox_new(FALSE, 3);
+    gtk_box_pack_start(GTK_BOX(sb), btn(_("Quitar"), _("Quitar la estrella elegida (Supr)"), G_CALLBACK(on_remove_star)), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(sb), btn(_("Quitar la corrección"), _("Volver a la posición automática en este cuadro"), G_CALLBACK(on_clear_manual)), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(sb), btn(_("Medir este cuadro"), _("Medir solo el cuadro mostrado"), G_CALLBACK(on_measure_this)), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(sv), sb, FALSE, FALSE, 0);
+    GtkWidget *sb2 = gtk_hbox_new(FALSE, 3);
+    gtk_box_pack_start(GTK_BOX(sb2), btn(_("Guardar…"), _("Guardar estrellas, nombres, catálogo y aperturas (.pmdiff) para otra noche del mismo campo"),
+                                         G_CALLBACK(on_save_stars)), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(sb2), btn(_("Abrir…"), _("Abrir estrellas guardadas (.pmdiff)"), G_CALLBACK(on_load_stars)), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(sv), sb2, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(rv), framed(_("Estrellas"), sv), TRUE, TRUE, 0);
+
+    GtkWidget *pt = gtk_table_new(6, 2, FALSE);
+    gtk_table_set_row_spacings(GTK_TABLE(pt), 2);
+    gtk_table_set_col_spacings(GTK_TABLE(pt), 6);
+    D.apunit = gtk_combo_box_new_text();
+    gtk_combo_box_append_text(GTK_COMBO_BOX(D.apunit), _("× FWHM"));
+    gtk_combo_box_append_text(GTK_COMBO_BOX(D.apunit), "px");
+    g_signal_connect(D.apunit, "changed", G_CALLBACK(on_param), NULL);
+    D.ap = spin(0.5, 100, 0.1, 2, 1.5, _("Radio de la apertura: en múltiplos del FWHM de cada cuadro (sigue al seeing) o fijo en píxeles"));
+    D.gap = spin(0, 100, 0.5, 1, 4, _("Separación entre el borde de la apertura y el anillo de cielo, px"));
+    D.width = spin(1, 200, 0.5, 1, 6, _("Espesor del anillo de cielo, px"));
+    D.search = spin(1, 50, 0.5, 1, 5, _("Si el centroide se aleja más que esto de lo esperado, la estrella se marca perdida y se mide en la posición prevista"));
+    D.sat = spin(0, 1e9, 100, 0, A.cfg.saturation, _("ADU; las estrellas con algún píxel por encima no se usan (0 = sin control). "
+                                                    "Conviene un valor algo menor que el de saturación real de la cámara"));
+    GtkWidget *aph = gtk_hbox_new(FALSE, 2);
+    gtk_box_pack_start(GTK_BOX(aph), D.ap, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(aph), D.apunit, FALSE, FALSE, 0);
+    const char *pl[] = { _("Apertura"), _("Gap"), _("Anillo"), _("Búsqueda"), _("Saturación") };
+    GtkWidget *pw[] = { aph, D.gap, D.width, D.search, D.sat };
+    for (int i = 0; i < 5; i++) {
+        GtkWidget *l = gtk_label_new(pl[i]);
+        gtk_misc_set_alignment(GTK_MISC(l), 0, 0.5);
+        gtk_table_attach(GTK_TABLE(pt), l, 0, 1, (guint)i, (guint)i + 1, GTK_FILL, 0, 0, 0);
+        gtk_table_attach(GTK_TABLE(pt), pw[i], 1, 2, (guint)i, (guint)i + 1, GTK_FILL, 0, 0, 0);
+    }
+    gtk_box_pack_start(GTK_BOX(rv), framed(_("Aperturas"), pt), FALSE, FALSE, 0);
+    GtkWidget *st = gtk_table_new(2, 2, FALSE);
+    gtk_table_set_row_spacings(GTK_TABLE(st), 2);
+    gtk_table_set_col_spacings(GTK_TABLE(st), 6);
+    D.lat = gtk_entry_new();
+    D.lon = gtk_entry_new();
+    gtk_entry_set_width_chars(GTK_ENTRY(D.lat), 12);
+    gtk_entry_set_width_chars(GTK_ENTRY(D.lon), 12);
+    gtk_widget_set_tooltip_text(D.lat, _("Latitud del sitio, grados (−34.75 o −34 45 00). Se usa para la masa de aire cuando la cabecera "
+                                       "no la trae o trae el sitio en 0 (MaxIm DL sin configurar)"));
+    gtk_widget_set_tooltip_text(D.lon, _("Longitud del sitio, grados, este positivo (oeste negativo: −56.19)"));
+    if (isfinite(A.cfg.site_lat)) { char t[32]; snprintf(t, sizeof t, "%.4f", A.cfg.site_lat); gtk_entry_set_text(GTK_ENTRY(D.lat), t); }
+    if (isfinite(A.cfg.site_lon)) { char t[32]; snprintf(t, sizeof t, "%.4f", A.cfg.site_lon); gtk_entry_set_text(GTK_ENTRY(D.lon), t); }
+    g_signal_connect(D.lat, "changed", G_CALLBACK(on_site), NULL);
+    g_signal_connect(D.lon, "changed", G_CALLBACK(on_site), NULL);
+    const char *sl[] = { _("Latitud"), _("Longitud (E+)") };
+    GtkWidget *sw[] = { D.lat, D.lon };
+    for (int i = 0; i < 2; i++) {
+        GtkWidget *l = gtk_label_new(sl[i]);
+        gtk_misc_set_alignment(GTK_MISC(l), 0, 0.5);
+        gtk_table_attach(GTK_TABLE(st), l, 0, 1, (guint)i, (guint)i + 1, GTK_FILL, 0, 0, 0);
+        gtk_table_attach(GTK_TABLE(st), sw[i], 1, 2, (guint)i, (guint)i + 1, GTK_FILL, 0, 0, 0);
+    }
+    gtk_box_pack_start(GTK_BOX(rv), framed(_("Sitio (masa de aire)"), st), FALSE, FALSE, 0);
+    GtkWidget *eb = gtk_vbox_new(FALSE, 3);
+    gtk_box_pack_start(GTK_BOX(eb), btn(_("Exportar CSV…"), _("Todos los cuadros: tiempos (JD, HJD), Δm, errores, posiciones, flujos, cielo, picos y avisos"),
+                                        G_CALLBACK(on_export_csv)), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(eb), btn(_("Exportar AAVSO…"), _("Formato extendido de la AAVSO para la primera variable"),
+                                        G_CALLBACK(on_export_aavso)), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(eb), btn(_("Exportar gráfico…"), _("La curva de luz en PNG o CSV"), G_CALLBACK(on_export_plot)), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(rv), framed(_("Resultados"), eb), FALSE, FALSE, 0);
+    GtkWidget *rsw = gtk_scrolled_window_new(NULL, NULL);   /* entra en pantallas de 768 px */
+    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(rsw), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
+    gtk_scrolled_window_add_with_viewport(GTK_SCROLLED_WINDOW(rsw), rv);
+    gtk_viewport_set_shadow_type(GTK_VIEWPORT(gtk_bin_get_child(GTK_BIN(rsw))), GTK_SHADOW_NONE);
+    gtk_widget_set_size_request(rsw, 350, -1);
+    gtk_paned_pack2(GTK_PANED(hp2), rsw, FALSE, TRUE);
+    gtk_paned_pack2(GTK_PANED(hp), hp2, TRUE, TRUE);
+
+    /* Abajo: curva de la variable y chequeo. */
+    GtkWidget *vp = gtk_vpaned_new();
+    gtk_paned_pack1(GTK_PANED(vp), hp, TRUE, TRUE);
+    GtkWidget *pv = gtk_vbox_new(FALSE, 2);
+    D.plot = pm_plot_new(600, 130);
+    D.plot->yinvert = 1;
+    D.plot->on_click = on_plot_click;
+    D.cplot = pm_plot_new(600, 90);
+    D.cplot->yinvert = 1;
+    D.cplot->on_click = on_plot_click;
+    gtk_box_pack_start(GTK_BOX(pv), D.plot->area, TRUE, TRUE, 0);
+    gtk_box_pack_start(GTK_BOX(pv), D.cplot->area, FALSE, FALSE, 0);
+    GtkWidget *ph = gtk_hbox_new(FALSE, 4);
+    D.xaxis = gtk_combo_box_new_text();
+    gtk_combo_box_append_text(GTK_COMBO_BOX(D.xaxis), _("Hora UT"));
+    gtk_combo_box_append_text(GTK_COMBO_BOX(D.xaxis), "HJD");
+    gtk_combo_box_set_active(GTK_COMBO_BOX(D.xaxis), 0);
+    g_signal_connect_swapped(D.xaxis, "changed", G_CALLBACK(update_curve), NULL);
+    gtk_box_pack_start(GTK_BOX(ph), D.xaxis, FALSE, FALSE, 0);
+    GtkWidget *hint = gtk_label_new(_("Clic en la curva: ir a ese cuadro. X excluye el cuadro mostrado; ← → recorren; rueda: zoom; arrastrar: mover."));
+    gtk_misc_set_alignment(GTK_MISC(hint), 0, 0.5);
+    gtk_box_pack_start(GTK_BOX(ph), hint, TRUE, TRUE, 4);
+    gtk_box_pack_start(GTK_BOX(pv), ph, FALSE, FALSE, 0);
+    gtk_paned_pack2(GTK_PANED(vp), pv, FALSE, TRUE);
+    gtk_box_pack_start(GTK_BOX(vb), vp, TRUE, TRUE, 0);
+
+    D.busy_box = gtk_hbox_new(FALSE, 4);
+    D.progress = gtk_progress_bar_new();
+    GtkWidget *cancel = gtk_button_new_with_label(_("Cancelar"));
+    g_signal_connect(cancel, "clicked", G_CALLBACK(on_cancel), NULL);
+    gtk_box_pack_start(GTK_BOX(D.busy_box), D.progress, TRUE, TRUE, 0);
+    gtk_box_pack_start(GTK_BOX(D.busy_box), cancel, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(vb), D.busy_box, FALSE, FALSE, 0);
+    D.info = gtk_label_new("");
+    gtk_misc_set_alignment(GTK_MISC(D.info), 0, 0.5);
+    gtk_box_pack_start(GTK_BOX(vb), D.info, FALSE, FALSE, 0);
+    gtk_widget_show_all(vb);
+    gtk_widget_hide(D.busy_box);
+    read_params();
+}
+
+void pm_diffphot_window(void)
+{
+    if (!D.win) build();
+    gtk_widget_show(D.win);
+    gtk_window_present(GTK_WINDOW(D.win));
+    sync_tables();
+    if (D.cur < 0 && S()->n) D.cur = S()->ref >= 0 ? S()->ref : 0;
+    if (D.cur >= 0) show_frame(D.cur);
+    refresh_all();
+}
+
+/* photometria --diferencial [--estrellas e.pmdiff] [--medir] archivos… */
+void pm_diffphot_cli(char **paths, int n, const char *stars, int measure)
+{
+    PmSeries *s = S();
+    char msg[400];
+    for (int i = 0; i < n; i++) pm_series_add(s, paths[i], msg, sizeof msg);
+    pm_series_sort(s);
+    pm_series_shared_changed();
+    pm_diffphot_window();
+    while (gtk_events_pending()) gtk_main_iteration();
+    if (stars) load_stars(stars);
+    if (measure) {
+        if (stars && D.dp.nst) do_measure(0);
+        else do_align();
+    }
+}

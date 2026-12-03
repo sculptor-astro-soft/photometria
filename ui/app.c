@@ -1340,6 +1340,7 @@ static void act_az(GtkAction *a, gpointer d) { pm_comet_dialog(2); }
 static void act_rl(GtkAction *a, gpointer d) { pm_deconv_dialog(); }
 static void act_refs(GtkAction *a, gpointer d) { pm_help_refs(); }
 static void act_series(GtkAction *a, gpointer d) { pm_series_window(); }
+static void act_diffphot(GtkAction *a, gpointer d) { pm_diffphot_window(); }
 static void act_phot_table(GtkAction *a, gpointer d) { pm_phot_window(); }
 static void act_calzp(GtkAction *a, gpointer d) { pm_phot_calibrate_dialog(); }
 static void act_radial(GtkAction *a, gpointer d)
@@ -1394,6 +1395,7 @@ static const GtkActionEntry entries[] = {
     { "Seeing", "pm-seeing", N_("Medir _seeing…"), "<control>G", N_("FWHM del perfil promedio de todas las estrellas útiles, en segundos de arco (Ctrl+G)"), G_CALLBACK(act_seeing) },
     { "Growth", NULL, N_("Curva de _crecimiento…"), "<control>U", N_("Flujo encerrado según el radio de apertura: pérdida, corrección de apertura y radio de SNR máxima (Ctrl+U)"), G_CALLBACK(act_growth) },
     { "LimMag", NULL, N_("Análisis de _magnitud límite…"), "<control>M", N_("Cuentas de estrellas por magnitud, completitud, SNR y brillo del cielo, calibrado con estrellas del campo (Ctrl+M)"), G_CALLBACK(act_limmag) },
+    { "DiffPhot", "pm-lightcurve", N_("_Fotometría diferencial…"), "<control>D", N_("Curva de luz de variables sobre una serie: marcar las estrellas una vez, revisar cuadro a cuadro y medir todo sin cargar las imágenes (Ctrl+D)"), G_CALLBACK(act_diffphot) },
     { "Series", "pm-series", N_("_Serie de imágenes…"), "<control>R", N_("Cientos de cuadros sin cargarlos: alineado sin remuestrear, calidad, película y exclusión (Ctrl+R)"), G_CALLBACK(act_series) },
     { "Combine", "pm-combine", N_("_Combinar imágenes…"), "<control>K", N_("Media, mediana, suma o sigma-clip de imágenes alineadas (Ctrl+K)"), G_CALLBACK(act_combine) },
     { "FGauss", NULL, N_("_Gaussiano (paso bajo)…"), NULL, NULL, G_CALLBACK(act_f_gauss) },
@@ -1482,7 +1484,7 @@ static const char *ui_xml =
 "   <menuitem action='Calib'/><separator/><menuitem action='StdCal'/>"
 "  </menu>"
 "  <menu action='ProcessMenu'>"
-"   <menuitem action='Align'/><menuitem action='Combine'/><separator/><menuitem action='Series'/><separator/><menuitem action='Seeing'/><menuitem action='Growth'/><menuitem action='LimMag'/>"
+"   <menuitem action='Align'/><menuitem action='Combine'/><separator/><menuitem action='Series'/><menuitem action='DiffPhot'/><separator/><menuitem action='Seeing'/><menuitem action='Growth'/><menuitem action='LimMag'/>"
 "  </menu>"
 "  <menu action='FilterMenu'>"
 "   <menuitem action='FGauss'/><menuitem action='FBox'/><menuitem action='FMedian'/>"
@@ -1506,7 +1508,7 @@ static const char *ui_xml =
 "  <toolitem action='Open'/><toolitem action='Save'/><toolitem action='Export'/><separator/>"
 "  <toolitem action='ZoomIn'/><toolitem action='ZoomOut'/><toolitem action='Fit'/><toolitem action='One'/><separator/>"
 "  <toolitem action='Cascade'/><toolitem action='Tile'/><toolitem action='Link'/><separator/><toolitem action='Prev'/><toolitem action='Next'/><toolitem action='Blink'/><separator/>"
-"  <toolitem action='Calib'/><toolitem action='Align'/><toolitem action='Combine'/><toolitem action='Series'/><separator/>"
+"  <toolitem action='Calib'/><toolitem action='Align'/><toolitem action='Combine'/><toolitem action='Series'/><toolitem action='DiffPhot'/><separator/>"
 "  <toolitem action='Seeing'/><toolitem action='Solve'/><separator/>"
 "  <toolitem action='Night'/>"
 " </toolbar>"

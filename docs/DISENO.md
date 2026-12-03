@@ -498,6 +498,19 @@ Las operaciones de esta versión todavía no pasan por la tabla de operaciones (
 - `install` sin `-D` (GNU); el Makefile necesita GNU make en los BSD. Carpeta de datos: /proc/self/exe, /proc/curproc/exe, PHOTOMETRIA_DATA o DATADIR.
 - Revisión con clang -Wall -Wextra: sin avisos. Falta probar en una máquina i386 y en NetBSD reales.
 
+### Estado de la 0.10 (3-dic-2026): fotometría diferencial por lote
+
+- `core/diffphot.c`, `ui/diffphot.c` (Procesar → Fotometría diferencial, Ctrl+D). Usa la serie compartida con la ventana Serie (`pm_series_shared()`): cabeceras, transformaciones a la referencia, FWHM, fondo y masa de aire. Escala a cientos de cuadros: la ventana tiene un solo `PmImage` cargado (el mostrado) y medir lee cada cuadro una vez y lo libera.
+- Estrellas (hasta 32) en coordenadas de la referencia; la posición en cada cuadro es la transformación inversa, recentrada con `pm_centroid` dentro de máx(r_ap, búsqueda). Si falla o se va más lejos que la búsqueda: PERDIDA y se mide en la posición prevista. Correcciones manuales por cuadro y estrella (`ovx`, `ovy`). Banderas OK, SAT, LOST, EDGE, MANUAL.
+- Mediciones en una tabla cuadros × 32 de `PmDpMeas` (posición, flujo, error, cielo, pico: 25 bytes; 1000 cuadros ≈ 0,8 MB). Agregar una estrella deja pendiente solo esa columna: las curvas de las otras siguen; cambiar aperturas o realinear borra todo.
+- Curva: zp por cuadro = promedio pesado (1/σ²) de m_inst,c − m_ref,c sobre las comparaciones usables; m_ref,c = catálogo si todas lo tienen, si no la mediana de la serie, y entonces Δm = m_v − zp − M_ens con M_ens = −2,5 log Σ 10^(−0,4·m_ref,c). Así una comparación que falta en un cuadro no mueve la curva.
+- HJD con el Sol de baja precisión de Meeus (cap. 25), Δ = −(r/c)·(Ŝ·n̂); coincide con astropy en < 1 s. Coordenadas del campo de OBJCTRA/OBJCTDEC o RA/DEC de la referencia.
+- Vista: el cuadro se dibuja con la matriz de Cairo superficie → cuadro → referencia → pantalla (no se remuestrea a memoria), con estiramiento sqrt entre fondo − 2σ y fondo + Nσ. Aperturas medidas en trazo lleno, previstas en trazo cortado; problema = cruz roja.
+- Blink a 1×, 2×, 5× y 10× del intervalo de la ventana principal, solo por cuadros alineados y no excluidos.
+- Sitio (latitud, longitud este) en la ventana: recalcula X de todos los cuadros con Hardie (1962) y se guarda en `[sitio]`.
+- Exportación CSV y AAVSO extendido (STD con catálogo en todas las comparaciones, ENSEMBLE; DIF con una sola comparación). Guardar y abrir `.pmdiff` (texto: `param`, `star V|C|K x y nombre`, `cat nombre mag`). Línea de comandos `--diferencial [--estrellas f.pmdiff] [--medir]`.
+- Validación: prueba sintética de 12 cuadros con nubes (error de la curva < 0,006 mag, chequeo plano, comparación que falta, escala de catálogo, HJD contra astropy, CSV, AAVSO, guardar y abrir); BQ Ind real (100 cuadros): 100/100 alineados, rms del chequeo 0,0042, el mismo Δm que el análisis independiente en Python.
+
 ## 14. Decisiones pendientes
 
 - Nombre del visor de campos tipo Aladin y de la app de astrometría (Astrographia es propuesta, no definitiva).

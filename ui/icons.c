@@ -242,6 +242,24 @@ static void icon_seeing(cairo_t *cr)
     cairo_stroke(cr);
 }
 
+/* Fotometría diferencial: la curva de luz en puntos sobre los ejes. */
+static void icon_lightcurve(cairo_t *cr)
+{
+    cairo_set_source_rgb(cr, INK);
+    cairo_set_line_width(cr, 1.2);
+    cairo_move_to(cr, 2.5, 2); cairo_line_to(cr, 2.5, 21.5); cairo_line_to(cr, 22, 21.5);
+    cairo_stroke(cr);
+    cairo_set_source_rgb(cr, 0.95, 0.5, 0.1);
+    for (int i = 0; i < 9; i++) {
+        double x = 5 + i * 2.1, ph = (x - 5) / 17.0;
+        /* subida rápida y bajada lenta, como una δ Scuti de gran amplitud */
+        double y = ph < 0.3 ? 17 - 12 * ph / 0.3 : 5 + 12 * (ph - 0.3) / 0.7;
+        star(cr, x, y, 1.25);
+    }
+    cairo_set_source_rgb(cr, 0.1, 0.55, 0.2);
+    for (int i = 0; i < 9; i++) star(cr, 5 + i * 2.1, 19, 0.75);
+}
+
 static void icon_night(cairo_t *cr)
 {
     cairo_set_source_rgb(cr, 0.75, 0.05, 0.05);
@@ -255,7 +273,7 @@ void pm_icons_init(void)
     static const SculptorIcon I[] = {
         { "pm-cascade", icon_cascade }, { "pm-tile", icon_tile }, { "pm-link", icon_link },
         { "pm-calib", icon_calib }, { "pm-align", icon_align }, { "pm-combine", icon_combine },
-        { "pm-blink", icon_blink }, { "pm-plate", icon_plate }, { "pm-seeing", icon_seeing }, { "pm-series", icon_series },
+        { "pm-blink", icon_blink }, { "pm-plate", icon_plate }, { "pm-seeing", icon_seeing }, { "pm-series", icon_series }, { "pm-lightcurve", icon_lightcurve },
         { "pm-night", icon_night },
     };
     sculptor_icons_add(I, (int)G_N_ELEMENTS(I));

@@ -52,8 +52,11 @@ static void draw(PmPlot *p, cairo_t *cr, int W, int H, int night, GtkStyle *st)
     const double L = 62, R = 12, T = 10, B = 38;
     double pw = W - L - R, ph = H - T - B;
     if (pw < 20 || ph < 20) return;
+    p->map[0] = x0; p->map[1] = x1; p->map[2] = y0; p->map[3] = y1;
+    p->map[4] = L; p->map[5] = T; p->map[6] = pw; p->map[7] = ph;
+    int inv = p->yinvert;
 #define SX(v) (L + ((v) - x0) / (x1 - x0) * pw)
-#define SY(v) (T + ph - ((v) - y0) / (y1 - y0) * ph)
+#define SY(v) (inv ? T + ((v) - y0) / (y1 - y0) * ph : T + ph - ((v) - y0) / (y1 - y0) * ph)
     cairo_select_font_face(cr, "Sans", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_NORMAL);
     cairo_set_font_size(cr, 10);
     cairo_set_line_width(cr, 1);
@@ -148,6 +151,17 @@ static gboolean on_expose(GtkWidget *wd, GdkEventExpose *ev, PmPlot *p)
     return TRUE;
 }
 
+static gboolean on_press(GtkWidget *wd, GdkEventButton *ev, PmPlot *p)
+{
+    if (ev->button != 1 || !p->on_click || !(p->map[6] > 0) || !(p->map[7] > 0)) return FALSE;
+    double fx = (ev->x - p->map[4]) / p->map[6], fy = (ev->y - p->map[5]) / p->map[7];
+    if (fx < 0 || fx > 1 || fy < 0 || fy > 1) return FALSE;
+    double x = p->map[0] + fx * (p->map[1] - p->map[0]);
+    double y = p->yinvert ? p->map[2] + fy * (p->map[3] - p->map[2]) : p->map[3] - fy * (p->map[3] - p->map[2]);
+    p->on_click(x, y, p->click_data);
+    return TRUE;
+}
+
 PmPlot *pm_plot_new(int w, int h)
 {
     PmPlot *p = g_new0(PmPlot, 1);
@@ -156,6 +170,8 @@ PmPlot *pm_plot_new(int w, int h)
     p->area = gtk_drawing_area_new();
     gtk_widget_set_size_request(p->area, w, h);
     g_signal_connect(p->area, "expose-event", G_CALLBACK(on_expose), p);
+    gtk_widget_add_events(p->area, GDK_BUTTON_PRESS_MASK);
+    g_signal_connect(p->area, "button-press-event", G_CALLBACK(on_press), p);
     return p;
 }
 

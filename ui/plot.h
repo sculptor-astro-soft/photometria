@@ -23,6 +23,11 @@ typedef struct {
     char       xlabel[64], ylabel[64];
     double     xmin, xmax, ymin, ymax;   /* NaN = automático */
     double     cursor_x;                 /* línea vertical (NaN = ninguna) */
+    int        yinvert;                  /* magnitudes: más brillante arriba */
+    /* Clic sobre el gráfico: coordenadas de datos. */
+    void     (*on_click)(double x, double y, void *data);
+    void      *click_data;
+    double     map[8];                   /* x0, x1, y0, y1, L, T, pw, ph del último dibujo */
 } PmPlot;
 
 PmPlot *pm_plot_new(int w, int h);

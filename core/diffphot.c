@@ -1,0 +1,456 @@
+/* Photometria — fotometría diferencial por lote sobre una serie.
+ * Copyright (C) 2026 Sculptor Astro Soft. GPL v3 o posterior. */
+#include "diffphot.h"
+#include "phot.h"
+#include "fits.h"
+#include "gettext.h"
+
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+void pm_dp_defaults(PmDpParams *p)
+{
+    memset(p, 0, sizeof *p);
+    p->ap_fwhm = 1;
+    p->ap = 1.5;      /* ×FWHM: buena SNR también en campos poblados (Howell 1989) */
+    p->gap = 4;
+    p->width = 6;
+    p->search = 5;
+}
+
+void pm_dp_init(PmDiffPhot *d)
+{
+    memset(d, 0, sizeof *d);
+    pm_dp_defaults(&d->p);
+}
+
+void pm_dp_free(PmDiffPhot *d)
+{
+    free(d->m); free(d->ovx); free(d->ovy); free(d->done); free(d->rap);
+    pm_dp_init(d);
+}
+
+void pm_dp_forget(PmDiffPhot *d)
+{
+    if (!d->nframes) return;
+    memset(d->m, 0, sizeof(PmDpMeas) * (size_t)d->nframes * PM_DP_MAX);
+    memset(d->done, 0, (size_t)d->nframes);
+    for (int i = 0; i < d->nframes; i++) d->rap[i] = NAN;
+}
+
+void pm_dp_resize(PmDiffPhot *d, int n)
+{
+    if (n == d->nframes && d->m) return;
+    free(d->m); free(d->ovx); free(d->ovy); free(d->done); free(d->rap);
+    d->m = NULL; d->ovx = d->ovy = d->rap = NULL; d->done = NULL;
+    d->nframes = n > 0 ? n : 0;
+    if (!d->nframes) return;
+    size_t nn = (size_t)d->nframes * PM_DP_MAX;
+    d->m = calloc(nn, sizeof(PmDpMeas));
+    d->ovx = malloc(nn * sizeof(float));
+    d->ovy = malloc(nn * sizeof(float));
+    d->done = calloc((size_t)d->nframes, 1);
+    d->rap = malloc((size_t)d->nframes * sizeof(float));
+    if (!d->m || !d->ovx || !d->ovy || !d->done || !d->rap) { pm_dp_resize(d, 0); return; }
+    for (size_t i = 0; i < nn; i++) d->ovx[i] = d->ovy[i] = NAN;
+    for (int i = 0; i < d->nframes; i++) d->rap[i] = NAN;
+}
+
+static void auto_name(const PmDiffPhot *d, int role, char *out, size_t n)
+{
+    const char *pre = role == PM_DP_VAR ? "V" : role == PM_DP_COMP ? "C" : "K";
+    for (int k = 1; k < 100; k++) {
+        char t[32];
+        snprintf(t, sizeof t, "%s%d", pre, k);
+        int used = 0;
+        for (int j = 0; j < d->nst; j++) if (!strcmp(d->st[j].name, t)) used = 1;
+        if (!used) { snprintf(out, n, "%s", t); return; }
+    }
+    snprintf(out, n, "%s", pre);
+}
+
+int pm_dp_add_star(PmDiffPhot *d, int role, double x, double y)
+{
+    if (d->nst >= PM_DP_MAX) return -1;
+    PmDpStar *s = &d->st[d->nst];
+    memset(s, 0, sizeof *s);
+    s->role = role;
+    s->x = x; s->y = y;
+    s->cat = NAN;
+    auto_name(d, role, s->name, sizeof s->name);
+    /* Esa columna queda vacía y los cuadros, pendientes («Medir pendientes» mide
+     * de nuevo); las curvas de las demás estrellas siguen valiendo. */
+    for (int i = 0; i < d->nframes; i++) {
+        memset(pm_dp_meas(d, i, d->nst), 0, sizeof(PmDpMeas));
+        d->ovx[(size_t)i * PM_DP_MAX + d->nst] = d->ovy[(size_t)i * PM_DP_MAX + d->nst] = NAN;
+        d->done[i] = 0;
+    }
+    return d->nst++;
+}
+
+void pm_dp_remove_star(PmDiffPhot *d, int k)
+{
+    if (k < 0 || k >= d->nst) return;
+    memmove(&d->st[k], &d->st[k + 1], sizeof(PmDpStar) * (size_t)(d->nst - k - 1));
+    for (int i = 0; i < d->nframes; i++) {
+        PmDpMeas *row = pm_dp_meas(d, i, 0);
+        memmove(&row[k], &row[k + 1], sizeof(PmDpMeas) * (size_t)(PM_DP_MAX - k - 1));
+        memset(&row[PM_DP_MAX - 1], 0, sizeof(PmDpMeas));
+        float *ox = d->ovx + (size_t)i * PM_DP_MAX, *oy = d->ovy + (size_t)i * PM_DP_MAX;
+        memmove(&ox[k], &ox[k + 1], sizeof(float) * (size_t)(PM_DP_MAX - k - 1));
+        memmove(&oy[k], &oy[k + 1], sizeof(float) * (size_t)(PM_DP_MAX - k - 1));
+        ox[PM_DP_MAX - 1] = oy[PM_DP_MAX - 1] = NAN;
+    }
+    d->nst--;
+}
+
+int pm_dp_predict(const PmDiffPhot *d, const PmSeries *s, int i, int k, double *x, double *y)
+{
+    if (i < 0 || i >= s->n || k < 0 || k >= d->nst) return 0;
+    if (i < d->nframes && isfinite(d->ovx[(size_t)i * PM_DP_MAX + k])) {
+        *x = d->ovx[(size_t)i * PM_DP_MAX + k];
+        *y = d->ovy[(size_t)i * PM_DP_MAX + k];
+        return 1;
+    }
+    const PmFrame *f = &s->f[i];
+    if (i != s->ref && f->state != PM_FR_OK) return 0;
+    if (i == s->ref) { *x = d->st[k].x; *y = d->st[k].y; return 1; }
+    PmXform inv;
+    if (pm_xform_invert(&f->xf, &inv)) return 0;
+    pm_xform_apply(&inv, d->st[k].x, d->st[k].y, x, y);
+    return 1;
+}
+
+void pm_dp_measure_frame(PmDiffPhot *d, const PmSeries *s, int i, const PmImage *img)
+{
+    if (i < 0 || i >= d->nframes) return;
+    int c = img->nchan == 3 ? 1 : 0;
+    double fwhm = s->f[i].fwhm;
+    if (!(fwhm > 0.5 && fwhm < 50)) fwhm = 3;
+    double rap = d->p.ap_fwhm ? d->p.ap * fwhm : d->p.ap;
+    if (rap < 1.5) rap = 1.5;
+    d->rap[i] = (float)rap;
+    PmPhotParams p;
+    pm_phot_defaults(&p);
+    pm_phot_from_header(&p, img->hdr);
+    if (d->p.gain > 0) p.gain = d->p.gain;
+    if (d->p.rdnoise > 0) p.rdnoise = d->p.rdnoise;
+    p.dark = 0;
+    p.saturation = d->p.saturation;
+    p.r_ap = rap;
+    p.r_in = rap + (d->p.gap > 0 ? d->p.gap : 0);
+    p.r_out = p.r_in + (d->p.width >= 1 ? d->p.width : 1);
+    p.recenter = 0;
+    double search = d->p.search > 0 ? d->p.search : 5;
+    for (int k = 0; k < d->nst; k++) {
+        PmDpMeas *m = pm_dp_meas(d, i, k);
+        memset(m, 0, sizeof *m);
+        double x0, y0;
+        if (!pm_dp_predict(d, s, i, k, &x0, &y0)) continue;
+        int manual = isfinite(d->ovx[(size_t)i * PM_DP_MAX + k]);
+        double cx = x0, cy = y0;
+        unsigned char fl = manual ? PM_DPF_MANUAL : 0;
+        if (x0 - p.r_out < 0 || y0 - p.r_out < 0 || x0 + p.r_out > img->w || y0 + p.r_out > img->h) fl |= PM_DPF_EDGE;
+        if (!manual) {
+            int ok = pm_centroid(img, c, &cx, &cy, fmax(rap, search), p.r_in, p.r_out);
+            if (!ok || !isfinite(cx) || hypot(cx - x0, cy - y0) > search) { cx = x0; cy = y0; fl |= PM_DPF_LOST; }
+        }
+        PmPhotResult r;
+        pm_phot_measure(img, c, cx, cy, &p, &r);
+        m->x = (float)cx; m->y = (float)cy;
+        m->sky = (float)r.sky;
+        m->peak = (float)r.peak;
+        if (r.ok && r.flux > 0 && isfinite(r.mag_err)) {
+            m->flux = (float)r.flux;
+            m->err = (float)r.mag_err;
+            fl |= PM_DPF_OK;
+        }
+        if (r.n_saturated > 0) fl |= PM_DPF_SAT;
+        m->flags = fl;
+    }
+    d->done[i] = 1;
+}
+
+int pm_dp_measure_all(PmDiffPhot *d, const PmSeries *s, const PmMasters *m, const PmCalibParams *cp,
+                      int only_pending, PmDpProgress cb, void *cbd, char *msg, size_t len)
+{
+    if (msg && len) msg[0] = '\0';
+    pm_dp_resize(d, s->n);
+    if (!d->nframes || !d->nst) { if (msg) snprintf(msg, len, _("no hay estrellas marcadas")); return 0; }
+    int n = 0, fails = 0;
+    for (int i = 0; i < s->n; i++) {
+        const PmFrame *f = &s->f[i];
+        if (f->excluded || (i != s->ref && f->state != PM_FR_OK)) continue;
+        if (only_pending && d->done[i]) continue;
+        if (cb && cb(i, s->n, f->name, cbd)) { if (msg) snprintf(msg, len, _("cancelado")); return -1; }
+        char m2[512];
+        PmImage *img = pm_series_load_frame(s, i, m, cp, m2, sizeof m2);
+        if (!img) { fails++; continue; }
+        pm_dp_measure_frame(d, s, i, img);
+        pm_image_free(img);
+        n++;
+    }
+    if (fails && msg) snprintf(msg, len, _("%d cuadros no se pudieron leer"), fails);
+    return n;
+}
+
+static int usable(const PmDpMeas *m)
+{
+    return (m->flags & PM_DPF_OK) && !(m->flags & (PM_DPF_SAT | PM_DPF_EDGE)) && m->flux > 0;
+}
+
+static int cmpd(const void *a, const void *b)
+{
+    double x = *(const double *)a, y = *(const double *)b;
+    return x < y ? -1 : x > y;
+}
+
+int pm_dp_curve(const PmDiffPhot *d, const PmSeries *s, int k, double *mag, double *err, int *ncomp)
+{
+    int nf = s->n < d->nframes ? s->n : d->nframes;
+    for (int i = 0; i < s->n; i++) { mag[i] = err[i] = NAN; if (ncomp) ncomp[i] = 0; }
+    if (k < 0 || k >= d->nst) return 0;
+    /* Magnitud de referencia de cada comparación. */
+    int comps[PM_DP_MAX], nc = 0, allcat = 1;
+    for (int j = 0; j < d->nst; j++)
+        if (d->st[j].role == PM_DP_COMP && j != k) { comps[nc++] = j; if (!isfinite(d->st[j].cat)) allcat = 0; }
+    if (!nc) return 0;
+    double ref[PM_DP_MAX];
+    double *tmp = malloc(sizeof(double) * (size_t)(nf > 0 ? nf : 1));
+    for (int q = 0; q < nc; q++) {
+        int j = comps[q], t = 0;
+        if (allcat) { ref[q] = d->st[j].cat; continue; }
+        for (int i = 0; i < nf; i++) {
+            const PmDpMeas *m = pm_dp_meas((PmDiffPhot *)d, i, j);
+            if (!s->f[i].excluded && usable(m)) tmp[t++] = -2.5 * log10(m->flux);
+        }
+        if (t) { qsort(tmp, (size_t)t, sizeof(double), cmpd); ref[q] = t % 2 ? tmp[t / 2] : 0.5 * (tmp[t / 2 - 1] + tmp[t / 2]); }
+        else ref[q] = NAN;
+    }
+    free(tmp);
+    /* Sin catálogo: relativo al ensamble (−2.5·log de la suma de los flujos medianos). */
+    double ens = 0;
+    if (!allcat) {
+        double sf = 0;
+        for (int q = 0; q < nc; q++) if (isfinite(ref[q])) sf += pow(10, -0.4 * ref[q]);
+        ens = sf > 0 ? -2.5 * log10(sf) : NAN;
+    }
+    int maxc = 0;
+    for (int i = 0; i < nf; i++) {
+        if (s->f[i].excluded) continue;   /* las estrellas sin medir no son «usables» */
+        const PmDpMeas *mv = pm_dp_meas((PmDiffPhot *)d, i, k);
+        if (!usable(mv)) continue;
+        double sw = 0, swz = 0;
+        int used = 0;
+        for (int q = 0; q < nc; q++) {
+            const PmDpMeas *mc = pm_dp_meas((PmDiffPhot *)d, i, comps[q]);
+            if (!usable(mc) || !isfinite(ref[q])) continue;
+            double e = mc->err, w = 1 / (e * e + 1e-6);
+            sw += w;
+            swz += w * (-2.5 * log10(mc->flux) - ref[q]);
+            used++;
+        }
+        if (!used) continue;
+        double zp = swz / sw;
+        mag[i] = -2.5 * log10(mv->flux) - zp - (allcat ? 0 : ens);
+        err[i] = sqrt((double)mv->err * mv->err + 1 / sw);
+        if (ncomp) ncomp[i] = used;
+        if (used > maxc) maxc = used;
+    }
+    return maxc;
+}
+
+/* Posición geocéntrica del Sol (Meeus, cap. 25, precisión ~0.01°), en UA,
+ * ecuatoriales de la fecha. Alcanza para el HJD a ~1 s. */
+double pm_helio_correction(double jd, double ra_deg, double dec_deg)
+{
+    if (!isfinite(jd) || !isfinite(ra_deg) || !isfinite(dec_deg)) return NAN;
+    const double D = M_PI / 180;
+    double T = (jd - 2451545.0) / 36525;
+    double L0 = 280.46646 + 36000.76983 * T + 0.0003032 * T * T;
+    double M = 357.52911 + 35999.05029 * T - 0.0001537 * T * T;
+    double e = 0.016708634 - 0.000042037 * T;
+    double C = (1.914602 - 0.004817 * T - 0.000014 * T * T) * sin(M * D) + (0.019993 - 0.000101 * T) * sin(2 * M * D) +
+               0.000289 * sin(3 * M * D);
+    double lam = (L0 + C) * D, nu = (M + C) * D;
+    double R = 1.000001018 * (1 - e * e) / (1 + e * cos(nu));
+    double eps = (23.439291 - 0.0130042 * T) * D;
+    double X = R * cos(lam), Y = R * cos(eps) * sin(lam), Z = R * sin(eps) * sin(lam);
+    double a = ra_deg * D, dd = dec_deg * D;
+    double proj = X * cos(dd) * cos(a) + Y * cos(dd) * sin(a) + Z * sin(dd);
+    return -499.004784 * proj / 86400.0;
+}
+
+static void csv_name(FILE *f, const char *s)
+{
+    for (; *s; s++) fputc(*s == ',' || *s == '"' ? '_' : *s, f);
+}
+
+int pm_dp_export_csv(const PmDiffPhot *d, const PmSeries *s, double ra, double dec, const char *path)
+{
+    FILE *f = fopen(path, "w");
+    if (!f) return -1;
+    int n = s->n;
+    double *mag[PM_DP_MAX] = { 0 }, *err[PM_DP_MAX] = { 0 };
+    int *nc = calloc((size_t)(n > 0 ? n : 1), sizeof(int));
+    for (int k = 0; k < d->nst; k++) {
+            mag[k] = malloc(sizeof(double) * (size_t)(n > 0 ? n : 1));
+            err[k] = malloc(sizeof(double) * (size_t)(n > 0 ? n : 1));
+            pm_dp_curve(d, s, k, mag[k], err[k], d->st[k].role == PM_DP_VAR ? nc : NULL);
+        }
+    fprintf(f, "n,archivo,jd_utc_mitad,hjd_utc,masa_aire,excluido,fwhm_px,apertura_px,comparaciones");
+    for (int k = 0; k < d->nst; k++) { fputc(',', f); csv_name(f, d->st[k].name); fputs("_dm,", f); csv_name(f, d->st[k].name); fputs("_err", f); }
+    for (int k = 0; k < d->nst; k++) {
+        const char *cols[] = { "_x", "_y", "_flujo", "_err_inst", "_cielo", "_pico", "_banderas" };
+        for (int c = 0; c < 7; c++) { fputc(',', f); csv_name(f, d->st[k].name); fputs(cols[c], f); }
+    }
+    fputc('\n', f);
+    for (int i = 0; i < n && i < d->nframes; i++) {
+        const PmFrame *fr = &s->f[i];
+        int any = 0;
+        for (int k = 0; k < d->nst; k++) any |= pm_dp_meas((PmDiffPhot *)d, i, k)->flags != 0;
+        if (!any) continue;
+        double hc = pm_helio_correction(fr->jd, ra, dec);
+        fprintf(f, "%d,\"%s\",%.6f,", i + 1, fr->name, fr->jd);
+        if (isfinite(hc)) fprintf(f, "%.6f", fr->jd + hc);
+        fprintf(f, ",%.4f,%d,%.3f,%.2f,%d", fr->airmass, fr->excluded, fr->fwhm, d->rap[i], nc[i]);
+        for (int k = 0; k < d->nst; k++) {
+            if (isfinite(mag[k][i])) fprintf(f, ",%.4f,%.4f", mag[k][i], err[k][i]);
+            else fputs(",,", f);
+        }
+        for (int k = 0; k < d->nst; k++) {
+            const PmDpMeas *m = pm_dp_meas((PmDiffPhot *)d, i, k);
+            /* Posiciones en la convención FITS (centro del primer píxel en 1). */
+            fprintf(f, ",%.2f,%.2f,%.1f,%.4f,%.1f,%.0f,%d", m->x + 0.5, m->y + 0.5, m->flux, m->err, m->sky, m->peak, m->flags);
+        }
+        fputc('\n', f);
+    }
+    for (int k = 0; k < d->nst; k++) { free(mag[k]); free(err[k]); }
+    free(nc);
+    return fclose(f) == 0 ? 0 : -1;
+}
+
+int pm_dp_export_aavso(const PmDiffPhot *d, const PmSeries *s, int k, const char *obscode, const char *starname,
+                       const char *filter, double ra, double dec, const char *path, char *msg, size_t len)
+{
+    if (msg && len) msg[0] = '\0';
+    if (k < 0 || k >= d->nst) return -1;
+    int comps[PM_DP_MAX], nc = 0, allcat = 1, chk = -1;
+    for (int j = 0; j < d->nst; j++) {
+        if (d->st[j].role == PM_DP_COMP) { comps[nc++] = j; if (!isfinite(d->st[j].cat)) allcat = 0; }
+        if (d->st[j].role == PM_DP_CHECK && chk < 0) chk = j;
+    }
+    if (!nc) { snprintf(msg, len, _("no hay comparaciones")); return -1; }
+    if (!allcat && nc > 1) {
+        snprintf(msg, len, _("el formato de la AAVSO pide la magnitud de catálogo de cada comparación del ensamble "
+                             "(o una sola comparación, como DIF)"));
+        return -1;
+    }
+    int n = s->n;
+    double *mv = malloc(sizeof(double) * (size_t)n), *ev = malloc(sizeof(double) * (size_t)n);
+    double *mk = malloc(sizeof(double) * (size_t)n), *ek = malloc(sizeof(double) * (size_t)n);
+    pm_dp_curve(d, s, k, mv, ev, NULL);
+    if (chk >= 0) pm_dp_curve(d, s, chk, mk, ek, NULL);
+    FILE *f = fopen(path, "w");
+    if (!f) { free(mv); free(ev); free(mk); free(ek); snprintf(msg, len, _("no se pudo escribir «%s»"), path); return -1; }
+    int hjd = isfinite(ra) && isfinite(dec);
+    fprintf(f, "#TYPE=EXTENDED\n#OBSCODE=%s\n#SOFTWARE=Sculptor Photometria\n#DELIM=,\n#DATE=%s\n#OBSTYPE=CCD\n",
+            obscode && obscode[0] ? obscode : "XXX", hjd ? "HJD" : "JD");
+    fprintf(f, "#NAME,DATE,MAG,MERR,FILT,TRANS,MTYPE,CNAME,CMAG,KNAME,KMAG,AMASS,GROUP,CHART,NOTES\n");
+    int rows = 0;
+    for (int i = 0; i < n && i < d->nframes; i++) {
+        if (!isfinite(mv[i])) continue;
+        const PmFrame *fr = &s->f[i];
+        double t = fr->jd + (hjd ? pm_helio_correction(fr->jd, ra, dec) : 0);
+        char cname[40], cmag[24], kname[40] = "na", kmag[24] = "na", am[24] = "na";
+        if (allcat) {
+            if (nc == 1) { snprintf(cname, sizeof cname, "%s", d->st[comps[0]].name); snprintf(cmag, sizeof cmag, "%.3f", d->st[comps[0]].cat); }
+            else { snprintf(cname, sizeof cname, "ENSEMBLE"); snprintf(cmag, sizeof cmag, "na"); }
+        } else {
+            const PmDpMeas *mc = pm_dp_meas((PmDiffPhot *)d, i, comps[0]);
+            snprintf(cname, sizeof cname, "%s", d->st[comps[0]].name);
+            snprintf(cmag, sizeof cmag, "%.4f", mc->flux > 0 ? -2.5 * log10(mc->flux) : NAN);
+        }
+        if (chk >= 0 && isfinite(mk[i])) { snprintf(kname, sizeof kname, "%s", d->st[chk].name); snprintf(kmag, sizeof kmag, "%.4f", mk[i]); }
+        if (isfinite(fr->airmass)) snprintf(am, sizeof am, "%.4f", fr->airmass);
+        double mag = mv[i];
+        if (!allcat) {   /* DIF: la magnitud instrumental de la variable, como pide el formato */
+            const PmDpMeas *m = pm_dp_meas((PmDiffPhot *)d, i, k);
+            mag = -2.5 * log10(m->flux);
+        }
+        fprintf(f, "%s,%.6f,%.4f,%.4f,%s,NO,%s,%s,%s,%s,%s,%s,na,na,%s\n", starname && starname[0] ? starname : d->st[k].name, t, mag,
+                ev[i], filter && filter[0] ? filter : "CV", allcat ? "STD" : "DIF", cname, cmag, kname, kmag, am, fr->name);
+        rows++;
+    }
+    fclose(f);
+    free(mv); free(ev); free(mk); free(ek);
+    if (msg) snprintf(msg, len, _("%d observaciones"), rows);
+    return 0;
+}
+
+int pm_dp_save(const PmDiffPhot *d, const char *path)
+{
+    FILE *f = fopen(path, "w");
+    if (!f) return -1;
+    fprintf(f, "# Photometria — fotometría diferencial (estrellas en la referencia, coordenadas FITS)\n");
+    fprintf(f, "param ap_fwhm=%d ap=%g gap=%g width=%g search=%g saturation=%g gain=%g rdnoise=%g\n", d->p.ap_fwhm, d->p.ap,
+            d->p.gap, d->p.width, d->p.search, d->p.saturation, d->p.gain, d->p.rdnoise);
+    static const char *rn[] = { "V", "C", "K" };
+    for (int k = 0; k < d->nst; k++)
+        fprintf(f, "star %s %.3f %.3f %s\n", rn[d->st[k].role], d->st[k].x + 0.5, d->st[k].y + 0.5, d->st[k].name);
+    /* La magnitud de catálogo va aparte para no ambiguar el formato. */
+    for (int k = 0; k < d->nst; k++)
+        if (isfinite(d->st[k].cat)) fprintf(f, "cat %s %.4f\n", d->st[k].name, d->st[k].cat);
+    return fclose(f) == 0 ? 0 : -1;
+}
+
+int pm_dp_load(PmDiffPhot *d, const char *path, char *msg, size_t len)
+{
+    FILE *f = fopen(path, "r");
+    if (!f) { snprintf(msg, len, _("no se pudo abrir «%s»"), path); return -1; }
+    PmDiffPhot nd;
+    pm_dp_init(&nd);
+    char line[512];
+    while (fgets(line, sizeof line, f)) {
+        if (!strncmp(line, "param ", 6)) {
+            char *p = line + 6, *tok;
+            while ((tok = strtok(p, " \t\n"))) {
+                p = NULL;
+                char *eq = strchr(tok, '=');
+                if (!eq) continue;
+                *eq = 0;
+                double v = atof(eq + 1);
+                if (!strcmp(tok, "ap_fwhm")) nd.p.ap_fwhm = (int)v;
+                else if (!strcmp(tok, "ap")) nd.p.ap = v;
+                else if (!strcmp(tok, "gap")) nd.p.gap = v;
+                else if (!strcmp(tok, "width")) nd.p.width = v;
+                else if (!strcmp(tok, "search")) nd.p.search = v;
+                else if (!strcmp(tok, "saturation")) nd.p.saturation = v;
+                else if (!strcmp(tok, "gain")) nd.p.gain = v;
+                else if (!strcmp(tok, "rdnoise")) nd.p.rdnoise = v;
+            }
+        } else if (!strncmp(line, "star ", 5)) {
+            char role[8], name[64] = "";
+            double x, y;
+            int n = sscanf(line + 5, "%7s %lf %lf %31s", role, &x, &y, name);
+            if (n < 3 || nd.nst >= PM_DP_MAX) continue;
+            int r = role[0] == 'V' ? PM_DP_VAR : role[0] == 'C' ? PM_DP_COMP : PM_DP_CHECK;
+            int k = pm_dp_add_star(&nd, r, x - 0.5, y - 0.5);
+            if (k >= 0 && n >= 4 && name[0]) snprintf(nd.st[k].name, sizeof nd.st[k].name, "%s", name);
+        } else if (!strncmp(line, "cat ", 4)) {
+            char name[64];
+            double v;
+            if (sscanf(line + 4, "%63s %lf", name, &v) == 2)
+                for (int k = 0; k < nd.nst; k++) if (!strcmp(nd.st[k].name, name)) nd.st[k].cat = v;
+        }
+    }
+    fclose(f);
+    int nf = d->nframes;
+    pm_dp_free(d);
+    *d = nd;
+    pm_dp_resize(d, nf);
+    if (msg && len) snprintf(msg, len, _("%d estrellas"), d->nst);
+    return 0;
+}

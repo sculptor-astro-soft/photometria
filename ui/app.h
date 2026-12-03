@@ -11,7 +11,7 @@
 #include "../core/stretch.h"
 #include "../core/calib.h"
 
-#define PM_VERSION "0.9.2"
+#define PM_VERSION "0.10"
 
 /* Telescopio, cámara y punto cero (ui/config.c). */
 typedef struct {
@@ -240,6 +240,14 @@ void   pm_help_refs(void);
 void   pm_config_save(void);
 int    pm_phot_cal_stars(const PmImage *img, double *xym, int max);
 void   pm_series_add_paths(char **paths, int n, int analyze_now);
+/* La serie de la ventana Serie, compartida con la fotometría diferencial. */
+#include "../core/series.h"
+PmSeries *pm_series_shared(void);
+void   pm_series_shared_changed(void);
+int    pm_series_shared_add_dialog(GtkWindow *parent);
+int    pm_series_shared_busy(void);
+void   pm_diffphot_window(void);
+void   pm_diffphot_cli(char **paths, int n, const char *stars, int measure);
 void   pm_phot_window(void);
 
 /* cli.c */

@@ -10,7 +10,7 @@ o BSD que tenga GTK 2.24. El núcleo (lectura FITS, estadística, fotometría) n
 
 ![Photometria 0.1](docs/captura.png)
 
-## Qué hace (versión 0.9)
+## Qué hace (versión 0.10)
 
 - **Abre FITS** de cualquier BITPIX (8, 16, 32, 64, −32, −64), con BZERO, BSCALE y BLANK. También abre FITS en color
   (NAXIS3 = 3) y **BMP** de 8, 24 y 32 bits, para secuencias planetarias. Un archivo truncado se lee igual: lo que
@@ -48,6 +48,36 @@ o BSD que tenga GTK 2.24. El núcleo (lectura FITS, estadística, fotometría) n
   `~/.local/share/photometria/logs/AAAA-MM-DD.log`.
 - **Visión nocturna** (N o F12): rojo sobre negro en toda la ventana, incluida la imagen.
 - **Tema clásico Unix**, opcional.
+
+### Nuevo en la 0.10: fotometría diferencial por lote
+
+**Procesar → Fotometría diferencial** (Ctrl+D), o `photometria --diferencial *.fits`. Pensada para cientos de
+cuadros: en memoria hay **un solo cuadro completo a la vez**.
+
+1. **Imágenes…**: se agregan los FITS (solo se leen las cabeceras; es la misma lista de la ventana Serie).
+   *Calibrar al vuelo* aplica los masters de Calibración al leer cada cuadro, sin escribir nada a disco.
+2. **Alinear**: cada cuadro se lee una vez y se calcula su transformación a la referencia, sin remuestrear.
+3. **Revisar**: un solo marco muestra el cuadro elegido llevado a la referencia, con ← →, el deslizador o el
+   **blink** automático (1×, 2×, 5×, 10×); así se ve si quedaron alineados. X excluye el cuadro mostrado.
+4. **Marcar** con clics sobre la imagen la variable (V), las comparaciones (C) y la estrella de chequeo (K); cada
+   clic va al centroide. Nombre y magnitud de catálogo se editan en la lista.
+5. **Medir todo**: cada cuadro se lee otra vez y se miden todas las estrellas, recentradas en su posición prevista.
+   Las que se pierden, saturan o caen en el borde quedan marcadas (cuadro en naranja, cruz roja en la imagen);
+   con **Corregir a mano (M)** un clic las pone donde van, solo en ese cuadro.
+6. **Curva** de cada variable y, debajo, del chequeo con su rms; clic en la curva para ir a ese cuadro. Eje en hora
+   UT o HJD.
+
+- Apertura en múltiplos del FWHM de cada cuadro (sigue al seeing) o fija en píxeles; gap, anillo, radio de búsqueda
+  y saturación.
+- Δm respecto del ensamble (promedio pesado de las comparaciones usables en cada cuadro); con magnitud de catálogo
+  en todas las comparaciones, la curva queda en esa escala.
+- **Sitio** para la masa de aire cuando la cabecera no sirve (MaxIm DL sin sitio escribe SITELAT = SITELONG = 0).
+- **Exportar** a CSV (JD, HJD, X, Δm y errores, posiciones, flujos, cielo, picos y avisos por estrella) y al
+  **formato extendido de la AAVSO** (STD con catálogo, o DIF con una sola comparación); la curva en PNG o CSV.
+- **Guardar / Abrir** las estrellas (`.pmdiff`) para medir otra noche del mismo campo, y por línea de comandos:
+  `photometria --diferencial --estrellas campo.pmdiff --medir *.fits`.
+
+Prueba con BQ Ind (100 cuadros de 15 s, 2014-08-18): alinea y mide los 100 en unos 70 s; rms del chequeo 0,0042 mag.
 
 ### Nuevo en la 0.9.1: menú de la sesión y panel derecho más angosto
 
@@ -320,6 +350,7 @@ photometria --header imagen.fits                  # la cabecera FITS
 photometria --phot imagen.fits 512.3 400.8 --ap 6 --in 10 --out 16
 photometria --export imagen.fits vista.png --preset auto --curve asinh
 photometria --tofits jupiter_0001.bmp jupiter_0001.fits
+photometria --diferencial --estrellas campo.pmdiff --medir *.fits   # fotometría diferencial por lote
 ```
 
 Las coordenadas siguen la convención FITS: el centro del primer píxel es (1, 1), igual que en DS9, IRAF y MaxIm.
@@ -346,6 +377,7 @@ F1 muestra la lista completa. Las teclas de una letra no actúan mientras se esc
 | Ctrl+M | Magnitud límite | Mayús+F1 | Referencias y métodos |
 | Ctrl+P | Resolver placa (WCS) | Arrastrar (izq.) | Región con estadística; clic la borra |
 | Arrastrar (medio) | Mover la imagen | O / Mayús+O | Isofotas aquí / en toda la imagen |
+| Ctrl+D | Fotometría diferencial | V / C / K / M (en ella) | Marcar variable, comparación, chequeo; corregir a mano |
 
 ## Pruebas
 
