@@ -64,8 +64,13 @@ cuadros: en memoria hay **un solo cuadro completo a la vez**.
 5. **Medir todo**: cada cuadro se lee otra vez y se miden todas las estrellas, recentradas en su posición prevista.
    Las que se pierden, saturan o caen en el borde quedan marcadas (cuadro en naranja, cruz roja en la imagen);
    con **Corregir a mano (M)** un clic las pone donde van, solo en ese cuadro.
-6. **Curva** de cada variable y, debajo, del chequeo con su rms; clic en la curva para ir a ese cuadro. Eje en hora
-   UT o HJD.
+6. **Curva de luz** (botón «5. Curva de luz…» o G; se abre sola al terminar de medir): una ventana aparte, que se
+   puede agrandar, con la curva de cada variable arriba y debajo, a elección, el **chequeo**, **cada comparación
+   contra las demás** (apiladas, con su rms: la más dispersa es la sospechosa de variable), la masa de aire, el
+   FWHM, el fondo o la transparencia. Eje en hora UT, HJD, JD o número de cuadro; barras de error; los cuadros con
+   estrellas perdidas o saturadas, en cruces naranjas. Al pasar el mouse muestra cuadro, hora y Δm ± error; un clic
+   en un punto lleva a ese cuadro en la ventana principal; arrastrar hace zoom de caja (los dos gráficos comparten
+   el eje x) y doble clic o 0 vuelve a ajustar. Se guarda en PNG (los dos gráficos), CSV o AAVSO.
 
 - Apertura en múltiplos del FWHM de cada cuadro (sigue al seeing) o fija en píxeles; gap, anillo, radio de búsqueda
   y saturación.

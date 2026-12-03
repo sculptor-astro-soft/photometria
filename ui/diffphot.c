@@ -27,9 +27,13 @@ static const int SPEEDS[] = { 1, 2, 5, 10 };
 static struct {
     GtkWidget *win, *view, *ftv, *stv, *busy_box, *progress, *info, *frame_lbl, *slider;
     GtkWidget *role[3], *fix, *calib, *aligned, *play, *speed, *ap, *apunit, *gap, *width, *search, *sat, *contrast;
-    GtkWidget *xaxis, *lat, *lon;
+    GtkWidget *lat, *lon;
     GtkListStore *fstore, *sstore;
+    /* Ventana aparte de la curva de luz. */
+    GtkWidget *cwin, *xaxis, *lower, *errbars, *warnpts, *cstats;
+    GtkWidget *cpaned;
     PmPlot *plot, *cplot;
+    double *cx_cache;              /* x de cada cuadro en el eje elegido (para los saltos) */
     PmDiffPhot dp;
     int cur;                       /* cuadro mostrado */
     PmImage *img;                  /* ese cuadro, completo (el único en memoria) */
@@ -52,6 +56,9 @@ static PmSeries *S(void) { return pm_series_shared(); }
 static void refresh_all(void);
 static void show_frame(int i);
 static void update_curve(void);
+static void curve_cursor(void);
+static void open_curve(void);
+static GtkWidget *btn(const char *label, const char *tip, GCallback cb);
 
 /* ---------- colores y nombres ---------- */
 
@@ -482,85 +489,271 @@ static double jd0_of(void)
     return NAN;
 }
 
+static int xmode(void) { return D.xaxis ? gtk_combo_box_get_active(GTK_COMBO_BOX(D.xaxis)) : 0; }
+
+/* Abscisa del cuadro i: 0 hora UT (h desde la 0 h UT de la noche), 1 HJD − día, 2 JD − día, 3 número de cuadro. */
 static double tx(int i, double jd0)
 {
     PmSeries *s = S();
-    if (!isfinite(jd0) || !isfinite(s->f[i].jd)) return i + 1;
-    if (gtk_combo_box_get_active(GTK_COMBO_BOX(D.xaxis)) == 1) {
+    int mode = xmode();
+    if (mode == 3 || !isfinite(jd0) || !isfinite(s->f[i].jd)) return i + 1;
+    if (mode == 1) {
         PmFrame *r = &s->f[s->ref >= 0 ? s->ref : 0];
         double hc = pm_helio_correction(s->f[i].jd, r->ra, r->dec);
         return s->f[i].jd + (isfinite(hc) ? hc : 0) - floor(jd0);
     }
+    if (mode == 2) return s->f[i].jd - floor(jd0);
     return (s->f[i].jd - jd0) * 24;
 }
 
+static int cmp_dbl(const void *a, const void *b)
+{
+    double x = *(const double *)a, y = *(const double *)b;
+    return x < y ? -1 : x > y;
+}
+
+static double quantile(double *v, int n, double q)
+{
+    if (n <= 0) return NAN;
+    qsort(v, (size_t)n, sizeof(double), cmp_dbl);
+    double t = q * (n - 1);
+    int k = (int)t;
+    return k + 1 < n ? v[k] + (t - k) * (v[k + 1] - v[k]) : v[n - 1];
+}
+
+static int frame_warn(int i)
+{
+    if (i < 0 || i >= D.dp.nframes || !D.dp.done[i]) return 0;
+    for (int k = 0; k < D.dp.nst; k++) {
+        unsigned char fl = pm_dp_meas(&D.dp, i, k)->flags;
+        if (fl & (PM_DPF_LOST | PM_DPF_SAT | PM_DPF_EDGE)) return 1;
+    }
+    return 0;
+}
+
+enum { LOW_CHECK, LOW_COMPS, LOW_AIRMASS, LOW_FWHM, LOW_BG, LOW_TRANSP };
+
+static const double PALETTE[8][3] = {
+    { 0.85, 0.30, 0.10 }, { 0.55, 0.10, 0.60 }, { 0.10, 0.55, 0.20 }, { 0.15, 0.40, 0.85 },
+    { 0.75, 0.55, 0.00 }, { 0.00, 0.60, 0.65 }, { 0.60, 0.30, 0.20 }, { 0.40, 0.40, 0.40 } };
+
 static void update_curve(void)
 {
+    if (!D.cwin) return;
     PmSeries *s = S();
     int n = s->n;
     pm_plot_clear(D.plot);
     pm_plot_clear(D.cplot);
+    g_free(D.cx_cache);
+    D.cx_cache = n ? g_new(double, n) : NULL;
     double jd0 = jd0_of();
-    int hjd = gtk_combo_box_get_active(GTK_COMBO_BOX(D.xaxis)) == 1;
+    for (int i = 0; i < n; i++) D.cx_cache[i] = tx(i, jd0);
+    int mode = xmode();
     char xl[64];
-    if (!isfinite(jd0)) snprintf(xl, sizeof xl, "%s", _("cuadro"));
-    else if (hjd) snprintf(xl, sizeof xl, "HJD − %.0f", floor(jd0));
+    if (mode == 3 || !isfinite(jd0)) snprintf(xl, sizeof xl, "%s", _("cuadro"));
+    else if (mode == 1) snprintf(xl, sizeof xl, "HJD − %.0f", floor(jd0));
+    else if (mode == 2) snprintf(xl, sizeof xl, "JD − %.0f", floor(jd0));
     else snprintf(xl, sizeof xl, "%s", _("hora UT (h)"));
+    int errb = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(D.errbars));
+    int warn = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(D.warnpts));
+    D.plot->show_err = D.cplot->show_err = errb;
+    int low = gtk_combo_box_get_active(GTK_COMBO_BOX(D.lower));
+    char stats[400] = "";
     if (n && D.dp.nframes == n) {
-        double *x = g_new(double, n), *y = g_new(double, n), *e = g_new(double, n);
+        double *x = g_new(double, n), *y = g_new(double, n), *e = g_new(double, n), *mv = g_new(double, n), *ev = g_new(double, n);
+        int *id = g_new(int, n);
         int slot = 0, allcat = 1, ncomp = 0;
         for (int k = 0; k < D.dp.nst; k++) if (D.dp.st[k].role == PM_DP_COMP) { ncomp++; if (!isfinite(D.dp.st[k].cat)) allcat = 0; }
-        static const double col[2][3] = { { 0.85, 0.3, 0.1 }, { 0.6, 0.1, 0.6 } };
-        for (int k = 0; k < D.dp.nst && slot < 2; k++) {
+        /* Arriba: las variables; los cuadros con avisos, en cruces aparte. */
+        int first = 1;
+        for (int k = 0; k < D.dp.nst && slot < 5; k++) {
             if (D.dp.st[k].role != PM_DP_VAR) continue;
-            pm_dp_curve(&D.dp, s, k, y, e, NULL);
-            int m = 0;
-            for (int i = 0; i < n; i++) if (isfinite(y[i])) { x[m] = tx(i, jd0); y[m] = y[i]; m++; }
-            pm_plot_set(D.plot, slot, x, y, m, PM_PLOT_POINTS, col[slot][0], col[slot][1], col[slot][2], D.dp.st[k].name);
-            slot++;
-        }
-        /* El chequeo, centrado en su mediana, en el gráfico de abajo. */
-        for (int k = 0; k < D.dp.nst; k++) {
-            if (D.dp.st[k].role != PM_DP_CHECK) continue;
-            pm_dp_curve(&D.dp, s, k, y, e, NULL);
-            int m = 0;
-            double *tmp = g_new(double, n);
-            for (int i = 0; i < n; i++) if (isfinite(y[i])) tmp[m++] = y[i];
-            double med = 0;
-            if (m) {
-                for (int a = 1; a < m; a++) for (int b = a; b > 0 && tmp[b - 1] > tmp[b]; b--) { double q = tmp[b]; tmp[b] = tmp[b - 1]; tmp[b - 1] = q; }
-                med = tmp[m / 2];
+            pm_dp_curve(&D.dp, s, k, mv, ev, NULL);
+            int m = 0, w = 0;
+            double *wx = g_new(double, n), *wy = g_new(double, n);
+            int *wid = g_new(int, n);
+            for (int i = 0; i < n; i++) {
+                if (!isfinite(mv[i])) continue;
+                if (warn && frame_warn(i)) { wx[w] = D.cx_cache[i]; wy[w] = mv[i]; wid[w++] = i; continue; }
+                x[m] = D.cx_cache[i]; y[m] = mv[i]; e[m] = ev[i]; id[m++] = i;
             }
-            g_free(tmp);
-            double ss = 0;
-            m = 0;
-            for (int i = 0; i < n; i++) if (isfinite(y[i])) { x[m] = tx(i, jd0); y[m] = y[i] - med; ss += y[m] * y[m]; m++; }
-            char lab[64];
-            snprintf(lab, sizeof lab, "%s  rms %.4f", D.dp.st[k].name, m ? sqrt(ss / m) : NAN);
-            pm_plot_set(D.cplot, 0, x, y, m, PM_PLOT_POINTS, 0.2, 0.45, 0.85, lab);
-            break;
+            pm_plot_set(D.plot, slot, x, y, m, PM_PLOT_POINTS, PALETTE[slot][0], PALETTE[slot][1], PALETTE[slot][2], D.dp.st[k].name);
+            pm_plot_set_err(D.plot, slot, e);
+            pm_plot_set_ids(D.plot, slot, id);
+            D.plot->s[slot].size = 4;
+            slot++;
+            if (w) {
+                char lab[64];
+                snprintf(lab, sizeof lab, _("%s con avisos"), D.dp.st[k].name);
+                pm_plot_set(D.plot, slot, wx, wy, w, PM_PLOT_CROSSES, 0.95, 0.5, 0.0, lab);
+                pm_plot_set_ids(D.plot, slot, wid);
+                D.plot->s[slot].size = 6;
+                slot++;
+            }
+            g_free(wx); g_free(wy); g_free(wid);
+            if (first) {
+                /* Resumen de la primera variable. */
+                first = 0;
+                int q = 0;
+                double t0 = INFINITY, t1 = -INFINITY;
+                for (int i = 0; i < n; i++) if (isfinite(mv[i])) {
+                    x[q] = mv[i]; e[q] = ev[i]; q++;
+                    if (isfinite(s->f[i].jd)) { t0 = fmin(t0, s->f[i].jd); t1 = fmax(t1, s->f[i].jd); }
+                }
+                if (q) {
+                    double lo = quantile(x, q, 0.02), hi = quantile(x, q, 0.98), me = quantile(e, q, 0.5);
+                    snprintf(stats, sizeof stats, _("%s: %d puntos · %.2f h · amplitud (2–98 %%) %.3f mag · error típico %.4f"),
+                             D.dp.st[k].name, q, isfinite(t0) ? (t1 - t0) * 24 : 0.0, hi - lo, me);
+                }
+            }
         }
-        g_free(x); g_free(y); g_free(e);
         char yl[64];
         snprintf(yl, sizeof yl, "%s", allcat && ncomp ? _("magnitud (catálogo)") : _("Δm respecto del ensamble"));
         pm_plot_labels(D.plot, xl, yl);
-    } else pm_plot_labels(D.plot, xl, _("Δm"));
-    pm_plot_labels(D.cplot, xl, _("chequeo − mediana"));
-    D.plot->cursor_x = D.cplot->cursor_x = (D.cur >= 0 && D.cur < n) ? tx(D.cur, jd0) : NAN;
+        snprintf(D.plot->title, sizeof D.plot->title, "%s", _("Curva de luz"));
+        snprintf(D.plot->note, sizeof D.plot->note, "%s", stats);
+
+        /* Abajo: el control elegido. */
+        const char *ylow = "";
+        char note[400] = "";
+        if (low == LOW_CHECK || low == LOW_COMPS) {
+            int role = low == LOW_CHECK ? PM_DP_CHECK : PM_DP_COMP, sl = 0;
+            /* Primero las curvas y su rms; las comparaciones van apiladas, una por franja. */
+            int ks[PM_DP_MAX], nk = 0;
+            double rms[PM_DP_MAX];
+            for (int k = 0; k < D.dp.nst; k++) if (D.dp.st[k].role == role && nk < PM_PLOT_SERIES) ks[nk++] = k;
+            double **cy = g_new0(double *, nk ? nk : 1), **ce = g_new0(double *, nk ? nk : 1);
+            for (int q = 0; q < nk; q++) {
+                cy[q] = g_new(double, n);
+                ce[q] = g_new(double, n);
+                pm_dp_curve(&D.dp, s, ks[q], cy[q], ce[q], NULL);
+                int m = 0;
+                for (int i = 0; i < n; i++) if (isfinite(cy[q][i])) e[m++] = cy[q][i];
+                double med = quantile(e, m, 0.5), ss = 0;
+                for (int i = 0; i < n; i++) if (isfinite(cy[q][i])) { cy[q][i] -= med; ss += cy[q][i] * cy[q][i]; }
+                rms[q] = m ? sqrt(ss / m) : NAN;
+            }
+            double step = 0;
+            if (low == LOW_COMPS && nk > 1) {
+                double r[PM_DP_MAX];
+                int nr = 0;
+                for (int q = 0; q < nk; q++) if (isfinite(rms[q])) r[nr++] = rms[q];
+                step = fmax(0.02, 6 * quantile(r, nr, 0.5));
+            }
+            char *np = note;
+            size_t left = sizeof note;
+            for (int q = 0; q < nk; q++) {
+                int m = 0;
+                for (int i = 0; i < n; i++) if (isfinite(cy[q][i])) {
+                    x[m] = D.cx_cache[i]; y[m] = cy[q][i] + q * step; e[m] = ce[q][i]; id[m] = i; m++;
+                }
+                char lab[64];
+                snprintf(lab, sizeof lab, "%s  rms %.4f", D.dp.st[ks[q]].name, rms[q]);
+                int c = role == PM_DP_CHECK ? 3 : (q + 2) % 8;
+                pm_plot_set(D.cplot, sl, x, y, m, PM_PLOT_POINTS, PALETTE[c][0], PALETTE[c][1], PALETTE[c][2], lab);
+                pm_plot_set_err(D.cplot, sl, e);
+                pm_plot_set_ids(D.cplot, sl, id);
+                sl++;
+                if (low == LOW_COMPS && left > 20) {
+                    int w = snprintf(np, left, "%s%s %.4f", q ? " · " : "", D.dp.st[ks[q]].name, rms[q]);
+                    if (w > 0 && (size_t)w < left) { np += w; left -= (size_t)w; }
+                }
+            }
+            for (int q = 0; q < nk; q++) { g_free(cy[q]); g_free(ce[q]); }
+            g_free(cy); g_free(ce);
+            D.cplot->no_legend = low == LOW_COMPS;
+            ylow = low == LOW_CHECK ? _("chequeo − mediana") : _("comparaciones contra las demás");
+            if (!sl) snprintf(note, sizeof note, "%s", low == LOW_CHECK ? _("no hay estrella de chequeo (K)") : _("hacen falta dos comparaciones o más"));
+            else if (low == LOW_COMPS && nk > 1) {
+                /* La de mayor rms es la sospechosa. */
+                int worst = 0;
+                for (int q = 1; q < nk; q++) if (rms[q] > rms[worst]) worst = q;
+                size_t L = strlen(note);
+                snprintf(note + L, sizeof note - L, _("   · la más dispersa: %s"), D.dp.st[ks[worst]].name);
+            }
+        } else {
+            int m = 0;
+            for (int i = 0; i < n; i++) {
+                if (s->f[i].excluded) continue;
+                double v = low == LOW_AIRMASS ? s->f[i].airmass : low == LOW_FWHM ? s->f[i].fwhm : low == LOW_BG ? s->f[i].bg : s->f[i].transp;
+                if (!isfinite(v)) continue;
+                x[m] = D.cx_cache[i]; y[m] = v; id[m++] = i;
+            }
+            D.cplot->no_legend = 1;
+            ylow = low == LOW_AIRMASS ? _("masa de aire") : low == LOW_FWHM ? _("FWHM (px)") : low == LOW_BG ? _("fondo (ADU)") : _("transparencia relativa");
+            pm_plot_set(D.cplot, 0, x, y, m, PM_PLOT_POINTS, 0.3, 0.3, 0.3, "");
+            pm_plot_set_ids(D.cplot, 0, id);
+            if (!m) snprintf(note, sizeof note, "%s", low == LOW_AIRMASS ? _("sin masa de aire: poné el sitio en la ventana principal") : _("sin datos: alineá la serie"));
+        }
+        D.cplot->yinvert = low == LOW_CHECK || low == LOW_COMPS;
+        snprintf(D.cplot->note, sizeof D.cplot->note, "%s", note);
+        snprintf(D.cplot->title, sizeof D.cplot->title, "%s", ylow);
+        pm_plot_labels(D.cplot, xl, low == LOW_COMPS ? _("Δm, desplazadas") : ylow);
+        g_free(x); g_free(y); g_free(e); g_free(mv); g_free(ev); g_free(id);
+    } else {
+        pm_plot_labels(D.plot, xl, _("Δm"));
+        pm_plot_labels(D.cplot, xl, "");
+    }
+    /* La estadística va en el título del gráfico; abajo solo el aviso cuando no hay nada. */
+    gtk_label_set_text(GTK_LABEL(D.cstats), _("Todavía no hay mediciones: marcá las estrellas y «Medir todo»."));
+    if (stats[0]) gtk_widget_hide(D.cstats); else gtk_widget_show(D.cstats);
+    D.cplot->xmin = D.plot->xmin;
+    D.cplot->xmax = D.plot->xmax;
+    curve_cursor();
+}
+
+/* Marca el cuadro mostrado en los gráficos. */
+static void curve_cursor(void)
+{
+    if (!D.cwin || !D.cx_cache) return;
+    PmSeries *s = S();
+    int i = D.cur;
+    double x = (i >= 0 && i < s->n) ? D.cx_cache[i] : NAN;
+    D.plot->cursor_x = D.cplot->cursor_x = x;
+    D.plot->cur_mark_x = D.plot->cur_mark_y = NAN;
+    for (int k = 0; k < PM_PLOT_SERIES; k++) {
+        PmPlotSeries *ps = &D.plot->s[k];
+        for (int j = 0; j < ps->n; j++) if (ps->id && ps->id[j] == i) { D.plot->cur_mark_x = ps->x[j]; D.plot->cur_mark_y = ps->y[j]; break; }
+        if (isfinite(D.plot->cur_mark_x)) break;
+    }
     pm_plot_redraw(D.plot);
     pm_plot_redraw(D.cplot);
 }
 
-static void on_plot_click(double x, double y, void *data)
+static void on_pick(int series, int id, void *data) { show_frame(id); }
+
+static void hover_text(int series, int id, double x, double y, char *buf, size_t n, void *data)
 {
     PmSeries *s = S();
-    double jd0 = jd0_of(), best = INFINITY;
-    int bi = -1;
-    for (int i = 0; i < s->n; i++) {
-        double d = fabs(tx(i, jd0) - x);
-        if (d < best) { best = d; bi = i; }
-    }
-    if (bi >= 0) show_frame(bi);
+    PmPlot *p = data;
+    if (id < 0 || id >= s->n) { snprintf(buf, n, "%.5g  %.4f", x, y); return; }
+    const char *T = strchr(s->f[id].date, 'T');
+    const char *lab = (series >= 0 && series < PM_PLOT_SERIES) ? p->s[series].label : "";
+    char nm[40];
+    snprintf(nm, sizeof nm, "%s", lab);
+    char *sp = strstr(nm, "  ");
+    if (sp) *sp = 0;
+    const PmPlotSeries *ps = &p->s[series];
+    double err = NAN;
+    if (ps->e) for (int j = 0; j < ps->n; j++) if (ps->id && ps->id[j] == id) { err = ps->e[j]; break; }
+    if (isfinite(err)) snprintf(buf, n, "#%d  %.8s  %s %.4f ± %.4f", id + 1, T ? T + 1 : "", nm, y, err);
+    else snprintf(buf, n, "#%d  %.8s  %s %.4g", id + 1, T ? T + 1 : "", nm, y);
+}
+
+static void on_zoom_top(void *data)
+{
+    D.cplot->xmin = D.plot->xmin;
+    D.cplot->xmax = D.plot->xmax;
+    pm_plot_redraw(D.cplot);
+}
+
+static void on_zoom_low(void *data)
+{
+    /* El zoom de abajo solo arrastra el eje x de arriba; y de arriba queda automático. */
+    D.plot->xmin = D.cplot->xmin;
+    D.plot->xmax = D.cplot->xmax;
+    D.plot->ymin = D.plot->ymax = NAN;
+    pm_plot_redraw(D.plot);
 }
 
 /* ---------- navegación ---------- */
@@ -588,10 +781,7 @@ static void show_frame(int i)
     D.updating--;
     select_frame_row(i);
     refill_stars();
-    double jd0 = jd0_of();
-    D.plot->cursor_x = D.cplot->cursor_x = tx(i, jd0);
-    pm_plot_redraw(D.plot);
-    pm_plot_redraw(D.cplot);
+    curve_cursor();
     PmFrame *f = &s->f[i];
     char t[300];
     char xs[64];
@@ -880,6 +1070,7 @@ static gboolean on_key(GtkWidget *w, GdkEventKey *ev, gpointer d)
     case GDK_k: case GDK_K: gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(D.role[2]), TRUE); return TRUE;
     case GDK_m: case GDK_M: gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(D.fix), !gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(D.fix))); return TRUE;
     case GDK_Delete: on_remove_star(NULL, NULL); return TRUE;
+    case GDK_g: case GDK_G: open_curve(); return TRUE;
     }
     return FALSE;
 }
@@ -986,6 +1177,7 @@ static void do_measure(int only_pending)
     pm_log("diffphot.measure", "cuadros=%d estrellas=%d segundos=%.1f avisos=%d calibrada=%d %s", r, D.dp.nst, secs, warn, pcp != NULL, msg);
     refresh_all();
     show_frame(D.cur);
+    if (r > 0) open_curve();
     if (r < 0) pm_status(1, _("Medición cancelada."));
     else pm_status(1, _("Medidos %d cuadros en %.0f s%s%s"), r, secs,
                    warn ? _(" · revisá los cuadros en naranja (estrellas perdidas, saturadas o en el borde)") : "", msg[0] ? msg : "");
@@ -1153,7 +1345,6 @@ static void on_export_aavso(GtkButton *b, gpointer d)
     gtk_widget_destroy(dlg);
 }
 
-static void on_export_plot(GtkButton *b, gpointer d) { pm_plot_export_dialog(D.plot, GTK_WINDOW(D.win), "curva_de_luz.png"); }
 
 static void on_save_stars(GtkButton *b, gpointer d)
 {
@@ -1217,6 +1408,145 @@ static void on_site(GtkEditable *e, gpointer d)
     recompute_airmass();
     refill_frames();
     if (D.cur >= 0) show_frame(D.cur);
+}
+
+/* ---------- la ventana de la curva de luz ---------- */
+
+static gboolean curve_key(GtkWidget *w, GdkEventKey *ev, gpointer d)
+{
+    PmSeries *s = S();
+    if (!s->n || D.busy) return FALSE;
+    switch (ev->keyval) {
+    case GDK_Right: case GDK_Page_Down: show_frame(next_frame(D.cur, 1, (ev->state & GDK_SHIFT_MASK) == 0)); return TRUE;
+    case GDK_Left: case GDK_Page_Up: show_frame(next_frame(D.cur, -1, (ev->state & GDK_SHIFT_MASK) == 0)); return TRUE;
+    case GDK_Home: show_frame(0); return TRUE;
+    case GDK_End: show_frame(s->n - 1); return TRUE;
+    case GDK_x: case GDK_X: toggle_exclude(D.cur); return TRUE;
+    case GDK_0: case GDK_KP_0: pm_plot_reset_zoom(D.plot); pm_plot_reset_zoom(D.cplot); return TRUE;
+    case GDK_Escape: gtk_widget_hide(D.cwin); return TRUE;
+    }
+    return FALSE;
+}
+
+static void on_fit_curve(GtkButton *b, gpointer d)
+{
+    pm_plot_reset_zoom(D.plot);
+    pm_plot_reset_zoom(D.cplot);
+}
+
+/* PNG con los dos gráficos, como se ven (con el zoom elegido). */
+static void on_curve_png(GtkButton *b, gpointer d)
+{
+    char *p = save_dialog(_("Guardar la curva de luz (PNG)"), "curva_de_luz.png");
+    if (!p) return;
+    int W = 1400, H1 = 620, H2 = 300;
+    cairo_surface_t *sf = cairo_image_surface_create(CAIRO_FORMAT_RGB24, W, H1 + H2);
+    cairo_t *cr = cairo_create(sf);
+    pm_plot_render(D.plot, cr, W, H1);
+    cairo_translate(cr, 0, H1);
+    pm_plot_render(D.cplot, cr, W, H2);
+    cairo_destroy(cr);
+    int ok = cairo_surface_write_to_png(sf, p) == CAIRO_STATUS_SUCCESS;
+    cairo_surface_destroy(sf);
+    if (!ok) pm_message(GTK_MESSAGE_ERROR, _("No se pudo escribir «%s»."), p);
+    else { pm_status(1, _("Curva de luz guardada: %s"), p); pm_log("diffphot.png", "out=%s", p); }
+    g_free(p);
+}
+
+static void on_curve_close(GtkButton *b, gpointer d) { gtk_widget_hide(D.cwin); }
+
+static void build_curve(void)
+{
+    D.cwin = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+    gtk_window_set_title(GTK_WINDOW(D.cwin), _("Curva de luz — Sculptor Photometria"));
+    gtk_window_set_transient_for(GTK_WINDOW(D.cwin), GTK_WINDOW(D.win));
+    gtk_window_set_destroy_with_parent(GTK_WINDOW(D.cwin), TRUE);
+    {
+        GdkScreen *sc = gdk_screen_get_default();
+        int sw = gdk_screen_get_width(sc), sh = gdk_screen_get_height(sc);
+        gtk_window_set_default_size(GTK_WINDOW(D.cwin), sw - 80 < 1100 ? sw - 80 : 1100, sh - 100 < 720 ? sh - 100 : 720);
+    }
+    g_signal_connect(D.cwin, "delete-event", G_CALLBACK(gtk_widget_hide_on_delete), NULL);
+    g_signal_connect(D.cwin, "key-press-event", G_CALLBACK(curve_key), NULL);
+    GtkWidget *vb = gtk_vbox_new(FALSE, 4);
+    gtk_container_set_border_width(GTK_CONTAINER(vb), 6);
+    gtk_container_add(GTK_CONTAINER(D.cwin), vb);
+
+    GtkWidget *tb = gtk_hbox_new(FALSE, 4);
+    gtk_box_pack_start(GTK_BOX(tb), gtk_label_new(_("Eje x")), FALSE, FALSE, 0);
+    D.xaxis = gtk_combo_box_new_text();
+    gtk_combo_box_append_text(GTK_COMBO_BOX(D.xaxis), _("Hora UT"));
+    gtk_combo_box_append_text(GTK_COMBO_BOX(D.xaxis), "HJD");
+    gtk_combo_box_append_text(GTK_COMBO_BOX(D.xaxis), "JD");
+    gtk_combo_box_append_text(GTK_COMBO_BOX(D.xaxis), _("Cuadro"));
+    gtk_combo_box_set_active(GTK_COMBO_BOX(D.xaxis), 0);
+    g_signal_connect_swapped(D.xaxis, "changed", G_CALLBACK(on_fit_curve), NULL);
+    g_signal_connect_swapped(D.xaxis, "changed", G_CALLBACK(update_curve), NULL);
+    gtk_box_pack_start(GTK_BOX(tb), D.xaxis, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(tb), gtk_label_new(_("Abajo")), FALSE, FALSE, 6);
+    D.lower = gtk_combo_box_new_text();
+    const char *lows[] = { _("Chequeo"), _("Comparaciones"), _("Masa de aire"), _("FWHM"), _("Fondo"), _("Transparencia") };
+    for (int k = 0; k < 6; k++) gtk_combo_box_append_text(GTK_COMBO_BOX(D.lower), lows[k]);
+    gtk_combo_box_set_active(GTK_COMBO_BOX(D.lower), 0);
+    gtk_widget_set_tooltip_text(D.lower, _("Qué mostrar debajo de la curva para controlarla: la estrella de chequeo, cada comparación "
+                                         "contra las demás, o las condiciones de cada cuadro"));
+    g_signal_connect_swapped(D.lower, "changed", G_CALLBACK(update_curve), NULL);
+    gtk_box_pack_start(GTK_BOX(tb), D.lower, FALSE, FALSE, 0);
+    D.errbars = gtk_check_button_new_with_label(_("Barras de error"));
+    g_signal_connect_swapped(D.errbars, "toggled", G_CALLBACK(update_curve), NULL);
+    gtk_box_pack_start(GTK_BOX(tb), D.errbars, FALSE, FALSE, 6);
+    D.warnpts = gtk_check_button_new_with_label(_("Separar cuadros con avisos"));
+    gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(D.warnpts), TRUE);
+    gtk_widget_set_tooltip_text(D.warnpts, _("Mostrar en cruces naranjas los cuadros donde alguna estrella quedó perdida, saturada o en el borde"));
+    g_signal_connect_swapped(D.warnpts, "toggled", G_CALLBACK(update_curve), NULL);
+    gtk_box_pack_start(GTK_BOX(tb), D.warnpts, FALSE, FALSE, 0);
+    gtk_box_pack_end(GTK_BOX(tb), btn(_("Cerrar"), _("Cerrar esta ventana (Esc); la curva no se pierde"), G_CALLBACK(on_curve_close)), FALSE, FALSE, 0);
+    gtk_box_pack_end(GTK_BOX(tb), btn(_("AAVSO…"), _("Formato extendido de la AAVSO para la primera variable"), G_CALLBACK(on_export_aavso)), FALSE, FALSE, 0);
+    gtk_box_pack_end(GTK_BOX(tb), btn(_("Datos CSV…"), _("Todos los cuadros: tiempos (JD, HJD), Δm, errores, posiciones, flujos, cielo, picos y avisos"),
+                                      G_CALLBACK(on_export_csv)), FALSE, FALSE, 0);
+    gtk_box_pack_end(GTK_BOX(tb), btn(_("PNG…"), _("Guardar los dos gráficos como se ven, en una imagen"), G_CALLBACK(on_curve_png)), FALSE, FALSE, 0);
+    gtk_box_pack_end(GTK_BOX(tb), btn(_("Ajustar"), _("Volver a ver todos los puntos (0 o doble clic en el gráfico)"), G_CALLBACK(on_fit_curve)), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(vb), tb, FALSE, FALSE, 0);
+
+    D.plot = pm_plot_new(500, 260);
+    D.cplot = pm_plot_new(500, 120);
+    PmPlot *ps[2] = { D.plot, D.cplot };
+    for (int k = 0; k < 2; k++) {
+        ps[k]->yinvert = 1;
+        ps[k]->interactive = 1;
+        ps[k]->on_pick = on_pick;
+        ps[k]->hover_text = hover_text;
+        ps[k]->click_data = ps[k];
+    }
+    D.plot->on_zoom = on_zoom_top;
+    D.cplot->on_zoom = on_zoom_low;
+    D.cpaned = gtk_vpaned_new();
+    gtk_paned_pack1(GTK_PANED(D.cpaned), D.plot->area, TRUE, TRUE);
+    gtk_paned_pack2(GTK_PANED(D.cpaned), D.cplot->area, TRUE, TRUE);
+    gtk_box_pack_start(GTK_BOX(vb), D.cpaned, TRUE, TRUE, 0);
+    D.cstats = gtk_label_new("");
+    gtk_misc_set_alignment(GTK_MISC(D.cstats), 0, 0.5);
+    gtk_label_set_ellipsize(GTK_LABEL(D.cstats), PANGO_ELLIPSIZE_END);
+    gtk_box_pack_start(GTK_BOX(vb), D.cstats, FALSE, FALSE, 0);
+    GtkWidget *hint = gtk_label_new(_("Clic en un punto: muestra ese cuadro en la ventana principal · arrastrar: zoom de caja · "
+                                     "doble clic o 0: ajustar · ← →: cuadro anterior y siguiente · X: excluir"));
+    gtk_misc_set_alignment(GTK_MISC(hint), 0, 0.5);
+    gtk_label_set_ellipsize(GTK_LABEL(hint), PANGO_ELLIPSIZE_END);
+    gtk_box_pack_start(GTK_BOX(vb), hint, FALSE, FALSE, 0);
+    gtk_widget_show_all(vb);
+}
+
+static void open_curve(void)
+{
+    int fresh = !D.cwin;
+    if (fresh) build_curve();
+    gtk_widget_show(D.cwin);
+    if (fresh) {
+        int h = D.cwin->allocation.height > 100 ? D.cwin->allocation.height : 700;
+        gtk_paned_set_position(GTK_PANED(D.cpaned), (int)(h * 0.58));
+    }
+    gtk_window_present(GTK_WINDOW(D.cwin));
+    update_curve();
 }
 
 /* ---------- la ventana ---------- */
@@ -1307,6 +1637,9 @@ static void build(void)
     gtk_box_pack_start(GTK_BOX(tb), btn(_("4. Medir todo"), _("Leer cada cuadro alineado y no excluido una vez y medir todas las estrellas"),
                                         G_CALLBACK(on_measure)), FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(tb), btn(_("Medir pendientes"), _("Solo los cuadros que todavía no se midieron"), G_CALLBACK(on_measure_pending)), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(tb), gtk_vseparator_new(), FALSE, FALSE, 2);
+    gtk_box_pack_start(GTK_BOX(tb), btn(_("5. Curva de luz…"), _("Abrir la ventana de la curva de luz (G); se abre sola al terminar de medir"),
+                                        G_CALLBACK(open_curve)), FALSE, FALSE, 0);
     gtk_box_pack_end(GTK_BOX(tb), btn(_("Serie…"), _("Abrir la ventana Serie: calidad, transparencia, FWHM y exclusión automática"),
                                       G_CALLBACK(on_series)), FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(vb), tb, FALSE, FALSE, 0);
@@ -1475,7 +1808,6 @@ static void build(void)
                                         G_CALLBACK(on_export_csv)), FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(eb), btn(_("Exportar AAVSO…"), _("Formato extendido de la AAVSO para la primera variable"),
                                         G_CALLBACK(on_export_aavso)), FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(eb), btn(_("Exportar gráfico…"), _("La curva de luz en PNG o CSV"), G_CALLBACK(on_export_plot)), FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(rv), framed(_("Resultados"), eb), FALSE, FALSE, 0);
     GtkWidget *rsw = gtk_scrolled_window_new(NULL, NULL);   /* entra en pantallas de 768 px */
     gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(rsw), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
@@ -1485,31 +1817,10 @@ static void build(void)
     gtk_paned_pack2(GTK_PANED(hp2), rsw, FALSE, TRUE);
     gtk_paned_pack2(GTK_PANED(hp), hp2, TRUE, TRUE);
 
-    /* Abajo: curva de la variable y chequeo. */
-    GtkWidget *vp = gtk_vpaned_new();
-    gtk_paned_pack1(GTK_PANED(vp), hp, TRUE, TRUE);
-    GtkWidget *pv = gtk_vbox_new(FALSE, 2);
-    D.plot = pm_plot_new(600, 130);
-    D.plot->yinvert = 1;
-    D.plot->on_click = on_plot_click;
-    D.cplot = pm_plot_new(600, 90);
-    D.cplot->yinvert = 1;
-    D.cplot->on_click = on_plot_click;
-    gtk_box_pack_start(GTK_BOX(pv), D.plot->area, TRUE, TRUE, 0);
-    gtk_box_pack_start(GTK_BOX(pv), D.cplot->area, FALSE, FALSE, 0);
-    GtkWidget *ph = gtk_hbox_new(FALSE, 4);
-    D.xaxis = gtk_combo_box_new_text();
-    gtk_combo_box_append_text(GTK_COMBO_BOX(D.xaxis), _("Hora UT"));
-    gtk_combo_box_append_text(GTK_COMBO_BOX(D.xaxis), "HJD");
-    gtk_combo_box_set_active(GTK_COMBO_BOX(D.xaxis), 0);
-    g_signal_connect_swapped(D.xaxis, "changed", G_CALLBACK(update_curve), NULL);
-    gtk_box_pack_start(GTK_BOX(ph), D.xaxis, FALSE, FALSE, 0);
-    GtkWidget *hint = gtk_label_new(_("Clic en la curva: ir a ese cuadro. X excluye el cuadro mostrado; ← → recorren; rueda: zoom; arrastrar: mover."));
+    gtk_box_pack_start(GTK_BOX(vb), hp, TRUE, TRUE, 0);
+    GtkWidget *hint = gtk_label_new(_("← → recorren los cuadros · X excluye el mostrado · rueda: zoom · arrastrar: mover · 0 ajusta"));
     gtk_misc_set_alignment(GTK_MISC(hint), 0, 0.5);
-    gtk_box_pack_start(GTK_BOX(ph), hint, TRUE, TRUE, 4);
-    gtk_box_pack_start(GTK_BOX(pv), ph, FALSE, FALSE, 0);
-    gtk_paned_pack2(GTK_PANED(vp), pv, FALSE, TRUE);
-    gtk_box_pack_start(GTK_BOX(vb), vp, TRUE, TRUE, 0);
+    gtk_box_pack_start(GTK_BOX(vb), hint, FALSE, FALSE, 0);
 
     D.busy_box = gtk_hbox_new(FALSE, 4);
     D.progress = gtk_progress_bar_new();
