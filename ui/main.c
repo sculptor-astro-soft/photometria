@@ -77,8 +77,7 @@ int main(int argc, char **argv)
     app_icon_init();
 
     /* the presentation window, while the window is built */
-    const SplashText st = { "Photometria", "Starlight, calibrated and measured",
-        N_("Procesamiento de imágenes CCD, fotometría, curvas de luz y filtros digitales"), PM_VERSION };
+    const SplashText st = { "Photometria", "CCD image processing, photometry, light curves and digital filters", PM_VERSION };
     splash_show(splash_png, sizeof splash_png, &st);
     splash_step(0.2, _("Leyendo la configuración…"));
 

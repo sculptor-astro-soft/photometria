@@ -3583,9 +3583,6 @@ msgstr "Intervalles et liste des sources avec leurs magnitudes"
 msgid "Abrí primero una imagen calibrada de un campo con estrellas."
 msgstr "Ouvrez d'abord une image étalonnée d'un champ avec des étoiles."
 
-#: ui/main.c:81
-msgid "Procesamiento de imágenes CCD, fotometría, curvas de luz y filtros digitales"
-msgstr "Traitement d'images CCD, photométrie, courbes de lumière et filtres numériques"
 
 #: ui/main.c:84
 msgid "Leyendo la configuración…"

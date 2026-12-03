@@ -3583,9 +3583,6 @@ msgstr "Bins and list of sources with their magnitudes"
 msgid "Abrí primero una imagen calibrada de un campo con estrellas."
 msgstr "Open a calibrated image of a field with stars first."
 
-#: ui/main.c:81
-msgid "Procesamiento de imágenes CCD, fotometría, curvas de luz y filtros digitales"
-msgstr "CCD image processing, photometry, light curves and digital filters"
 
 #: ui/main.c:84
 msgid "Leyendo la configuración…"

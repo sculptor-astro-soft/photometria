@@ -3497,9 +3497,6 @@ msgstr ""
 msgid "Abrí primero una imagen calibrada de un campo con estrellas."
 msgstr ""
 
-#: ui/main.c:81
-msgid "Procesamiento de imágenes CCD, fotometría, curvas de luz y filtros digitales"
-msgstr ""
 
 #: ui/main.c:84
 msgid "Leyendo la configuración…"
