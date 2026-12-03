@@ -828,7 +828,7 @@ static void act_about(GtkAction *a, gpointer d)
 {
     const char *authors[] = { "Sculptor Astro Soft", NULL };
     gtk_show_about_dialog(GTK_WINDOW(A.window),
-        "program-name", "Photometria",
+        "program-name", "Sculptor Photometria",
         "version", PM_VERSION,
         "comments", _("Procesamiento y fotometría de imágenes astronómicas.\n"
                     "El nombre recuerda la Photometria de J. H. Lambert (1760)."),
@@ -1183,8 +1183,8 @@ void pm_active_changed(void)
     }
     if (!A.wins && A.mesa) gtk_widget_queue_draw(A.mesa);
     char t[400];
-    if (w) snprintf(t, sizeof t, "Photometria — %s", pm_image_name(w->doc->img));
-    else snprintf(t, sizeof t, "Photometria");
+    if (w) snprintf(t, sizeof t, "Sculptor Photometria — %s", pm_image_name(w->doc->img));
+    else snprintf(t, sizeof t, "Sculptor Photometria");
     gtk_window_set_title(GTK_WINDOW(A.window), t);
 }
 
@@ -1537,7 +1537,7 @@ void pm_app_build(void)
 {
     A.rc_default = g_strdupv(gtk_rc_get_default_files());
     A.window = gtk_window_new(GTK_WINDOW_TOPLEVEL);
-    gtk_window_set_title(GTK_WINDOW(A.window), "Photometria");
+    gtk_window_set_title(GTK_WINDOW(A.window), "Sculptor Photometria");
     {
         GdkScreen *scr = gdk_screen_get_default();
         int sw = gdk_screen_get_width(scr), sh = gdk_screen_get_height(scr);
