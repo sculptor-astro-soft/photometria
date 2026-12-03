@@ -3583,9 +3583,6 @@ msgstr "Bins and list of sources with their magnitudes"
 msgid "Abrí primero una imagen calibrada de un campo con estrellas."
 msgstr "Open a calibrated image of a field with stars first."
 
-#: ui/main.c:81
-msgid "Calibración, alineado, apilado y fotometría de imágenes FITS, liviana y libre, para el trabajo en el observatorio."
-msgstr "Calibration, alignment, stacking and photometry of FITS images, light and free, for work at the observatory."
 
 #: ui/main.c:84
 msgid "Leyendo la configuración…"

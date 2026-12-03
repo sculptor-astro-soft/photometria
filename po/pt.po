@@ -3583,9 +3583,6 @@ msgstr "Intervalos e lista de fontes com suas magnitudes"
 msgid "Abrí primero una imagen calibrada de un campo con estrellas."
 msgstr "Abra primeiro uma imagem calibrada de um campo com estrelas."
 
-#: ui/main.c:81
-msgid "Calibración, alineado, apilado y fotometría de imágenes FITS, liviana y libre, para el trabajo en el observatorio."
-msgstr "Calibração, alinhamento, empilhamento e fotometria de imagens FITS, leve e livre, para o trabalho no observatório."
 
 #: ui/main.c:84
 msgid "Leyendo la configuración…"
