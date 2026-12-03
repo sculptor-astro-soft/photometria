@@ -1,6 +1,7 @@
 /* Photometria — panel de la mirilla: lupa y medición en tiempo real.
  * Copyright (C) 2026 Sculptor Astro Soft. GPL v3 o posterior. */
 #include "app.h"
+#include "../core/airmass.h"
 #include "../core/platesolve.h"
 #include "../core/load.h"
 #include "i18n.h"
@@ -154,12 +155,16 @@ void pm_mirilla_update(PmWin *w)
         pm_header_get_str(img->hdr, "FILTER", filt, sizeof filt);
         pm_header_get_str(img->hdr, "DATE-OBS", date, sizeof date);
         if (!pm_header_get_double(img->hdr, "EXPTIME", &exp)) pm_header_get_double(img->hdr, "EXPOSURE", &exp);
-        pm_header_get_double(img->hdr, "AIRMASS", &am);
         double jd = pm_header_jd_mid(img->hdr, 0);
+        /* AIRMASS de la cabecera, salvo que el sitio venga en 0,0 (MaxIm DL sin
+         * sitio configurado): entonces se calcula con el sitio de la configuración. */
+        int bad_site = pm_header_site_unset(img->hdr);
+        am = pm_airmass_for(img->hdr, jd, A.cfg.site_lat, A.cfg.site_lon, NULL);
         int n = snprintf(buf, sizeof buf, "%s  ·  %s  ·  %d×%d", pm_image_name(img), w->doc->kind, img->w, img->h);
         if (!isnan(exp)) n += snprintf(buf + n, sizeof buf - (size_t)n, "  ·  %g s", exp);
         if (filt[0]) n += snprintf(buf + n, sizeof buf - (size_t)n, "  ·  %s", filt);
-        if (!isnan(am)) n += snprintf(buf + n, sizeof buf - (size_t)n, "  ·  X = %.3f", am);
+        if (!isnan(am)) n += snprintf(buf + n, sizeof buf - (size_t)n, bad_site ? _("  ·  X = %.3f (calculada: la cabecera trae el sitio en 0,0)") : "  ·  X = %.3f", am);
+        else if (bad_site) n += snprintf(buf + n, sizeof buf - (size_t)n, "%s", _("  ·  X: la cabecera trae el sitio en 0,0 y su AIRMASS no sirve; poné el sitio en Calibración fotométrica estándar"));
         if (date[0]) n += snprintf(buf + n, sizeof buf - (size_t)n, "  ·  %s", date);
         if (!isnan(jd)) snprintf(buf + n, sizeof buf - (size_t)n, _("  ·  JD %.5f (mitad)"), jd);
         pm_status(2, "%s", buf);
