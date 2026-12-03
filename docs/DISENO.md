@@ -1,7 +1,7 @@
 # Photometria — documento de diseño y lineamientos
 
 *Sculptor Astro Soft · procesamiento y fotometría de imágenes astronómicas · GPL v3 o posterior*
-*Versión del documento: 0.6 (1-dic-2026). Repo: github.com/sculptor-astro-soft/photometria*
+*Versión del documento: 0.10 (3-dic-2026). Repo: github.com/sculptor-astro-soft/photometria*
 
 ---
 
@@ -528,6 +528,9 @@ Las operaciones de esta versión todavía no pasan por la tabla de operaciones (
 - **Tabla de calidad por cuadro:** estrellas emparejadas, rms del alineado, FWHM (seeing a lo largo de la noche sin correr nada aparte), fondo, transparencia relativa y marcas para excluir los cuadros malos.
 
 ### 0.6 · Fotometría diferencial por lote
+
+*Hecho en la 0.10 (ver «Estado de la 0.10»), con una diferencia: en lugar de guardar recortes, cada cuadro se vuelve a leer al medir (un cuadro en memoria a la vez); cambiar aperturas obliga a medir de nuevo. Quedan pendientes los asteroides interpolados, la corrección de apertura, BJD_TDB y ALCDEF.*
+
 - **Objetos** definidos una vez sobre la referencia: variables o asteroides, estrellas de comparación (ensamble) y de chequeo. Un asteroide se marca en el primero y el último y se interpola por la hora (después, por efeméride).
 - **Recortes:** en la pasada de medición se guarda un recorte de unos 64×64 px de cada objeto en cada cuadro (200 × 10 × 16 KB ≈ 33 MB). Cambiar aperturas o comparaciones se recalcula al instante, sin releer los archivos.
 - **Apertura por cuadro:** k·FWHM del cuadro, con opciones 1.5, 2 y 3 FWHM o un valor fijo en píxeles. Las aperturas chicas dan mejor SNR en campos poblados.
