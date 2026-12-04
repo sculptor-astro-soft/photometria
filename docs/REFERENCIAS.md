@@ -80,11 +80,24 @@ Referencias básicas de cada operación de Photometria: los métodos que se usan
 - **Tiempos**: hora a mitad de exposición en JD; HJD y BJD_TDB según Eastman, J., Siverd, R. & Gaudi, B. S. 2010, PASP 122, 935.
 - **Formatos de salida**: AAVSO Extended File Format; ALCDEF (Asteroid Lightcurve Data Exchange Format; Warner, B. D. et al., Minor Planet Bulletin).
 
-## Períodos (previstos)
+## Períodos
 
 - **Lomb-Scargle**: Lomb, N. R. 1976, Ap&SS 39, 447; Scargle, J. D. 1982, ApJ 263, 835. Generalizado: Zechmeister, M. & Kürster, M. 2009, A&A 496, 577.
 - **Dispersión de fase (PDM)**: Stellingwerf, R. F. 1978, ApJ 224, 953.
 - **Series de Fourier para asteroides** (curvas bimodales, P y 2P, corrimientos de punto cero entre noches): Harris, A. W. et al. 1989, Icarus 77, 171.
+
+## Fotometría PSF
+
+- **Ajuste de PSF y grupos de estrellas** (DAOPHOT): Stetson, P. B. 1987, PASP 99, 191.
+- **Perfil de Moffat**: Moffat, A. F. J. 1969, A&A 3, 455.
+- **Diseño de referencia** (PSF integrada en el píxel, fondo local, agrupamiento, imagen de residuos): photutils.psf, Astropy Project, https://photutils.readthedocs.io/.
+
+## Objetos móviles, actividad y polvo cometario
+
+- **Perfil del objeto contra el estelar** para buscar comas débiles: Luu, J. X. 1992 (NEAs); Martino, S. 2022, *Análisis de actividad en objetos transicionales*, tesis de maestría, PEDECIBA Física, Universidad de la República (dir. G. Tancredi), §4.1 (exceso entre 1.5 y 3 FWHM).
+- **Magnitud reducida** m(1, 1, α) = m − 5 log(rΔ): Jewitt, D. & Luu, J. 1989; uso en ACOs y asteroides activados: Tancredi, G. 2014; Martino et al. 2019.
+- **Afρ**: A'Hearn, M. F., Schleicher, D. G., Millis, R. L., Feldman, P. D. & Thompson, D. T. 1984, AJ 89, 579. Afρ = (2 r Δ)² / ρ · 10^(0.4 (m☉ − m)), con r en UA y Δ, ρ en cm; constante con ρ para una coma estacionaria. Corrección de fase compuesta: Schleicher, D. G. & Bair, A. N. 2011, AJ 141, 177 (prevista; por ahora un coeficiente lineal).
+- **Tiempo de luz**: Δ / c = 0.0057755 d por UA.
 
 ## Masa de aire, extinción y transformación al sistema estándar
 

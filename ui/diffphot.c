@@ -27,6 +27,7 @@ static const int SPEEDS[] = { 1, 2, 5, 10 };
 
 static struct {
     GtkWidget *win, *view, *ftv, *stv, *busy_box, *progress, *info, *frame_lbl, *slider;
+    GtkWidget *method, *psfr;
     GtkWidget *role[4], *fix, *calib, *aligned, *play, *speed, *ap, *apunit, *gap, *width, *search, *sat, *contrast;
     GtkWidget *lat, *lon;
     GtkListStore *fstore, *sstore;
@@ -129,6 +130,8 @@ static void read_params(void)
     p->width = gtk_spin_button_get_value(GTK_SPIN_BUTTON(D.width));
     p->search = gtk_spin_button_get_value(GTK_SPIN_BUTTON(D.search));
     p->saturation = gtk_spin_button_get_value(GTK_SPIN_BUTTON(D.sat));
+    p->method = gtk_combo_box_get_active(GTK_COMBO_BOX(D.method)) == 1 ? PM_DP_PSF : PM_DP_APERTURE;
+    p->psf_r = gtk_spin_button_get_value(GTK_SPIN_BUTTON(D.psfr));
 }
 
 static void write_params(void)
@@ -141,6 +144,8 @@ static void write_params(void)
     gtk_spin_button_set_value(GTK_SPIN_BUTTON(D.width), p->width);
     gtk_spin_button_set_value(GTK_SPIN_BUTTON(D.search), p->search);
     gtk_spin_button_set_value(GTK_SPIN_BUTTON(D.sat), p->saturation);
+    gtk_combo_box_set_active(GTK_COMBO_BOX(D.method), p->method == PM_DP_PSF ? 1 : 0);
+    gtk_spin_button_set_value(GTK_SPIN_BUTTON(D.psfr), p->psf_r > 0 ? p->psf_r : 1.5);
     D.updating--;
 }
 
@@ -659,7 +664,7 @@ static int frame_warn(int i)
     return 0;
 }
 
-enum { LOW_CHECK, LOW_COMPS, LOW_AIRMASS, LOW_FWHM, LOW_BG, LOW_TRANSP, LOW_RESID };
+enum { LOW_CHECK, LOW_COMPS, LOW_AIRMASS, LOW_FWHM, LOW_BG, LOW_TRANSP, LOW_RESID, LOW_PSF, LOW_QFIT };
 
 static const double PALETTE[8][3] = {
     { 0.85, 0.30, 0.10 }, { 0.55, 0.10, 0.60 }, { 0.10, 0.55, 0.20 }, { 0.15, 0.40, 0.85 },
@@ -1050,6 +1055,64 @@ static void update_curve(void)
                 size_t L = strlen(note);
                 snprintf(note + L, sizeof note - L, _("   · la más dispersa: %s"), D.dp.st[ks[worst]].name);
             }
+        } else if (low == LOW_PSF || low == LOW_QFIT) {
+            /* Lo que deja la fotometría PSF: la forma de cada cuadro, y si la variable
+             * (o el móvil) se aparta de esa forma más que las comparaciones. */
+            int m = 0, m2 = 0;
+            double *x2 = g_new(double, n), *y2 = g_new(double, n);
+            int v0 = first_var();
+            for (int i = 0; i < n; i++) {
+                if (s->f[i].excluded || !D.dp.psf || !D.dp.psf[i].ok || !D.dp.done[i]) continue;
+                if (low == LOW_PSF) {
+                    x[m] = D.cx_cache[i]; y[m] = D.dp.psf[i].fwhm; id[m++] = i;
+                    x2[m2] = D.cx_cache[i]; y2[m2++] = 10 * D.dp.psf[i].ell;
+                } else if (v0 >= 0) {
+                    double qv = pm_dp_meas(&D.dp, i, v0)->qfit, qs[PM_DP_MAX];
+                    int nq = 0;
+                    for (int k = 0; k < D.dp.nst; k++) {
+                        PmDpMeas *mk = pm_dp_meas(&D.dp, i, k);
+                        if (D.dp.st[k].role == PM_DP_VAR || D.dp.st[k].moving || !(mk->flags & PM_DPF_OK) || !isfinite(mk->qfit)) continue;
+                        qs[nq++] = mk->qfit;
+                    }
+                    if (!isfinite(qv) || nq == 0) continue;
+                    double med = quantile(qs, nq, 0.5);
+                    if (!(med > 0)) continue;
+                    x[m] = D.cx_cache[i]; y[m] = qv / med; id[m++] = i;
+                }
+            }
+            if (low == LOW_PSF) {
+                pm_plot_set(D.cplot, 0, x, y, m, PM_PLOT_LINEPOINTS, 0.15, 0.4, 0.8, _("FWHM (px)"));
+                pm_plot_set_ids(D.cplot, 0, id);
+                pm_plot_set(D.cplot, 1, x2, y2, m2, PM_PLOT_LINEPOINTS, 0.8, 0.4, 0.1, _("elongación × 10"));
+                ylow = _("PSF de cada cuadro");
+            } else {
+                char lab[80];
+                double med = m ? quantile(y, m, 0.5) : NAN;
+                /* quantile ordena y: volver a calcular los valores en orden de tiempo */
+                m = 0;
+                for (int i = 0; i < n && v0 >= 0; i++) {
+                    if (s->f[i].excluded || !D.dp.psf || !D.dp.psf[i].ok || !D.dp.done[i]) continue;
+                    double qv = pm_dp_meas(&D.dp, i, v0)->qfit, qs[PM_DP_MAX];
+                    int nq = 0;
+                    for (int k = 0; k < D.dp.nst; k++) {
+                        PmDpMeas *mk = pm_dp_meas(&D.dp, i, k);
+                        if (D.dp.st[k].role == PM_DP_VAR || D.dp.st[k].moving || !(mk->flags & PM_DPF_OK) || !isfinite(mk->qfit)) continue;
+                        qs[nq++] = mk->qfit;
+                    }
+                    if (!isfinite(qv) || nq == 0) continue;
+                    double mq = quantile(qs, nq, 0.5);
+                    if (!(mq > 0)) continue;
+                    x[m] = D.cx_cache[i]; y[m] = qv / mq; id[m++] = i;
+                }
+                snprintf(lab, sizeof lab, _("%s / comparaciones · mediana %.2f"), v0 >= 0 ? D.dp.st[v0].name : "", med);
+                pm_plot_set(D.cplot, 0, x, y, m, PM_PLOT_POINTS, 0.8, 0.2, 0.5, lab);
+                pm_plot_set_ids(D.cplot, 0, id);
+                ylow = _("qfit relativo (1 = como una estrella)");
+                snprintf(note, sizeof note, "%s", _("Bastante más que 1 en muchos cuadros: el objeto no es puntual (coma) o está mezclado"));
+            }
+            if (!m) snprintf(note, sizeof note, "%s", _("Medí con el método PSF (Medición → Método) para ver esto"));
+            D.cplot->no_legend = 0;
+            g_free(x2); g_free(y2);
         } else if (low == LOW_RESID) {
             int m = 0;
             double ss = 0;
@@ -1094,6 +1157,7 @@ static void update_curve(void)
             if (!m) snprintf(note, sizeof note, "%s", low == LOW_AIRMASS ? _("sin masa de aire: poné el sitio en la ventana principal") : _("sin datos: alineá la serie"));
         }
         D.cplot->yinvert = low == LOW_CHECK || low == LOW_COMPS || low == LOW_RESID;
+        if (low == LOW_PSF || low == LOW_QFIT) D.cplot->yinvert = 0;
         g_free(resid);
         snprintf(D.cplot->note, sizeof D.cplot->note, "%s", note);
         snprintf(D.cplot->title, sizeof D.cplot->title, "%s", ylow);
@@ -2203,6 +2267,21 @@ static void on_alcdef(GtkButton *b, gpointer d)
     g_free(p);
 }
 
+static void on_activity(GtkButton *b, gpointer d)
+{
+    int k = -1;
+    for (int j = 0; j < D.dp.nst && k < 0; j++) if (D.dp.st[j].moving) k = j;
+    if (k < 0) k = first_var();
+    PmSeries *s = S();
+    if (k < 0 || D.dp.nframes != s->n) { pm_message(GTK_MESSAGE_INFO, "%s", _("Primero marcá el objeto y medí la serie.")); return; }
+    int any = 0;
+    for (int i = 0; i < s->n; i++) any |= D.dp.done[i];
+    if (!any) { pm_message(GTK_MESSAGE_INFO, "%s", _("Primero marcá el objeto y medí la serie.")); return; }
+    const char *band = s->ref >= 0 && s->ref < s->n ? s->f[s->ref].filter : "";
+    pm_activity_window(GTK_WINDOW(D.cwin), s, &D.dp, k, gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(D.calib)),
+                       entry_num(D.ast_r), entry_num(D.ast_d), entry_num(D.ast_a), band);
+}
+
 static void on_ast_changed(GtkWidget *w, gpointer d) { pm_plot_reset_zoom(D.plot); pm_plot_reset_zoom(D.cplot); update_curve(); }
 static gboolean on_ast_focus_out(GtkWidget *w, GdkEventFocus *ev, gpointer d) { update_curve(); return FALSE; }
 
@@ -2233,6 +2312,8 @@ static GtkWidget *build_ast_row(void)
     gtk_widget_set_tooltip_text(D.ast_red, _("Restar 5·log10(r·Δ) (cada noche con su r y Δ). La variación por el ángulo de fase queda en el cero de cada noche"));
     g_signal_connect(D.ast_red, "toggled", G_CALLBACK(on_ast_changed), NULL);
     gtk_box_pack_start(GTK_BOX(h), D.ast_red, FALSE, FALSE, 0);
+    gtk_box_pack_end(GTK_BOX(h), btn(_("Actividad y Afρ…"), _("Apilar siguiendo al objeto y comparar su perfil con el de las estrellas (¿tiene coma?), "
+                                                                "y calcular Afρ en función de ρ"), G_CALLBACK(on_activity)), FALSE, FALSE, 0);
     gtk_box_pack_end(GTK_BOX(h), btn(_("ALCDEF…"), _("Exportar las noches del asteroide al formato ALCDEF (curvas de luz de asteroides)"),
                                      G_CALLBACK(on_alcdef)), FALSE, FALSE, 0);
     return h;
@@ -2270,8 +2351,9 @@ static void build_curve(void)
     gtk_box_pack_start(GTK_BOX(tb), D.xaxis, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(tb), gtk_label_new(_("Abajo")), FALSE, FALSE, 6);
     D.lower = gtk_combo_box_new_text();
-    const char *lows[] = { _("Chequeo"), _("Comparaciones"), _("Masa de aire"), _("FWHM"), _("Fondo"), _("Transparencia"), _("Residuos del ajuste") };
-    for (int k = 0; k < 7; k++) gtk_combo_box_append_text(GTK_COMBO_BOX(D.lower), lows[k]);
+    const char *lows[] = { _("Chequeo"), _("Comparaciones"), _("Masa de aire"), _("FWHM"), _("Fondo"), _("Transparencia"), _("Residuos del ajuste"),
+                           _("PSF: FWHM y elongación"), _("PSF: ¿extendido? (qfit)") };
+    for (int k = 0; k < 9; k++) gtk_combo_box_append_text(GTK_COMBO_BOX(D.lower), lows[k]);
     gtk_combo_box_set_active(GTK_COMBO_BOX(D.lower), 0);
     gtk_widget_set_tooltip_text(D.lower, _("Qué mostrar debajo de la curva para controlarla: la estrella de chequeo, cada comparación "
                                          "contra las demás, o las condiciones de cada cuadro"));
@@ -2580,7 +2662,7 @@ static void build(void)
     gtk_box_pack_start(GTK_BOX(sv), sb2, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(rv), framed(_("Estrellas"), sv), TRUE, TRUE, 0);
 
-    GtkWidget *pt = gtk_table_new(6, 2, FALSE);
+    GtkWidget *pt = gtk_table_new(7, 2, FALSE);
     gtk_table_set_row_spacings(GTK_TABLE(pt), 2);
     gtk_table_set_col_spacings(GTK_TABLE(pt), 6);
     D.apunit = gtk_combo_box_new_text();
@@ -2596,15 +2678,26 @@ static void build(void)
     GtkWidget *aph = gtk_hbox_new(FALSE, 2);
     gtk_box_pack_start(GTK_BOX(aph), D.ap, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(aph), D.apunit, FALSE, FALSE, 0);
-    const char *pl[] = { _("Apertura"), _("Gap"), _("Anillo"), _("Búsqueda"), _("Saturación") };
-    GtkWidget *pw[] = { aph, D.gap, D.width, D.search, D.sat };
-    for (int i = 0; i < 5; i++) {
+    D.method = gtk_combo_box_new_text();
+    gtk_combo_box_append_text(GTK_COMBO_BOX(D.method), _("Apertura"));
+    gtk_combo_box_append_text(GTK_COMBO_BOX(D.method), _("PSF (ajuste de Moffat)"));
+    gtk_combo_box_set_active(GTK_COMBO_BOX(D.method), 0);
+    gtk_widget_set_tooltip_text(D.method, _("Apertura: suma en el círculo menos el cielo del anillo. PSF: en cada cuadro se mide la forma "
+                                          "de las estrellas (Moffat elíptico) con las comparaciones, y cada estrella se ajusta con "
+                                          "flujo, posición y fondo; las cercanas, juntas. Mejor en campos poblados y para móviles "
+                                          "que pasan junto a estrellas"));
+    g_signal_connect(D.method, "changed", G_CALLBACK(on_param), NULL);
+    D.psfr = spin(0.8, 6, 0.1, 1, 3.0, _("PSF: radio del disco de ajuste alrededor de cada estrella, en FWHM (al menos 4 px). Más chico "
+                                         "separa mejor estrellas pegadas; más grande es más estable si la PSF real no es exactamente un Moffat"));
+    const char *pl[] = { _("Método"), _("Apertura"), _("Gap"), _("Anillo"), _("Búsqueda"), _("Saturación"), _("Ajuste PSF (×FWHM)") };
+    GtkWidget *pw[] = { D.method, aph, D.gap, D.width, D.search, D.sat, D.psfr };
+    for (int i = 0; i < 7; i++) {
         GtkWidget *l = gtk_label_new(pl[i]);
         gtk_misc_set_alignment(GTK_MISC(l), 0, 0.5);
         gtk_table_attach(GTK_TABLE(pt), l, 0, 1, (guint)i, (guint)i + 1, GTK_FILL, 0, 0, 0);
         gtk_table_attach(GTK_TABLE(pt), pw[i], 1, 2, (guint)i, (guint)i + 1, GTK_FILL, 0, 0, 0);
     }
-    gtk_box_pack_start(GTK_BOX(rv), framed(_("Aperturas"), pt), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(rv), framed(_("Medición"), pt), FALSE, FALSE, 0);
     GtkWidget *st = gtk_table_new(2, 2, FALSE);
     gtk_table_set_row_spacings(GTK_TABLE(st), 2);
     gtk_table_set_col_spacings(GTK_TABLE(st), 6);

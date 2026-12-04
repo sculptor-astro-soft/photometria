@@ -97,6 +97,19 @@ cuadros: en memoria hay **un solo cuadro completo a la vez**.
    «Ajustar los ceros», cada una queda con su cero. **ALCDEF…** exporta un bloque por noche al formato estándar de
    curvas de luz de asteroides (v2.3); los datos del observador quedan guardados en la configuración.
 
+10. **Fotometría PSF** (Medición → Método → PSF): en cada cuadro se mide la forma de las estrellas (Moffat elíptico,
+    con las comparaciones) y cada estrella se ajusta con flujo, posición y fondo local; las cercanas se ajustan
+    juntas, y un móvil que pasa junto a una estrella del campo se ajusta con ella en lugar de descartar el cuadro.
+    Los píxeles saturados no entran al ajuste. En la ventana de la curva, abajo: **PSF: FWHM y elongación** de cada
+    cuadro y **PSF: ¿extendido? (qfit)**, cuánto se aparta el objeto de la forma estelar comparado con las
+    comparaciones. Con estrellas brillantes, aisladas y chicas (FWHM ~2 px) la apertura sigue siendo un poco mejor.
+11. **Actividad y Afρ** (fila Asteroide → «Actividad y Afρ…»): se apilan los cuadros siguiendo al objeto y, aparte, las
+    comparaciones normalizadas a su flujo; el perfil radial del objeto (en log) se compara con el estelar y se mide
+    la luz de más entre 1.5 y 3 FWHM (Luu 1992; Martino 2022) y la que no explica la PSF, con un veredicto (puntual,
+    dudoso, extendido) y la imagen objeto − estrella. Con magnitudes de catálogo en las comparaciones, r, Δ y la
+    escala, **Afρ(ρ)** (A'Hearn et al. 1984) en función del radio en km, con corrección de apertura de las
+    comparaciones y, si se quiere, un coeficiente de fase lineal; exportación a CSV.
+
 - Apertura en múltiplos del FWHM de cada cuadro (sigue al seeing) o fija en píxeles; gap, anillo, radio de búsqueda
   y saturación.
 - Δm respecto del ensamble (promedio pesado de las comparaciones usables en cada cuadro); con magnitud de catálogo

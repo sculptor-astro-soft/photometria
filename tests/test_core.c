@@ -11,6 +11,8 @@
 #include "../core/series.h"
 #include "../core/diffphot.h"
 #include "../core/period.h"
+#include "../core/psfphot.h"
+#include "../core/activity.h"
 #include "../core/limmag.h"
 #include "../core/stdcal.h"
 #include "../core/airmass.h"
@@ -716,6 +718,33 @@ static void test_diffphot(void)
     CHECK(kdev < 0.006, "diferencial: el chequeo queda plano (desvío máximo %.4f mag)", kdev);
     CHECK(fabs(off - (-2.5 * log10(200000.0 / (150000 + 250000 + 180000)))) < 0.01, "diferencial: Δm respecto del ensamble (%.3f)", off);
     CHECK(nc[3] == 3 && err[3] > 0 && err[3] < 0.01, "diferencial: 3 comparaciones, error %.4f", err[3]);
+    /* El mismo análisis con PSF. */
+    {
+        PmDiffPhot dq;
+        pm_dp_init(&dq);
+        pm_dp_resize(&dq, s.n);
+        for (int k = 0; k < d.nst; k++) dq.st[k] = d.st[k];
+        dq.nst = d.nst;
+        dq.p = d.p;
+        dq.p.method = PM_DP_PSF;
+        pm_dp_measure_all(&dq, &s, NULL, NULL, 0, NULL, NULL, msg, sizeof msg);
+        double qm[N], qe[N], qk[N], qke[N];
+        pm_dp_curve(&dq, &s, v, qm, qe, NULL);
+        pm_dp_curve(&dq, &s, kc, qk, qke, NULL);
+        double qo = NAN, qw = 0, km = 0, kd = 0;
+        int qn = 0;
+        for (int i = 0; i < N; i++) {
+            if (!isfinite(qm[i])) continue;
+            if (!isfinite(qo)) qo = qm[i] - truth[i];
+            qw = fmax(qw, fabs(qm[i] - truth[i] - qo));
+            km += qk[i]; qn++;
+        }
+        km /= qn ? qn : 1;
+        for (int i = 0; i < N; i++) if (isfinite(qk[i])) kd = fmax(kd, fabs(qk[i] - km));
+        CHECK(qn == N && qw < 0.003 && kd < 0.003, "diferencial con PSF: error máximo %.4f, chequeo %.4f (%d cuadros)", qw, kd, qn);
+        CHECK(dq.psf[3].nstars >= 3 && isfinite(pm_dp_meas(&dq, 3, v)->qfit), "diferencial con PSF: forma con %d estrellas y qfit", dq.psf[3].nstars);
+        pm_dp_free(&dq);
+    }
     /* Una comparación tapada en un cuadro: la curva no se corre. */
     pm_dp_meas(&d, 4, 2)->flags = 0;
     double mag2[N], err2[N];
@@ -1376,6 +1405,29 @@ static void test_moving(void)
     CHECK(d.nfield >= 1 && nb >= 1 && nb <= 3, "móvil: la estrella del campo junto a la traza marca %d cuadros (%d estrellas en la traza)", nb, d.nfield);
     CHECK(!isfinite(mag[2]) || !(pm_dp_meas(&d, 2, a)->flags & PM_DPF_BLEND), "móvil: los cuadros mezclados no entran en la curva");
     CHECK(worst < 0.01, "móvil: la curva sigue al asteroide (error máximo %.4f mag)", worst);
+    /* Con PSF, la estrella del campo se ajusta junto con el móvil: se recuperan esos cuadros. */
+    {
+        d.p.method = PM_DP_PSF;
+        pm_dp_forget(&d);
+        pm_dp_measure_all(&d, &s, NULL, NULL, 0, NULL, NULL, msg, sizeof msg);
+        double pmag[N], perr[N];
+        pm_dp_curve(&d, &s, a, pmag, perr, NULL);
+        int nbp = 0, good = 0;
+        double po = NAN, pw = 0;
+        for (int i = 0; i < N; i++) {
+            if (pm_dp_meas(&d, i, a)->flags & PM_DPF_BLEND) nbp++;
+            if (!isfinite(pmag[i])) continue;
+            good++;
+            if (!isfinite(po)) po = pmag[i] - truth[i];
+            pw = fmax(pw, fabs(pmag[i] - truth[i] - po));
+        }
+        CHECK(nbp < nb || nb == 0, "móvil con PSF: menos cuadros mezclados (%d contra %d con apertura)", nbp, nb);
+        CHECK(good >= N - 1 && pw < 0.012, "móvil con PSF: %d cuadros en la curva, error máximo %.4f mag", good, pw);
+        CHECK(d.psf[0].ok && fabs(d.psf[0].fwhm - 2.3548 * 1.4) < 0.3, "móvil con PSF: FWHM del cuadro %.2f (gaussiana de 3.30)", d.psf[0].fwhm);
+        d.p.method = PM_DP_APERTURE;
+        pm_dp_forget(&d);
+        pm_dp_measure_all(&d, &s, NULL, NULL, 0, NULL, NULL, msg, sizeof msg);
+    }
     /* Una comparación puesta en el camino: tiene que quedar marcada en ese cuadro. */
     int cb = pm_dp_add_star(&d, PM_DP_COMP, ax0 + 0.5 * (ax1 - ax0) + 1.0, ay0 + 0.5 * (ay1 - ay0) + 1.0);
     pm_dp_measure_all(&d, &s, NULL, NULL, 0, NULL, NULL, msg, sizeof msg);
@@ -1422,6 +1474,175 @@ static void test_moving(void)
     rng = rng0;
 }
 
+/* Moffat elíptico integrado con 11×11 submuestras (independiente del de psfphot.c). */
+static void add_moffat_ell(PmImage *img, double cx, double cy, double flux, double a, double b, double th, double beta)
+{
+    int r = (int)(8 * a) + 6;
+    double ct = cos(th), st = sin(th), norm = (beta - 1) / (M_PI * a * b);
+    for (int y = (int)cy - r; y <= (int)cy + r; y++)
+        for (int x = (int)cx - r; x <= (int)cx + r; x++) {
+            if (x < 0 || y < 0 || x >= img->w || y >= img->h) continue;
+            double s = 0;
+            for (int j = 0; j < 11; j++)
+                for (int i = 0; i < 11; i++) {
+                    double dx = x + (i + 0.5) / 11 - cx, dy = y + (j + 0.5) / 11 - cy;
+                    double u = dx * ct + dy * st, v = -dx * st + dy * ct;
+                    s += norm * pow(1 + u * u / (a * a) + v * v / (b * b), -beta);
+                }
+            img->data[(size_t)y * img->w + x] += (float)(flux * s / 121);
+        }
+}
+
+static void test_psfphot(void)
+{
+    uint64_t rng0 = rng;
+    const double A = 2.4, B = 1.9, TH = 0.6, BETA = 3.2;
+    PmImage *img = pm_image_new(300, 220, 1);
+    for (int i = 0; i < 300 * 220; i++) img->data[i] = 100;
+    /* 8 estrellas brillantes aisladas para la forma */
+    double bx[8] = { 40.3, 100.7, 160.2, 220.6, 40.8, 100.1, 160.5, 260.4 }, by[8] = { 40.2, 50.6, 40.9, 45.3, 120.4, 130.8, 125.1, 120.7 };
+    for (int k = 0; k < 8; k++) add_moffat_ell(img, bx[k], by[k], 80000 + 5000 * k, A, B, TH, BETA);
+    /* una estrella débil sola, un par a 1.2 FWHM y una saturada */
+    double fw = sqrt(2 * A * sqrt(pow(2, 1 / BETA) - 1) * 2 * B * sqrt(pow(2, 1 / BETA) - 1));
+    add_moffat_ell(img, 60.4, 190.3, 6000, A, B, TH, BETA);
+    add_moffat_ell(img, 150.2, 185.6, 30000, A, B, TH, BETA);
+    add_moffat_ell(img, 150.2 + 1.2 * fw, 185.6 + 0.3, 15000, A, B, TH, BETA);
+    add_moffat_ell(img, 250.6, 185.2, 400000, A, B, TH, BETA);
+    for (int i = 0; i < 300 * 220; i++) {
+        double v = img->data[i];
+        img->data[i] = (float)(v + sqrt(v) * gauss());     /* ganancia 1 */
+    }
+    for (int i = 0; i < 300 * 220; i++) if (img->data[i] > 20000) img->data[i] = 20000;   /* saturación */
+    PmPsfModel m;
+    CHECK(pm_psf_build(img, 0, bx, by, 8, 3.0, 19000, &m) == 0, "PSF: forma medida con %d estrellas", m.nstars);
+    CHECK(fabs(m.fwhm - fw) / fw < 0.03, "PSF: FWHM %.3f (verdadero %.3f)", m.fwhm, fw);
+    CHECK(fabs(m.beta - BETA) < 0.5, "PSF: β %.2f (verdadero %.2f)", m.beta, BETA);
+    CHECK(fabs(m.ell - (1 - B / A)) < 0.04, "PSF: elipticidad %.3f (verdadera %.3f)", m.ell, 1 - B / A);
+    double dth = fmod(fabs(m.theta - TH), M_PI);
+    if (dth > M_PI / 2) dth = M_PI - dth;
+    CHECK(dth < 0.1, "PSF: ángulo %.2f (verdadero %.2f)", m.theta, TH);
+    PmPsfStar s1 = { .x = 60.9, .y = 189.8 };
+    CHECK(pm_psf_fit_group(img, 0, &m, &s1, 1, 1.5 * m.fwhm, 2, 1, 0, 19000) == 0 && s1.ok, "PSF: estrella débil ajustada");
+    CHECK(fabs(s1.flux - 6000) < 3 * s1.flux_err && s1.flux_err < 300, "PSF: flujo %.0f ± %.0f (verdadero 6000)", s1.flux, s1.flux_err);
+    CHECK(hypot(s1.x - 60.4, s1.y - 190.3) < 0.1, "PSF: posición (%.2f, %.2f)", s1.x, s1.y);
+    PmPsfStar pr[2] = { { .x = 150.5, .y = 185.4 }, { .x = 150.2 + 1.2 * fw - 0.3, .y = 186.1 } };
+    CHECK(pm_psf_fit_group(img, 0, &m, pr, 2, 1.5 * m.fwhm, 2, 1, 0, 19000) == 0, "PSF: par ajustado junto");
+    CHECK(fabs(pr[0].flux - 30000) / 30000 < 0.02 && fabs(pr[1].flux - 15000) / 15000 < 0.03,
+          "PSF: par a 1.2 FWHM: %.0f y %.0f (verdaderos 30000 y 15000)", pr[0].flux, pr[1].flux);
+    PmPsfStar sat = { .x = 250.6, .y = 185.2 };
+    pm_psf_fit_group(img, 0, &m, &sat, 1, 3 * m.fwhm, 1, 1, 0, 19000);
+    CHECK(fabs(sat.flux - 400000) / 400000 < 0.05, "PSF: saturada, con las alas: %.0f (verdadero 400000)", sat.flux);
+    /* Un objeto extendido (estrella + halo) da un qfit mucho mayor que una estrella. */
+    PmImage *ext = pm_image_new(80, 80, 1);
+    for (int i = 0; i < 80 * 80; i++) ext->data[i] = 100;
+    add_moffat_ell(ext, 25.3, 40.2, 30000, A, B, TH, BETA);
+    add_moffat_ell(ext, 55.3, 40.2, 20000, A, B, TH, BETA);
+    add_gauss_star(ext, 55.3, 40.2, 10000, 3.5);
+    for (int i = 0; i < 80 * 80; i++) ext->data[i] += (float)(sqrt(ext->data[i]) * gauss());
+    PmPsfStar e1 = { .x = 25.3, .y = 40.2 }, e2 = { .x = 55.3, .y = 40.2 };
+    pm_psf_fit_group(ext, 0, &m, &e1, 1, 2 * m.fwhm, 1, 1, 0, 0);
+    pm_psf_fit_group(ext, 0, &m, &e2, 1, 2 * m.fwhm, 1, 1, 0, 0);
+    CHECK(e2.qfit > 1.6 * e1.qfit && e2.chi2 > 1.6 * e1.chi2, "PSF: el objeto con halo se nota (qfit %.3f contra %.3f, χ² %.1f contra %.1f)",
+          e2.qfit, e1.qfit, e2.chi2, e1.chi2);
+    pm_image_free(ext);
+    pm_image_free(img);
+    rng = rng0;
+}
+
+/* Serie de N cuadros con un móvil (con o sin coma gaussiana) y 4 comparaciones con catálogo. */
+static int make_act_series(PmSeries *s, const char *pre, double halo)
+{
+    const int W = 300, H = 240, N = 8;
+    const double px[5] = { 60.3, 230.6, 120.2, 250.7, 40.4 }, py[5] = { 60.2, 70.5, 190.8, 190.3, 150.6 };
+    const double pf[5] = { 120000, 90000, 150000, 110000, 80000 };
+    char name[64], msg[300];
+    pm_series_init(s);
+    for (int i = 0; i < N; i++) {
+        PmImage *img = pm_image_new(W, H, 1);
+        for (int q = 0; q < W * H; q++) img->data[q] = 100 + 4 * gauss();
+        double dx = 0.9 * i, dy = 0.4 * i;
+        for (int k = 0; k < 5; k++) add_gauss_star(img, px[k] + dx, py[k] + dy, pf[k], 1.3);
+        double ax = 100.3 + 12 * i + dx, ay = 110.6 + 3 * i + dy;
+        add_gauss_star(img, ax, ay, halo > 0 ? 60000 : 80000, 1.3);
+        if (halo > 0) add_gauss_star(img, ax, ay, halo, 3.5);
+        char date[40];
+        snprintf(date, sizeof date, "2026-12-01T04:%02d:00", i * 3);
+        pm_header_set_str(img->hdr, "DATE-OBS", date, NULL);
+        pm_header_set_double(img->hdr, "EXPTIME", 30, NULL);
+        pm_header_set_double(img->hdr, "EGAIN", 2, NULL);
+        snprintf(name, sizeof name, "%s_%02d.fits", pre, i);
+        pm_fits_write(tmp(name), img, -32, msg, sizeof msg);
+        pm_image_free(img);
+        pm_series_add(s, tmp(name), msg, sizeof msg);
+    }
+    pm_series_sort(s);
+    s->ref = 0;
+    return pm_series_analyze(s, NULL, NULL, 0, NULL, NULL, msg, sizeof msg);
+}
+
+static void test_activity(void)
+{
+    uint64_t rng0 = rng;
+    /* Afρ a mano: m = 15, m☉ = −26.74, r = 2 UA, Δ = 1.5 UA, ρ = 10⁴ km → 162 cm. */
+    double af = pm_afrho(15, -26.74, 2, 1.5, 1e4);
+    CHECK(fabs(af - 162.2) / 162.2 < 0.01, "Afρ: %.1f cm (a mano 162.2)", af);
+    CHECK(fabs(pm_rho_km(10, 1.0, 1.0) - 7252.7) < 1, "ρ: 10 px de 1″ a 1 UA = %.1f km", pm_rho_km(10, 1.0, 1.0));
+    /* Una coma 1/ρ ideal da Afρ constante con la apertura. */
+    {
+        PmActStack a;
+        memset(&a, 0, sizeof a);
+        a.half = 60; a.w = 121;
+        a.obj = malloc(sizeof(float) * 121 * 121);
+        for (int y = 0; y < 121; y++)
+            for (int x = 0; x < 121; x++) {
+                double rr = 0, n = 0;
+                for (int j = 0; j < 5; j++) for (int i = 0; i < 5; i++) { rr += 1.0 / fmax(hypot(x + (i + 0.5) / 5 - 60.5, y + (j + 0.5) / 5 - 60.5), 0.05); n++; }
+                a.obj[y * 121 + x] = (float)(1000 * rr / n);
+            }
+        double f1 = pm_act_aperture(a.obj, 121, 60.5, 60.5, 8, 0), f2 = pm_act_aperture(a.obj, 121, 60.5, 60.5, 32, 0);
+        double a1 = pm_afrho(20 - 2.5 * log10(f1), -26.74, 2, 1.5, pm_rho_km(8, 1, 1.5));
+        double a2 = pm_afrho(20 - 2.5 * log10(f2), -26.74, 2, 1.5, pm_rho_km(32, 1, 1.5));
+        CHECK(fabs(a1 / a2 - 1) < 0.03, "Afρ: coma 1/ρ, constante con la apertura (%.1f y %.1f)", a1, a2);
+        free(a.obj);
+    }
+    /* Objeto puntual y objeto con coma, por el apilado sobre el objeto y las estrellas. */
+    for (int act = 0; act < 2; act++) {
+        PmSeries s;
+        char msg[300];
+        CHECK(make_act_series(&s, act ? "ac" : "in", act ? 40000 : 0) == 0, "actividad: serie %d alineada", act);
+        PmDiffPhot d;
+        pm_dp_init(&d);
+        pm_dp_resize(&d, s.n);
+        int a = pm_dp_add_moving(&d, 100.3, 110.6, s.f[0].jd);
+        const double px[5] = { 60.3, 230.6, 120.2, 250.7, 40.4 }, py[5] = { 60.2, 70.5, 190.8, 190.3, 150.6 };
+        const double pf[5] = { 120000, 90000, 150000, 110000, 80000 };
+        for (int k = 0; k < 4; k++) { int c = pm_dp_add_star(&d, PM_DP_COMP, px[k], py[k]); d.st[c].cat = 12 - 2.5 * log10(pf[k] / 100000); }
+        pm_dp_add_star(&d, PM_DP_CHECK, px[4], py[4]);
+        pm_dp_set_motion(&d, a, 100.3 + 12 * 7, 110.6 + 3 * 7, s.f[7].jd);
+        pm_dp_measure_all(&d, &s, NULL, NULL, 0, NULL, NULL, msg, sizeof msg);
+        PmActStack st;
+        CHECK(pm_act_stack(&s, &d, a, NULL, NULL, 25, &st, NULL, NULL, msg, sizeof msg) == 0 && st.nobj >= 7, "actividad: apilado (%s)", msg);
+        PmActResult r;
+        pm_act_compare(&st, &r);
+        if (!act) {
+            CHECK(r.verdict == 0 && fabs(r.excess) < 3 * r.excess_err + 0.03, "actividad: el puntual da exceso %.3f ± %.3f (veredicto %d)", r.excess, r.excess_err, r.verdict);
+            CHECK(fabs(r.fwhm_obj - r.fwhm_star) < 0.15, "actividad: FWHM del objeto %.2f y de las estrellas %.2f", r.fwhm_obj, r.fwhm_star);
+            /* Magnitud del objeto: 12 − 2.5 log(80000/100000) = 12.242, con la corrección de apertura de las estrellas. */
+            double g = pm_act_aperture(st.star, st.w, st.half + 0.5, st.half + 0.5, 12, 0);
+            double fo = pm_act_aperture(st.obj, st.w, st.half + 0.5, st.half + 0.5, 12, pm_act_sky(st.obj, st.w, st.half + 0.5, st.half + 0.5, 18, 25));
+            double mo = st.zp + 2.5 * log10(g) - 2.5 * log10(fo);
+            CHECK(fabs(mo - 12.242) < 0.02, "actividad: magnitud calibrada del objeto %.3f (verdadera 12.242)", mo);
+        } else {
+            CHECK(r.verdict == 2 && r.excess > 0.1, "actividad: con coma, exceso %.3f ± %.3f (veredicto %d)", r.excess, r.excess_err, r.verdict);
+            CHECK(r.ext_frac > 0.2, "actividad: fracción extendida %.2f", r.ext_frac);
+        }
+        pm_act_free(&st);
+        pm_dp_free(&d);
+        pm_series_free(&s);
+    }
+    rng = rng0;
+}
+
 int main(void)
 {
     snprintf(tmpdir, sizeof tmpdir, "/tmp/pm_test_%ld", (long)getpid());
@@ -1441,6 +1662,8 @@ int main(void)
     test_series();
     test_diffphot();
     test_moving();
+    test_psfphot();
+    test_activity();
     test_period();
     test_limmag();
     test_stdcal();
