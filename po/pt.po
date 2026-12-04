@@ -6694,3 +6694,42 @@ msgstr "Estrelas transformadas"
 #: ui/view.c:144
 msgid "No se pudo medir ahí."
 msgstr "Não foi possível medir aí."
+
+#: ui/about.c
+#, c-format
+msgid "Acerca de %s"
+msgstr "Sobre %s"
+
+#: ui/about.c
+#, c-format
+msgid "versión %s"
+msgstr "versão %s"
+
+#: ui/about.c
+msgid "Desarrollo"
+msgstr "Desenvolvimento"
+
+#: ui/about.c
+msgid "Código fuente"
+msgstr "Código-fonte"
+
+#: ui/about.c
+msgid "Apoyá el desarrollo"
+msgstr "Apoie o desenvolvimento"
+
+#: ui/about.c
+msgid "Es software libre (GPL v3 o posterior): gratis, y lo seguirá siendo. Si te resulta útil, podés apoyar su desarrollo con una contribución voluntaria."
+msgstr "É software livre (GPL v3 ou posterior): gratuito, e continuará sendo. Se for útil para você, pode apoiar o desenvolvimento com uma contribuição voluntária."
+
+#: ui/about.c
+msgid "Contribuir con PayPal"
+msgstr "Contribuir com PayPal"
+
+#: ui/about.c
+#, c-format
+msgid "Los programas de %s"
+msgstr "Os programas de %s"
+
+#: ui/about.c
+msgid "Calibración, alineado, apilado y fotometría de imágenes FITS, curvas de luz y filtros digitales.\n\nEl nombre recuerda la Photometria de J. H. Lambert (1760)."
+msgstr "Calibração, alinhamento, empilhamento e fotometria de imagens FITS, curvas de luz e filtros digitais.\n\nO nome lembra a Photometria de J. H. Lambert (1760)."

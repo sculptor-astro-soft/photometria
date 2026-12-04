@@ -1,5 +1,6 @@
 /* Photometria — ventana principal, menús, sesión, pestañas y teclado.
  * Copyright (C) 2026 Sculptor Astro Soft. GPL v3 o posterior. */
+#include "about.h"
 #include "app.h"
 #include "sculptor_icons.h"
 #include <gdk/gdkkeysyms.h>
@@ -826,17 +827,13 @@ static void act_keys(GtkAction *a, gpointer d)
 
 static void act_about(GtkAction *a, gpointer d)
 {
-    const char *authors[] = { "Sculptor Astro Soft", NULL };
-    gtk_show_about_dialog(GTK_WINDOW(A.window),
-        "program-name", "Sculptor Photometria",
-        "version", PM_VERSION,
-        "comments", _("Procesamiento y fotometría de imágenes astronómicas.\n"
-                    "El nombre recuerda la Photometria de J. H. Lambert (1760)."),
-        "copyright", _("© 2026 Sculptor Astro Soft"),
-        "license", _("GNU General Public License, versión 3 o posterior."),
-        "website", "https://github.com/sculptor-astro-soft/photometria",
-        "authors", authors,
-        NULL);
+    (void)a; (void)d;
+    const AboutText t = { "photometria", "Photometria", PM_VERSION,
+        "CCD image processing, photometry, light curves and digital filters",
+        _("Calibración, alineado, apilado y fotometría de imágenes FITS, curvas de luz y filtros digitales.\n"
+                 "\n"
+                 "El nombre recuerda la Photometria de J. H. Lambert (1760).") };
+    about_show(GTK_WINDOW(A.window), &t, NULL, NULL, NULL);
 }
 
 /* ---------- pestaña Fotometría ---------- */
