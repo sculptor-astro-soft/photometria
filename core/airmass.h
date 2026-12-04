@@ -20,6 +20,9 @@ int pm_parse_angle(const char *s, double *v, int *sexa);
 /* Masa de aire de la imagen a mitad de exposición: la de AIRMASS si está
  * (src = 1), o calculada con OBJCTRA/OBJCTDEC (o RA/DEC) y SITELAT/SITELONG
  * de la cabecera o, si faltan, lat/lon dados (src = 2). NaN si no se puede. */
+/* 1 si la cabecera trae SITELAT y SITELONG en 0 (sitio sin configurar en MaxIm DL):
+ * su AIRMASS no es confiable. */
+int    pm_header_site_unset(const PmHeader *h);
 double pm_airmass_for(const PmHeader *h, double jd_mid, double lat, double lon_east, int *src);
 
 #endif

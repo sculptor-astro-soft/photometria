@@ -64,11 +64,22 @@ static int get_angle(const PmHeader *h, const char *key, double *v, int *sexa)
     return 0;
 }
 
+/* MaxIm DL escribe SITELAT = SITELONG = '00 00 00' cuando el sitio no está
+ * configurado, y entonces su AIRMASS (y OBJCTALT) están calculados para el
+ * ecuador en Greenwich: no sirven. Se reconoce y se ignoran. */
+int pm_header_site_unset(const PmHeader *h)
+{
+    double la, lo;
+    return get_angle(h, "SITELAT", &la, NULL) && get_angle(h, "SITELONG", &lo, NULL) &&
+           fabs(la) < 1e-6 && fabs(lo) < 1e-6;
+}
+
 double pm_airmass_for(const PmHeader *h, double jd, double lat, double lon, int *src)
 {
     double x;
     if (src) *src = 0;
-    if (pm_header_get_double(h, "AIRMASS", &x) && x >= 1 && x < 40) { if (src) *src = 1; return x; }
+    int bad_site = pm_header_site_unset(h);
+    if (!bad_site && pm_header_get_double(h, "AIRMASS", &x) && x >= 1 && x < 40) { if (src) *src = 1; return x; }
     double ra, dec;
     int sx = 0;
     if (get_angle(h, "OBJCTRA", &ra, &sx)) ra *= 15;             /* horas → grados */
@@ -76,8 +87,10 @@ double pm_airmass_for(const PmHeader *h, double jd, double lat, double lon, int 
     else return NAN;
     if (!get_angle(h, "OBJCTDEC", &dec, NULL) && !get_angle(h, "DEC", &dec, NULL)) return NAN;
     double la = lat, lo = lon, t;
-    if (get_angle(h, "SITELAT", &t, NULL)) la = t;
-    if (get_angle(h, "SITELONG", &t, NULL)) lo = t;
+    if (!bad_site) {
+        if (get_angle(h, "SITELAT", &t, NULL)) la = t;
+        if (get_angle(h, "SITELONG", &t, NULL)) lo = t;
+    }
     if (!isfinite(la) || !isfinite(lo) || !isfinite(jd)) return NAN;
     double X = pm_airmass_hardie(pm_altitude(jd, ra, dec, la, lo));
     if (isfinite(X) && src) *src = 2;

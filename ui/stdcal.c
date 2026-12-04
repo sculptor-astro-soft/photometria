@@ -60,7 +60,7 @@ static void refill_field(int i)
         fmt_time(tm, sizeof tm, im->jd);
         if (isfinite(im->exptime)) snprintf(ex, sizeof ex, "%g", im->exptime);
         if (isfinite(im->airmass)) snprintf(X, sizeof X, "%.4f", im->airmass);
-        static const char *src[] = { N_("a mano"), N_("cabecera"), N_("calculada") };
+        static const char *src[] = { N_("a mano"), N_("cabecera"), N_("calculada") };   /* «calculada» también si la cabecera traía el sitio en 0,0 */
         GtkTreeIter it;
         gtk_list_store_append(u->store, &it);
         gtk_list_store_set(u->store, &it, I_NAME, im->name, I_FILT, im->filter, I_BAND, im->band, I_TIME, tm, I_EXP, ex, I_X, X,

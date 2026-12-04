@@ -832,6 +832,24 @@ static void sc_make_image(const char *path, double dx, double dy, const double *
 static void test_stdcal(void)
 {
     /* Airmass: Hardie a 30° de altura ≈ 1.995; altitud de un objeto en el cenit. */
+    {   /* MaxIm DL sin sitio: SITELAT = SITELONG = '00 00 00' y AIRMASS para el ecuador (BQ Ind, OALM, 2014-08-19). */
+        PmHeader *h = pm_header_new();
+        pm_header_set_str(h, "OBJCTRA", "20 55 34", NULL);
+        pm_header_set_str(h, "OBJCTDEC", "-56 44 31", NULL);
+        pm_header_set_str(h, "SITELAT", "00 00 00", NULL);
+        pm_header_set_str(h, "SITELONG", "00 00 00", NULL);
+        pm_header_set_double(h, "AIRMASS", 1.918, NULL);
+        double jd = 2456888.51811;   /* 2014-08-19 00:26 UT */
+        int src = -1;
+        double X0 = pm_airmass_for(h, jd, NAN, NAN, &src);
+        CHECK(pm_header_site_unset(h) && isnan(X0), "sitio 0,0 sin sitio configurado: X = %g (no la AIRMASS falsa)", X0);
+        double X = pm_airmass_for(h, jd, -34.755, -56.19, &src);
+        CHECK(src == 2 && fabs(X - 1.19) < 0.02, "sitio 0,0: X recalculada con Los Molinos = %.3f (la cabecera decía 1.918)", X);
+        pm_header_set_str(h, "SITELAT", "-34 45 18", NULL);
+        X = pm_airmass_for(h, jd, NAN, NAN, &src);
+        CHECK(src == 1 && fabs(X - 1.918) < 1e-6, "con sitio en la cabecera se respeta AIRMASS");
+        pm_header_free(h);
+    }
     CHECK(fabs(pm_airmass_hardie(30) - 1.9949) < 0.002 && fabs(pm_airmass_hardie(90) - 1) < 1e-9, "Hardie: X(30°) = %.4f", pm_airmass_hardie(30));
     double v; int sx;
     CHECK(pm_parse_angle("-34 52 30", &v, &sx) && fabs(v + 34.875) < 1e-9 && sx, "ángulo sexagesimal %.4f", v);
