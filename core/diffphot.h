@@ -22,6 +22,7 @@
 #include "calib.h"
 #include "series.h"
 #include "align.h"
+#include "psfphot.h"
 
 #define PM_DP_MAX 32
 
@@ -56,12 +57,17 @@ typedef struct {
     double search;            /* radio de búsqueda del centroide, px */
     double saturation;        /* ADU (0: sin control) */
     double gain, rdnoise;     /* e⁻/ADU, e⁻ (≤ 0: de la cabecera o modelo empírico) */
+    int    method;            /* PM_DP_APERTURE o PM_DP_PSF */
+    double psf_r;             /* PSF: radio de ajuste en FWHM (1.5) */
 } PmDpParams;
+
+enum { PM_DP_APERTURE = 0, PM_DP_PSF = 1 };
 
 typedef struct {
     float x, y;               /* centro usado en el cuadro */
     float flux, err;          /* ADU, mag */
     float sky, peak;
+    float qfit;               /* PSF: Σ|residuo|/flujo en el disco de ajuste (NaN con apertura) */
     unsigned char flags;
 } PmDpMeas;
 
@@ -78,6 +84,7 @@ typedef struct {
      * cuando el móvil pasa junto a una, esa medición se marca mezclada. */
     PmStar    *field;
     int        nfield;
+    PmPsfModel *psf;          /* PSF medida en cada cuadro (con el método PSF) */
 } PmDiffPhot;
 
 void pm_dp_init(PmDiffPhot *d);

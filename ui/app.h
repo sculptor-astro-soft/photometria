@@ -244,6 +244,7 @@ int    pm_phot_cal_stars(const PmImage *img, double *xym, int max);
 void   pm_series_add_paths(char **paths, int n, int analyze_now);
 /* La serie de la ventana Serie, compartida con la fotometría diferencial. */
 #include "../core/series.h"
+#include "../core/diffphot.h"
 PmSeries *pm_series_shared(void);
 void   pm_series_shared_changed(void);
 int    pm_series_shared_add_dialog(GtkWindow *parent);
@@ -251,6 +252,10 @@ int    pm_series_shared_busy(void);
 void   pm_diffphot_window(void);
 void   pm_diffphot_cli(char **paths, int n, const char *stars, int measure);
 void   pm_phot_window(void);
+/* activity.c: actividad (perfil del objeto apilado contra las estrellas) y Afρ.
+ * k: el móvil o la variable; r, Δ (UA) y α (°) de la noche; band: «V», «R»… para m☉. */
+void   pm_activity_window(GtkWindow *parent, const PmSeries *s, const PmDiffPhot *d, int k, int calibrate,
+                          double r, double delta, double alpha, const char *band);
 /* period.c: periodograma (Lomb-Scargle, PDM, Fourier). t en días (HJD). Al elegir un
  * período se llama use(P, T0) con T0 = época del máximo de brillo del ajuste. */
 typedef void (*PmUsePeriod)(double P, double T0, void *data);
