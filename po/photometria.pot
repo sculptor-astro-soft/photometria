@@ -6788,3 +6788,42 @@ msgstr ""
 #: ui/view.c:144
 msgid "No se pudo medir ahí."
 msgstr ""
+
+#: ui/about.c
+#, c-format
+msgid "Acerca de %s"
+msgstr ""
+
+#: ui/about.c
+#, c-format
+msgid "versión %s"
+msgstr ""
+
+#: ui/about.c
+msgid "Desarrollo"
+msgstr ""
+
+#: ui/about.c
+msgid "Código fuente"
+msgstr ""
+
+#: ui/about.c
+msgid "Apoyá el desarrollo"
+msgstr ""
+
+#: ui/about.c
+msgid "Es software libre (GPL v3 o posterior): gratis, y lo seguirá siendo. Si te resulta útil, podés apoyar su desarrollo con una contribución voluntaria."
+msgstr ""
+
+#: ui/about.c
+msgid "Contribuir con PayPal"
+msgstr ""
+
+#: ui/about.c
+#, c-format
+msgid "Los programas de %s"
+msgstr ""
+
+#: ui/about.c
+msgid "Calibración, alineado, apilado y fotometría de imágenes FITS, curvas de luz y filtros digitales.\n\nEl nombre recuerda la Photometria de J. H. Lambert (1760)."
+msgstr ""
