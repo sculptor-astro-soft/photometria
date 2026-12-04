@@ -270,10 +270,15 @@ static void set_busy(int on)
     while (gtk_events_pending()) gtk_main_iteration();
 }
 
-static void add_files(GtkButton *b, gpointer d)
+static int add_files_to(GtkWindow *parent);
+
+static void add_files(GtkButton *b, gpointer d) { add_files_to(GTK_WINDOW(Q.win)); }
+
+static int add_files_to(GtkWindow *parent)
 {
-    if (Q.busy) return;
-    GtkWidget *fc = gtk_file_chooser_dialog_new(_("Agregar imágenes a la serie"), GTK_WINDOW(Q.win), GTK_FILE_CHOOSER_ACTION_OPEN,
+    if (Q.busy) return 0;
+    int added = 0;
+    GtkWidget *fc = gtk_file_chooser_dialog_new(_("Agregar imágenes a la serie"), parent, GTK_FILE_CHOOSER_ACTION_OPEN,
         GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL, GTK_STOCK_ADD, GTK_RESPONSE_ACCEPT, NULL);
     gtk_file_chooser_set_select_multiple(GTK_FILE_CHOOSER(fc), TRUE);
     GtkFileFilter *ff = gtk_file_filter_new();
@@ -293,6 +298,7 @@ static void add_files(GtkButton *b, gpointer d)
         for (GSList *l = files; l && !Q.cancel_flag; l = l->next, n++) {
             char msg[400];
             if (pm_series_add(&Q.s, l->data, msg, sizeof msg)) { if (!bad++) snprintf(first, sizeof first, "%s", msg); }
+            else added++;
             if (n % 10 == 0) {
                 gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(Q.progress), (double)n / tot);
                 gtk_progress_bar_set_text(GTK_PROGRESS_BAR(Q.progress), _("Leyendo cabeceras…"));
@@ -307,6 +313,7 @@ static void add_files(GtkButton *b, gpointer d)
         if (bad) pm_message(GTK_MESSAGE_WARNING, _("%d archivos no se pudieron agregar. El primero:\n%s"), bad, first);
     }
     gtk_widget_destroy(fc);
+    return added;
 }
 
 static void on_remove(GtkButton *b, gpointer d)
@@ -634,6 +641,8 @@ static void build(void)
 {
     Q.cur = -1;
     pm_series_init(&Q.s);
+    Q.s.site_lat = A.cfg.site_lat;   /* para la masa de aire si la cabecera no sirve */
+    Q.s.site_lon = A.cfg.site_lon;
     Q.win = gtk_window_new(GTK_WINDOW_TOPLEVEL);
     gtk_window_set_title(GTK_WINDOW(Q.win), _("Serie de imágenes — Photometria"));
     gtk_window_set_transient_for(GTK_WINDOW(Q.win), GTK_WINDOW(A.window));
@@ -779,3 +788,27 @@ void pm_series_add_paths(char **paths, int n, int analyze_now)
     refill();
     if (analyze_now) analyze(0);
 }
+
+/* ---------- la serie compartida (la usa la fotometría diferencial) ---------- */
+
+PmSeries *pm_series_shared(void)
+{
+    if (!Q.win) build();
+    return &Q.s;
+}
+
+void pm_series_shared_changed(void)
+{
+    if (!Q.win) return;
+    refill();
+    quality_plot();
+    gtk_widget_queue_draw(Q.preview);
+}
+
+int pm_series_shared_add_dialog(GtkWindow *parent)
+{
+    if (!Q.win) build();
+    return add_files_to(parent);
+}
+
+int pm_series_shared_busy(void) { return Q.busy; }

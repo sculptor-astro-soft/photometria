@@ -1,7 +1,7 @@
 # Photometria — documento de diseño y lineamientos
 
 *Sculptor Astro Soft · procesamiento y fotometría de imágenes astronómicas · GPL v3 o posterior*
-*Versión del documento: 0.6 (1-dic-2026). Repo: github.com/sculptor-astro-soft/photometria*
+*Versión del documento: 0.10 (3-dic-2026). Repo: github.com/sculptor-astro-soft/photometria*
 
 ---
 
@@ -498,6 +498,22 @@ Las operaciones de esta versión todavía no pasan por la tabla de operaciones (
 - `install` sin `-D` (GNU); el Makefile necesita GNU make en los BSD. Carpeta de datos: /proc/self/exe, /proc/curproc/exe, PHOTOMETRIA_DATA o DATADIR.
 - Revisión con clang -Wall -Wextra: sin avisos. Falta probar en una máquina i386 y en NetBSD reales.
 
+### Estado de la 0.10 (3-dic-2026): fotometría diferencial por lote
+
+- `core/diffphot.c`, `ui/diffphot.c` (Procesar → Fotometría diferencial, Ctrl+D). Usa la serie compartida con la ventana Serie (`pm_series_shared()`): cabeceras, transformaciones a la referencia, FWHM, fondo y masa de aire. Escala a cientos de cuadros: la ventana tiene un solo `PmImage` cargado (el mostrado) y medir lee cada cuadro una vez y lo libera.
+- Estrellas (hasta 32) en coordenadas de la referencia; la posición en cada cuadro es la transformación inversa, recentrada con `pm_centroid` dentro de máx(r_ap, búsqueda). Si falla o se va más lejos que la búsqueda: PERDIDA y se mide en la posición prevista. Correcciones manuales por cuadro y estrella (`ovx`, `ovy`). Banderas OK, SAT, LOST, EDGE, MANUAL.
+- Mediciones en una tabla cuadros × 32 de `PmDpMeas` (posición, flujo, error, cielo, pico: 25 bytes; 1000 cuadros ≈ 0,8 MB). Agregar una estrella deja pendiente solo esa columna: las curvas de las otras siguen; cambiar aperturas o realinear borra todo.
+- Curva: zp por cuadro = promedio pesado (1/σ²) de m_inst,c − m_ref,c sobre las comparaciones usables; m_ref,c = catálogo si todas lo tienen, si no la mediana de la serie, y entonces Δm = m_v − zp − M_ens con M_ens = −2,5 log Σ 10^(−0,4·m_ref,c). Así una comparación que falta en un cuadro no mueve la curva.
+- HJD con el Sol de baja precisión de Meeus (cap. 25), Δ = −(r/c)·(Ŝ·n̂); coincide con astropy en < 1 s. Coordenadas del campo de OBJCTRA/OBJCTDEC o RA/DEC de la referencia.
+- Vista: el cuadro se dibuja con la matriz de Cairo superficie → cuadro → referencia → pantalla (no se remuestrea a memoria), con estiramiento sqrt entre fondo − 2σ y fondo + Nσ. Aperturas medidas en trazo lleno, previstas en trazo cortado; problema = cruz roja.
+- Blink a 1×, 2×, 5× y 10× del intervalo de la ventana principal, solo por cuadros alineados y no excluidos.
+- La curva va en una **ventana aparte** («5. Curva de luz…», G; se abre al terminar de medir): la ventana principal queda para la imagen, las listas y mensajes cortos. Arriba la variable (estadística en el título: puntos, duración, amplitud entre los percentiles 2 y 98, error típico); abajo, a elección, chequeo, comparaciones (cada una con `pm_dp_curve`, que la saca de su propio ensamble, apiladas con un paso de máx(0,02, 6·rms mediano)), masa de aire, FWHM, fondo o transparencia. El `PmPlot` ganó modo interactivo (opcional, los demás gráficos no cambian): lectura del punto bajo el cursor, clic que elige el punto (identificador = cuadro), zoom de caja con ejes x enlazados, doble clic para ajustar, barras de error, cruces, punto destacado, título y nota, y `pm_plot_render` para componer el PNG de los dos gráficos.
+- **Períodos** (`core/period.c`, `ui/period.c`): Lomb-Scargle generalizado con media flotante y pesos 1/σ² (Zechmeister y Kürster 2009), FAP = 1 − [1 − (1 − p)^((N−3)/2)]^M con M ≈ (f_max − f_min)·T; PDM de Stellingwerf (1978) con 10 intervalos y 2 cubiertas; barrido de series de Fourier de orden m por mínimos cuadrados pesados (Harris et al. 1989), 1 − χ²/χ²₀. Grilla en frecuencia con paso 1/(N·T) (sobremuestreo N = 10, hasta 200 000 frecuencias, en tramos de 2000 con barra de progreso y Cancelar); P mín. por defecto máx(2·cadencia, 0,02 d), P máx. la duración (≤ 30 d). Los 12 mejores extremos locales se afinan con 400 pasos en ±1 paso de grilla. Clic en el gráfico: sube por la curva hasta el pico. Clic derecho (gráfico o lista): P, 2P o P/2 a la curva de luz, con T0 = máximo de brillo del ajuste de Fourier. Prueba sintética: 3 noches, P = 0,3127 d; LS, PDM (P o 2P) y Fourier al 0,5 %, afinado al 0,05 %, amplitudes del ajuste.
+- Curva en **fase**: x = frac((HJD − T0)/P), uno o dos ciclos; ajuste de Fourier (orden 0–8) superpuesto en fase o en tiempo, con amplitud pico a pico y rms; panel inferior «Residuos del ajuste». Comparaciones apiladas unidas con línea (en fase, puntos) y con el nombre a la derecha (`PmPlotSeries.tag`).
+- Sitio (latitud, longitud este) en la ventana: recalcula X de todos los cuadros con Hardie (1962) y se guarda en `[sitio]`.
+- Exportación CSV y AAVSO extendido (STD con catálogo en todas las comparaciones, ENSEMBLE; DIF con una sola comparación). Guardar y abrir `.pmdiff` (texto: `param`, `star V|C|K x y nombre`, `cat nombre mag`). Línea de comandos `--diferencial [--estrellas f.pmdiff] [--medir]`.
+- Validación: prueba sintética de 12 cuadros con nubes (error de la curva < 0,006 mag, chequeo plano, comparación que falta, escala de catálogo, HJD contra astropy, CSV, AAVSO, guardar y abrir); BQ Ind real (100 cuadros): 100/100 alineados, rms del chequeo 0,0042, el mismo Δm que el análisis independiente en Python.
+
 ## 14. Decisiones pendientes
 
 - Nombre del visor de campos tipo Aladin y de la app de astrometría (Astrographia es propuesta, no definitiva).
@@ -515,6 +531,9 @@ Las operaciones de esta versión todavía no pasan por la tabla de operaciones (
 - **Tabla de calidad por cuadro:** estrellas emparejadas, rms del alineado, FWHM (seeing a lo largo de la noche sin correr nada aparte), fondo, transparencia relativa y marcas para excluir los cuadros malos.
 
 ### 0.6 · Fotometría diferencial por lote
+
+*Hecho en la 0.10 (ver «Estado de la 0.10»), con una diferencia: en lugar de guardar recortes, cada cuadro se vuelve a leer al medir (un cuadro en memoria a la vez); cambiar aperturas obliga a medir de nuevo. Quedan pendientes los asteroides interpolados, la corrección de apertura, BJD_TDB y ALCDEF. La búsqueda de períodos (0.6 · Períodos y curvas de fase) ya está, salvo los desplazamientos de punto cero entre noches.*
+
 - **Objetos** definidos una vez sobre la referencia: variables o asteroides, estrellas de comparación (ensamble) y de chequeo. Un asteroide se marca en el primero y el último y se interpola por la hora (después, por efeméride).
 - **Recortes:** en la pasada de medición se guarda un recorte de unos 64×64 px de cada objeto en cada cuadro (200 × 10 × 16 KB ≈ 33 MB). Cambiar aperturas o comparaciones se recalcula al instante, sin releer los archivos.
 - **Apertura por cuadro:** k·FWHM del cuadro, con opciones 1.5, 2 y 3 FWHM o un valor fijo en píxeles. Las aperturas chicas dan mejor SNR en campos poblados.

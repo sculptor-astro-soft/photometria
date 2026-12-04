@@ -11,7 +11,7 @@
 #include "../core/stretch.h"
 #include "../core/calib.h"
 
-#define PM_VERSION "0.9.2"
+#define PM_VERSION "0.10"
 
 /* Telescopio, cámara y punto cero (ui/config.c). */
 typedef struct {
@@ -240,7 +240,20 @@ void   pm_help_refs(void);
 void   pm_config_save(void);
 int    pm_phot_cal_stars(const PmImage *img, double *xym, int max);
 void   pm_series_add_paths(char **paths, int n, int analyze_now);
+/* La serie de la ventana Serie, compartida con la fotometría diferencial. */
+#include "../core/series.h"
+PmSeries *pm_series_shared(void);
+void   pm_series_shared_changed(void);
+int    pm_series_shared_add_dialog(GtkWindow *parent);
+int    pm_series_shared_busy(void);
+void   pm_diffphot_window(void);
+void   pm_diffphot_cli(char **paths, int n, const char *stars, int measure);
 void   pm_phot_window(void);
+/* period.c: periodograma (Lomb-Scargle, PDM, Fourier). t en días (HJD). Al elegir un
+ * período se llama use(P, T0) con T0 = época del máximo de brillo del ajuste. */
+typedef void (*PmUsePeriod)(double P, double T0, void *data);
+void   pm_period_window(GtkWindow *parent, const char *name, const double *t, const double *y, const double *e, int n,
+                        PmUsePeriod use, void *data);
 
 /* cli.c */
 int    pm_cli_wants(int argc, char **argv);

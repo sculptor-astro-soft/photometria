@@ -9,6 +9,8 @@
 #include "../core/seeing.h"
 #include "../core/growth.h"
 #include "../core/series.h"
+#include "../core/diffphot.h"
+#include "../core/period.h"
 #include "../core/limmag.h"
 #include "../core/stdcal.h"
 #include "../core/airmass.h"
@@ -650,6 +652,96 @@ static void test_growth(void)
     pm_image_free(img);
 }
 
+static void test_diffphot(void)
+{
+    /* 12 cuadros con deriva y algo de rotación; una variable senoidal de
+     * 0.25 mag, tres comparaciones, un chequeo y nubes en un cuadro. */
+    const int W = 400, H = 300, N = 12;
+    double xs[40], ys[40], fl[40];
+    uint64_t keep = rng;
+    for (int k = 0; k < 40; k++) { xs[k] = 20 + (W - 40) * urand(); ys[k] = 20 + (H - 40) * urand(); fl[k] = 3000 * pow(10, urand()); }
+    rng = keep;
+    const double px[5] = { 120.3, 250.6, 300.2, 80.7, 200.4 }, py[5] = { 100.2, 80.5, 200.8, 220.3, 150.6 };
+    const double pf[5] = { 200000, 150000, 250000, 180000, 120000 };   /* brillantes: el ruido no tapa la prueba */
+    uint64_t rng0 = rng;
+    double truth[N];
+    PmSeries s;
+    pm_series_init(&s);
+    char name[64], msg[300];
+    for (int i = 0; i < N; i++) {
+        truth[i] = 0.25 * sin(2 * M_PI * i / N);
+        PmImage *img = pm_image_new(W, H, 1);
+        for (int q = 0; q < W * H; q++) img->data[q] = 50 + 5 * gauss();
+        double th = 0.1 * i * M_PI / 180, c = cos(th), sn = sin(th), dx = 1.7 * i, dy = 0.9 * i;
+        double trans = i == 6 ? 0.6 : 1.0;
+#define TX(X, Y) (200 + c * ((X) - 200) - sn * ((Y) - 150) + dx)
+#define TY(X, Y) (150 + sn * ((X) - 200) + c * ((Y) - 150) + dy)
+        for (int k = 0; k < 40; k++) add_gauss_star(img, TX(xs[k], ys[k]), TY(xs[k], ys[k]), fl[k] * trans, 1.4);
+        for (int k = 0; k < 5; k++) {
+            double f = pf[k] * trans * (k == 0 ? pow(10, -0.4 * truth[i]) : 1);
+            add_gauss_star(img, TX(px[k], py[k]), TY(px[k], py[k]), f, 1.4);
+        }
+#undef TX
+#undef TY
+        char date[40];
+        snprintf(date, sizeof date, "2026-12-01T02:%02d:00", i * 4);
+        pm_header_set_str(img->hdr, "DATE-OBS", date, NULL);
+        pm_header_set_double(img->hdr, "EXPTIME", 20, NULL);
+        pm_header_set_double(img->hdr, "EGAIN", 2, NULL);
+        snprintf(name, sizeof name, "dp_%02d.fits", i);
+        pm_fits_write(tmp(name), img, -32, msg, sizeof msg);
+        pm_image_free(img);
+        pm_series_add(&s, tmp(name), msg, sizeof msg);
+    }
+    pm_series_sort(&s);
+    s.ref = 0;
+    CHECK(pm_series_analyze(&s, NULL, NULL, 0, NULL, NULL, msg, sizeof msg) == 0, "diferencial: serie alineada (%s)", msg);
+    PmDiffPhot d;
+    pm_dp_init(&d);
+    pm_dp_resize(&d, s.n);
+    int v = pm_dp_add_star(&d, PM_DP_VAR, px[0] + 0.4, py[0] - 0.3);   /* un clic algo corrido: se recentra */
+    for (int k = 1; k <= 3; k++) pm_dp_add_star(&d, PM_DP_COMP, px[k], py[k]);
+    int kc = pm_dp_add_star(&d, PM_DP_CHECK, px[4], py[4]);
+    CHECK(!strcmp(d.st[v].name, "V1") && !strcmp(d.st[1].name, "C1") && !strcmp(d.st[kc].name, "K1"), "nombres V1, C1, K1");
+    int nm = pm_dp_measure_all(&d, &s, NULL, NULL, 0, NULL, NULL, msg, sizeof msg);
+    CHECK(nm == N, "diferencial: %d cuadros medidos (cada uno leído una vez)", nm);
+    double mag[N], err[N], mk[N], ek[N];
+    int nc[N];
+    pm_dp_curve(&d, &s, v, mag, err, nc);
+    pm_dp_curve(&d, &s, kc, mk, ek, NULL);
+    double off = mag[0] - truth[0], worst = 0, kmean = 0, kdev = 0;
+    for (int i = 0; i < N; i++) { double e = fabs(mag[i] - truth[i] - off); if (e > worst) worst = e; kmean += mk[i] / N; }
+    for (int i = 0; i < N; i++) kdev = fmax(kdev, fabs(mk[i] - kmean));
+    CHECK(worst < 0.006, "diferencial: la curva sigue a la variable (error máximo %.4f mag, nubes incluidas)", worst);
+    CHECK(kdev < 0.006, "diferencial: el chequeo queda plano (desvío máximo %.4f mag)", kdev);
+    CHECK(fabs(off - (-2.5 * log10(200000.0 / (150000 + 250000 + 180000)))) < 0.01, "diferencial: Δm respecto del ensamble (%.3f)", off);
+    CHECK(nc[3] == 3 && err[3] > 0 && err[3] < 0.01, "diferencial: 3 comparaciones, error %.4f", err[3]);
+    /* Una comparación tapada en un cuadro: la curva no se corre. */
+    pm_dp_meas(&d, 4, 2)->flags = 0;
+    double mag2[N], err2[N];
+    pm_dp_curve(&d, &s, v, mag2, err2, nc);
+    CHECK(nc[4] == 2 && fabs(mag2[4] - mag[4]) < 0.004, "diferencial: sin una comparación en un cuadro se usan las otras (%.4f)", mag2[4] - mag[4]);
+    /* Con magnitudes de catálogo: en la escala del catálogo. */
+    for (int k = 1; k <= 3; k++) d.st[k].cat = 12 - 2.5 * log10(pf[k] / 100000);
+    pm_dp_curve(&d, &s, v, mag, err, NULL);
+    CHECK(fabs(mag[0] - (12 - 2.5 * log10(200000.0 / 100000))) < 0.01, "diferencial: con catálogo V1 = %.3f", mag[0]);
+    /* HJD (BQ Ind, comparado con astropy: +0.004123 d). */
+    double hc = pm_helio_correction(2456888.518108, 313.890, -56.742);
+    CHECK(fabs(hc - 0.004123) < 2e-5, "corrección heliocéntrica %.6f d", hc);
+    CHECK(pm_dp_export_csv(&d, &s, 313.89, -56.74, tmp("dp.csv")) == 0, "exportar CSV");
+    CHECK(pm_dp_export_aavso(&d, &s, v, "XYZ", "TEST VAR", "CV", 313.89, -56.74, tmp("dp_aavso.txt"), msg, sizeof msg) == 0,
+          "exportar AAVSO (%s)", msg);
+    CHECK(pm_dp_save(&d, tmp("dp.pmdiff")) == 0, "guardar las estrellas");
+    PmDiffPhot d2;
+    pm_dp_init(&d2);
+    CHECK(pm_dp_load(&d2, tmp("dp.pmdiff"), msg, sizeof msg) == 0 && d2.nst == 5 && fabs(d2.st[0].x - d.st[0].x) < 1e-3 &&
+          fabs(d2.st[1].cat - d.st[1].cat) < 1e-3 && d2.st[4].role == PM_DP_CHECK, "abrir las estrellas");
+    pm_dp_free(&d2);
+    pm_dp_free(&d);
+    pm_series_free(&s);
+    rng = rng0;   /* que las pruebas siguientes vean los mismos números de siempre */
+}
+
 static void test_series(void)
 {
     /* 8 cuadros: deriva y rotación, uno con nubes (flujo × 0.5). */
@@ -1133,6 +1225,64 @@ static void test_contour_comet_deconv(void)
     pm_image_free(db);
 }
 
+
+static void test_period(void)
+{
+    /* Variable de P = 0.3127 d con armónico, 3 noches de 5 h, ruido 0.01 mag. */
+    const double P = 0.3127;
+    double t[300], y[300], e[300];
+    int n = 0;
+    for (int night = 0; night < 3; night++)
+        for (int k = 0; k < 100; k++) {
+            double tt = 2460000.6 + night * 1.0 + 0.003 * k;
+            double ph = 2 * M_PI * (tt - 2460000.0) / P;
+            t[n] = tt;
+            y[n] = 0.15 * sin(ph) + 0.05 * sin(2 * ph + 1) + 0.01 * gauss();
+            e[n] = 0.01;
+            n++;
+        }
+    double span = t[n - 1] - t[0];
+    int nf = pm_period_grid(0.05, 2.0, span, 10, NULL, 1000000);
+    CHECK(nf > 100, "grilla de frecuencias: %d", nf);
+    double *f = malloc(sizeof(double) * (size_t)nf), *pw = malloc(sizeof(double) * (size_t)nf);
+    pm_period_grid(0.05, 2.0, span, 10, f, nf);
+    int idx[5];
+    CHECK(pm_lomb_scargle(t, y, e, n, f, nf, pw) == 0, "Lomb-Scargle corre");
+    pm_period_peaks(pw, nf, 1, 3, 5, idx);
+    {
+        /* Con una grilla gruesa (sobremuestreo 1) el afinado tiene que llegar a 0.05 %. */
+        int nc = pm_period_grid(0.05, 2.0, span, 1, NULL, 1000000);
+        double *fc = malloc(sizeof(double) * (size_t)nc), *pc = malloc(sizeof(double) * (size_t)nc);
+        pm_period_grid(0.05, 2.0, span, 1, fc, nc);
+        pm_lomb_scargle(t, y, e, n, fc, nc, pc);
+        int b;
+        pm_period_peaks(pc, nc, 1, 1, 1, &b);
+        double v, fr = pm_period_refine(PM_PER_LS, t, y, e, n, fc[b], fc[1] - fc[0], 2, &v);
+        CHECK(fabs(1 / fr - P) / P < 5e-4, "afinado: %.6f (grueso %.6f)", 1 / fr, 1 / fc[b]);
+        free(fc); free(pc);
+    }
+    CHECK(fabs(1 / f[idx[0]] - P) / P < 0.005, "LS: período %.5f (esperado %.4f)", 1 / f[idx[0]], P);
+    CHECK(pw[idx[0]] > 0.8, "LS: potencia %.3f", pw[idx[0]]);
+    double fap = pm_ls_fap(pw[idx[0]], n, (f[nf - 1] - f[0]) * span);
+    CHECK(fap < 1e-10, "LS: FAP %.3g", fap);
+    CHECK(pm_pdm(t, y, n, f, nf, 10, pw) == 0, "PDM corre");
+    pm_period_peaks(pw, nf, 0, 3, 5, idx);
+    double pp = 1 / f[idx[0]];
+    /* PDM puede elegir 2P; aceptar P o 2P */
+    CHECK(fabs(pp - P) / P < 0.005 || fabs(pp - 2 * P) / (2 * P) < 0.005, "PDM: período %.5f", pp);
+    CHECK(pw[idx[0]] < 0.2, "PDM: θ %.3f", pw[idx[0]]);
+    CHECK(pm_fourier_scan(t, y, e, n, f, nf, 2, pw) == 0, "Fourier corre");
+    pm_period_peaks(pw, nf, 1, 3, 5, idx);
+    CHECK(fabs(1 / f[idx[0]] - P) / P < 0.005, "Fourier: período %.5f", 1 / f[idx[0]]);
+    double c[2 * PM_FOURIER_MAX + 1], rms;
+    CHECK(pm_fourier_fit(t, y, e, n, 1 / P, 2, 2460000.0, c, &rms) == 0, "ajuste de Fourier");
+    CHECK(fabs(hypot(c[1], c[2]) - 0.15) < 0.005 && fabs(hypot(c[3], c[4]) - 0.05) < 0.005, "amplitudes %.4f %.4f", hypot(c[1], c[2]), hypot(c[3], c[4]));
+    CHECK(rms < 0.012, "rms del ajuste %.4f", rms);
+    CHECK(fabs(pm_phase(2460000.0 + 2.5 * P, P, 2460000.0) - 0.5) < 1e-9, "fase");
+    CHECK(pm_phase(2460000.0 - 0.25 * P, P, 2460000.0) > 0.74, "fase de un tiempo anterior a la época");
+    free(f); free(pw);
+}
+
 int main(void)
 {
     snprintf(tmpdir, sizeof tmpdir, "/tmp/pm_test_%ld", (long)getpid());
@@ -1150,6 +1300,8 @@ int main(void)
     test_seeing();
     test_growth();
     test_series();
+    test_diffphot();
+    test_period();
     test_limmag();
     test_stdcal();
     test_platesolve();

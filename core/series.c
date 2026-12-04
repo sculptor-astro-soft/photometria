@@ -8,6 +8,7 @@
 #include "stats.h"
 #include "stretch.h"
 #include "gettext.h"
+#include "airmass.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -18,6 +19,7 @@ void pm_series_init(PmSeries *s)
 {
     memset(s, 0, sizeof *s);
     s->ref = -1;
+    s->site_lat = s->site_lon = NAN;
 }
 
 static void frame_free(PmFrame *f)
@@ -31,7 +33,9 @@ void pm_series_free(PmSeries *s)
 {
     for (int i = 0; i < s->n; i++) frame_free(&s->f[i]);
     free(s->f);
+    double la = s->site_lat, lo = s->site_lon;   /* el sitio sobrevive a vaciar la serie */
     pm_series_init(s);
+    s->site_lat = la; s->site_lon = lo;
 }
 
 int pm_series_add(PmSeries *s, const char *path, char *msg, size_t len)
@@ -60,8 +64,17 @@ int pm_series_add(PmSeries *s, const char *path, char *msg, size_t len)
     f->jd = pm_header_jd_mid(h, 0);
     f->exptime = NAN;
     if (!pm_header_get_double(h, "EXPTIME", &f->exptime)) pm_header_get_double(h, "EXPOSURE", &f->exptime);
-    f->airmass = NAN;
-    pm_header_get_double(h, "AIRMASS", &f->airmass);
+    /* AIRMASS de la cabecera salvo que el sitio venga en 0,0 (ver airmass.h). */
+    f->airmass = pm_airmass_for(h, f->jd, s->site_lat, s->site_lon, NULL);
+    f->ra = f->dec = NAN;
+    {
+        char t[80];
+        double v;
+        if (pm_header_get_str(h, "OBJCTRA", t, sizeof t) && pm_parse_angle(t, &v, NULL)) f->ra = v * 15;
+        else if (pm_header_get_double(h, "RA", &v)) f->ra = v;
+        if (pm_header_get_str(h, "OBJCTDEC", t, sizeof t) && pm_parse_angle(t, &v, NULL)) f->dec = v;
+        else if (pm_header_get_double(h, "DEC", &v)) f->dec = v;
+    }
     pm_header_get_str(h, "FILTER", f->filter, sizeof f->filter);
     pm_header_get_str(h, "DATE-OBS", f->date, sizeof f->date);
     f->fwhm = f->bg = f->bg_sigma = f->transp = f->rms = NAN;
