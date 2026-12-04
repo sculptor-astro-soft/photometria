@@ -40,6 +40,7 @@ static struct {
     int next, cur_visible;
     double cur_off;
     double xbase;                  /* origen del eje x en HJD con varias noches */
+    double auto_t0;                /* época por defecto (el primer dato) si el campo T0 está vacío */
     int multi;                     /* hay otras noches a la vista */
     GtkWidget *ntv, *autozero;
     /* Asteroide: geometría de esta noche, tiempo de luz y magnitudes reducidas. */
@@ -603,6 +604,14 @@ static double cur_t0(void)
     return end != t ? v : NAN;
 }
 
+/* La época que usan a la vez los puntos y el ajuste: la del campo o, si está
+ * vacío, el primer dato a la vista. */
+static double eff_t0(void)
+{
+    double T0 = cur_t0();
+    return isfinite(T0) ? T0 : (isfinite(D.auto_t0) ? D.auto_t0 : 0);
+}
+
 static int phase_mode(void) { return xmode() == 4 && isfinite(cur_period()); }
 
 /* Abscisa del cuadro i: 0 hora UT (h desde la 0 h UT de la noche), 1 HJD − día, 2 JD − día, 3 número de cuadro, 4 fase. */
@@ -611,7 +620,7 @@ static double tx(int i, double jd0)
     PmSeries *s = S();
     int mode = xmode();
     if (mode == 4) {
-        double P = cur_period(), T0 = cur_t0(), h = hjd_of(i);
+        double P = cur_period(), T0 = eff_t0(), h = hjd_of(i);
         if (isfinite(P) && isfinite(h)) return pm_phase(h, P, isfinite(T0) ? T0 : 0);
         mode = 0;
     }
@@ -775,6 +784,13 @@ static void update_curve(void)
         for (int j = 0; j < D.next; j++) if (D.ext[j].visible) for (int k = 0; k < D.ext[j].c.n; k++) mn = fmin(mn, ext_t(j, k));
         D.xbase = isfinite(mn) ? floor(mn) : 0;
     }
+    {
+        /* Época por defecto: el primer dato a la vista (la misma para los puntos y el ajuste). */
+        double mn = INFINITY;
+        for (int i = 0; i < n; i++) { double h = hjd_of(i); if (isfinite(h)) mn = fmin(mn, h); }
+        for (int j = 0; j < D.next; j++) if (D.ext[j].visible) for (int k = 0; k < D.ext[j].c.n; k++) mn = fmin(mn, ext_t(j, k));
+        D.auto_t0 = isfinite(mn) ? mn : NAN;
+    }
     for (int i = 0; i < n; i++) D.cx_cache[i] = tx(i, jd0);
     int mode = xmode();
     char xl[64];
@@ -800,7 +816,7 @@ static void update_curve(void)
     int fm = D.forder ? gtk_spin_button_get_value_as_int(GTK_SPIN_BUTTON(D.forder)) : 0, have_fit = 0;
     int autoz = D.autozero && gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(D.autozero)) && gnn > 1;
     if (isfinite(P) && fm > 0 && gcount >= 2 * fm + 1 + gnn) {
-        fT0 = isfinite(cur_t0()) ? cur_t0() : gt[0];
+        fT0 = eff_t0();
         double off[PM_NIGHTS_MAX] = { 0 };
         if (autoz) {
             if (pm_fourier_fit_nights(gt, gy, ge, gn, gnn, gcount, 1 / P, fm, fT0, fc, off, &frms) == 0) {
@@ -887,7 +903,7 @@ static void update_curve(void)
             double *ox = g_new(double, c->n), *oy = g_new(double, c->n), *oe = g_new(double, c->n);
             int *oid = g_new(int, c->n);
             for (int k = 0; k < c->n; k++) {
-                ox[k] = fold ? pm_phase(ext_t(j, k), P, isfinite(cur_t0()) ? cur_t0() : 0) : ext_t(j, k) - D.xbase;
+                ox[k] = fold ? pm_phase(ext_t(j, k), P, eff_t0()) : ext_t(j, k) - D.xbase;
                 oy[k] = ext_y(j, k) - D.ext[j].off;
                 oe[k] = c->e[k];
                 oid[k] = -1 - ((j << 20) | k);
