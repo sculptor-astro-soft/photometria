@@ -554,3 +554,96 @@ int pm_fits_write(const char *path, const PmImage *img, int bitpix, char *msg, s
     free(tmp);
     return PM_OK;
 }
+
+static int copy_bytes(FILE *in, FILE *out, uint64_t n)
+{
+    char buf[65536];
+    while (n > 0) {
+        size_t k = n > sizeof buf ? sizeof buf : (size_t)n;
+        if (fread(buf, 1, k, in) != k || fwrite(buf, 1, k, out) != k) return -1;
+        n -= k;
+    }
+    return 0;
+}
+
+int pm_fits_update_header(const char *path, const char *const *drop, const PmHeader *add, char *msg, size_t msglen)
+{
+    if (msg && msglen) msg[0] = '\0';
+    uint64_t fsize;
+    FILE *f = open_sized(path, &fsize, msg, msglen);
+    if (!f) return PM_ERR_IO;
+    /* the image HDU: where its header starts and where its data start */
+    Hdu u;
+    uint64_t hstart = 0;
+    int found = 0;
+    for (int i = 0; i < MAX_HDUS; i++) {
+        hstart = (uint64_t)ftello(f);
+        int r = read_hdu_header(f, fsize, &u, 0, msg, msglen);
+        if (r <= 0) break;
+        if (is_image_hdu(&u)) { found = 1; break; }
+        uint64_t next = u.data_offset + padded(u.data_bytes);
+        if (next >= fsize || fseeko(f, (off_t)next, SEEK_SET) != 0) break;
+    }
+    if (!found) { fclose(f); if (msg && !msg[0]) msgf(msg, msglen, _("el archivo no tiene una imagen de 2 ejes%s"), ""); return PM_ERR_NOIMG; }
+    uint64_t hlen = u.data_offset - hstart;
+    char *old = malloc(hlen ? hlen : 1);
+    if (!old || fseeko(f, (off_t)hstart, SEEK_SET) != 0 || fread(old, 1, hlen, f) != hlen) {
+        free(old); fclose(f); msgf(msg, msglen, _("no se pudo leer: %s"), strerror(errno)); return PM_ERR_IO;
+    }
+    size_t tlen = strlen(path) + 16;
+    char *tmp = malloc(tlen);
+    if (!tmp) { free(old); fclose(f); return PM_ERR_MEM; }
+    snprintf(tmp, tlen, "%s.tmp%ld", path, (long)getpid());
+    FILE *o = fopen(tmp, "wb");
+    if (!o) { msgf(msg, msglen, _("no se pudo escribir: %s"), strerror(errno)); free(tmp); free(old); fclose(f); return PM_ERR_IO; }
+    struct stat st;
+    if (stat(path, &st) == 0) fchmod(fileno(o), st.st_mode & 07777);   /* the same permissions */
+    int bad = 0;
+    /* what comes before the HDU, as it was */
+    if (fseeko(f, 0, SEEK_SET) != 0 || copy_bytes(f, o, hstart)) bad = 1;
+    /* the cards: the old ones but those dropped and END, then the new ones, END and blanks */
+    long ncards = 0;
+    for (uint64_t k = 0; !bad && k + 80 <= hlen; k += 80) {
+        const char *c = old + k;
+        char key[9];
+        memcpy(key, c, 8); key[8] = '\0';
+        for (int j = 7; j >= 0 && key[j] == ' '; j--) key[j] = '\0';
+        if (!strcmp(key, "END")) break;
+        int skip = 0;
+        if (c[8] == '=')
+            for (int j = 0; drop && drop[j]; j++) {
+                size_t l = strlen(drop[j]);
+                if (l && drop[j][l - 1] == '*' ? !strncmp(key, drop[j], l - 1) : !strcmp(key, drop[j])) { skip = 1; break; }
+            }
+        if (skip) continue;
+        if (fwrite(c, 1, 80, o) != 80) bad = 1;
+        ncards++;
+    }
+    for (int k = 0; !bad && add && k < add->n; k++) {
+        char c[81];
+        snprintf(c, sizeof c, "%-80s", add->cards[k].card);
+        if (fwrite(c, 1, 80, o) != 80) bad = 1;
+        ncards++;
+    }
+    if (!bad) {
+        char c[81];
+        snprintf(c, sizeof c, "%-80s", "END");
+        if (fwrite(c, 1, 80, o) != 80) bad = 1;
+        ncards++;
+        for (; !bad && ncards % 36; ncards++) if (fwrite("                                                                                ", 1, 80, o) != 80) bad = 1;
+    }
+    /* the data and whatever follows, byte for byte */
+    if (!bad && (fseeko(f, (off_t)u.data_offset, SEEK_SET) != 0 || copy_bytes(f, o, fsize - u.data_offset))) bad = 1;
+    fclose(f);
+    free(old);
+    if (fflush(o) != 0 || fsync(fileno(o)) != 0) bad = 1;
+    if (fclose(o) != 0) bad = 1;
+    if (bad || rename(tmp, path) != 0) {
+        msgf(msg, msglen, _("no se pudo escribir: %s"), strerror(errno));
+        unlink(tmp);
+        free(tmp);
+        return PM_ERR_IO;
+    }
+    free(tmp);
+    return PM_OK;
+}

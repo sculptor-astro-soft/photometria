@@ -10,7 +10,7 @@ o BSD que tenga GTK 2.24. El núcleo (lectura FITS, estadística, fotometría) n
 
 ![Photometria 0.1](docs/captura.png)
 
-## Qué hace (versión 0.10)
+## Qué hace (versión 0.11)
 
 - **Abre FITS** de cualquier BITPIX (8, 16, 32, 64, −32, −64), con BZERO, BSCALE y BLANK. También abre FITS en color
   (NAXIS3 = 3) y **BMP** de 8, 24 y 32 bits, para secuencias planetarias. Un archivo truncado se lee igual: lo que
@@ -48,6 +48,31 @@ o BSD que tenga GTK 2.24. El núcleo (lectura FITS, estadística, fotometría) n
   `~/.local/share/photometria/logs/AAAA-MM-DD.log`.
 - **Visión nocturna** (N o F12): rojo sobre negro en toda la ventana, incluida la imagen.
 - **Tema clásico Unix**, opcional.
+
+### Nuevo en la 0.11: saneamiento de las cabeceras FITS
+
+**Analizar → Sanear las cabeceras FITS…** revisa las cabeceras de las imágenes abiertas (las que vienen de un
+archivo) y de los cuadros de la serie, y propone qué agregar, qué corregir y qué revisar a mano. Es el mismo núcleo
+que Astrographia 0.9 (`core/ag/hdrfix.c`):
+
+- **Fecha y hora**: DATE-OBS en la forma de la norma (desde `DD/MM/AA`, la fecha sola más TIME-OBS o UT, DATE-BEG,
+  DATE-AVG, MJD-OBS o JD), y UT, JD, MJD-OBS, DATE-AVG y TIMESYS a partir de ella; EXPTIME desde EXPOSURE o ITIME.
+- **Sitio** (SITELAT, SITELONG, SITEELEV) desde OBSGEO, LAT-OBS/LONG-OBS o la configuración; si MaxIm lo dejó en 0,
+  se corrige también AIRMASS.
+- **Coordenadas**: OBJCTRA/OBJCTDEC y RA/DEC en grados, una desde la otra o desde el centro del WCS.
+- Con hora, sitio y coordenadas: **AIRMASS**, OBJCTALT, OBJCTAZ, OBJCTHA, LST y **JD-HELIO**, a mitad de la
+  exposición (comparados con astropy: 0.01° en altura, 0.05 s en el JD heliocéntrico). Para las curvas de luz esto
+  deja la masa de aire y la hora heliocéntrica en cada cuadro, para cualquier otro programa.
+- **Cámara y telescopio**: XBINNING, XPIXSZ, EGAIN, CCD-TEMP, FOCALLEN, APTDIA, INSTRUME, FILTER, IMAGETYP desde sus
+  otros nombres o desde Telescopio, cámara y escala; OBSERVER desde la configuración.
+- **Avisos** que no se arreglan solos: campo bajo el horizonte (hora local en vez de UT), AIRMASS que no coincide,
+  GAIN que es un ajuste de la cámara y no e⁻/ADU, palabras repetidas, fechas imposibles, OBJECT vacío.
+
+Los cambios se tildan por palabra clave (todas las imágenes juntas) o imagen por imagen. **Solo se reescribe la
+cabecera del archivo** (los píxeles, BITPIX y BZERO quedan iguales byte por byte, por un temporal); cada palabra lleva
+`[Photometria]` al final del comentario y una línea `HISTORY Photometria 0.11 <fecha>: AIRMASS added from …`.
+Opcionalmente guarda una copia `.bak`. La imagen abierta y la serie quedan al día. También por línea de comandos:
+`photometria --fix-header [--apply] [--backup] *.fits`.
 
 ### Nuevo en la 0.10: fotometría diferencial por lote
 
@@ -410,6 +435,8 @@ photometria --phot imagen.fits 512.3 400.8 --ap 6 --in 10 --out 16
 photometria --export imagen.fits vista.png --preset auto --curve asinh
 photometria --tofits jupiter_0001.bmp jupiter_0001.fits
 photometria --diferencial --estrellas campo.pmdiff --medir *.fits   # fotometría diferencial por lote
+photometria --fix-header *.fits                   # lo que se puede completar o corregir en las cabeceras
+photometria --fix-header --apply --backup *.fits  # y lo escribe (solo la cabecera), con copia .bak
 ```
 
 Las coordenadas siguen la convención FITS: el centro del primer píxel es (1, 1), igual que en DS9, IRAF y MaxIm.
@@ -457,6 +484,8 @@ lo siguiente:
 También se prueban:
 
 - los filtros, por conservación del flujo y con resultados conocidos;
+- el saneamiento de cabeceras: una fecha vieja con TIME-OBS y EXPOSURE entre comillas se corrige, la masa de aire
+  sale bien, la cabecera reescrita deja los píxeles y BITPIX iguales, y una segunda pasada no propone nada;
 - el ajuste de Moffat, con error de FWHM menor al 2 % y β recuperado;
 - el alineado por triángulos sobre un campo girado 1,7° y desplazado, con error menor a 0,05 px;
 - la combinación;

@@ -3,3 +3,5 @@ copiado sin cambios: catalog, plate, wcs y match (commit 1028d29, 0.4).
 fits.h y detect.h son adaptadores para Photometria. Cuando el núcleo común
 pase a su propio repositorio (sculptor-astro-core), esta carpeta se reemplaza
 por ese subárbol. Arreglos: hacerlos en Astrographia y volver a copiar.
+hdrfix (saneamiento de cabeceras, Astrographia 0.9) también: solo cambia la línea
+del #include de gettext.h, que acá está un nivel más arriba.

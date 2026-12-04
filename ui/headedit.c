@@ -7,11 +7,14 @@
 #include "app.h"
 #include "../core/load.h"
 #include "i18n.h"
+#include "hdrfixui.h"
+#include "../core/fits.h"
 
 #include <ctype.h>
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 enum { C_KEY, C_VAL, C_COM, C_STR, C_N };
 
@@ -229,4 +232,125 @@ GtkWidget *pm_headedit_new(void)
     gtk_box_set_spacing(GTK_BOX(bb), 2);
     set_dirty(0);
     return vb;
+}
+
+/* ------------------------------------------------------------------ saneamiento de cabeceras */
+
+void pm_hdrfix_config(HfConfig *h)
+{
+    hf_config_init(h);
+    if (isfinite(A.cfg.site_lat) && isfinite(A.cfg.site_lon)) { h->lat = A.cfg.site_lat; h->lon = A.cfg.site_lon; }
+    snprintf(h->observer, sizeof h->observer, "%.71s", A.cfg.obs_name);
+    h->focal_mm = A.cfg.focal_mm;
+    h->aperture_mm = A.cfg.aperture_mm;
+    h->pixel_um = A.cfg.pixel_um > 0 ? A.cfg.pixel_um * (A.cfg.binning > 0 ? A.cfg.binning : 1) : 0;
+    h->gain = A.cfg.gain;
+    snprintf(h->software, sizeof h->software, "Photometria %s", PM_VERSION);
+}
+
+/* Escribe en el archivo (solo la cabecera) las entradas tildadas, con sus HISTORY. 0 si salió bien. */
+int pm_hdrfix_write(const char *path, const HfList *l, const char *software, char *err, size_t errlen)
+{
+    const char *keys[128];
+    if (hf_keys(l->it, l->n, keys, 128) == 0) return 0;
+    if (access(path, W_OK)) { snprintf(err, errlen, "%s", _("el archivo es de solo lectura: no se toca")); return 1; }
+    PmHeader *add = pm_header_new();
+    for (int j = 0; j < l->n; j++) {
+        const HfItem *it = &l->it[j];
+        if (it->kind == HF_NOTE || !it->on || !it->key[0]) continue;
+        char card[81];
+        hf_card(it, software, card);
+        pm_header_append_card(add, card);
+    }
+    for (int j = 0; j < l->n; j++) {
+        const HfItem *it = &l->it[j];
+        if (it->kind == HF_NOTE || !it->on || !it->key[0]) continue;
+        char hist[200];
+        hf_history(it, software, hist, sizeof hist);
+        hf_add_history(add, hist);
+    }
+    int r = pm_fits_update_header(path, keys, add, err, errlen) != PM_OK;
+    pm_header_free(add);
+    return r;
+}
+
+typedef struct {
+    char     *path, *name;
+    PmHeader *hdr;          /* de la imagen abierta, o leída del archivo */
+    int       own;          /* hdr leída acá (se libera) */
+    PmDoc    *doc;          /* abierta en la mesa */
+    int       series;       /* índice en la serie, o -1 */
+    int       w, h;
+} HfImg;
+
+/* Las imágenes abiertas que vienen de un archivo y los cuadros de la serie, sin repetir. */
+void pm_hdrfix_window(void)
+{
+    GArray *v = g_array_new(FALSE, TRUE, sizeof(HfImg));
+    for (GList *l = A.docs; l; l = l->next) {
+        PmDoc *d = l->data;
+        if (!d->img->path) continue;
+        HfImg x = { g_strdup(d->img->path), g_strdup(pm_image_name(d->img)), d->img->hdr, 0, d, -1, d->img->w, d->img->h };
+        g_array_append_val(v, x);
+    }
+    PmSeries *s = pm_series_shared();
+    for (int i = 0; s && i < s->n; i++) {
+        int dup = 0;
+        for (guint k = 0; k < v->len; k++) if (!strcmp(g_array_index(v, HfImg, k).path, s->f[i].path)) { g_array_index(v, HfImg, k).series = i; dup = 1; }
+        if (dup) continue;
+        PmHeader *h = NULL;
+        int w, hh, nc;
+        char m[256];
+        if (pm_fits_read_header(s->f[i].path, &h, &w, &hh, &nc, m, sizeof m) != PM_OK) continue;
+        HfImg x = { g_strdup(s->f[i].path), g_strdup(s->f[i].name), h, 1, NULL, i, w, hh };
+        g_array_append_val(v, x);
+    }
+    int n = (int)v->len;
+    if (!n) {
+        pm_message(GTK_MESSAGE_INFO, "%s", _("No hay imágenes abiertas desde un archivo ni una serie: la cabecera se sanea en el archivo FITS."));
+        g_array_free(v, TRUE);
+        return;
+    }
+    HfConfig hc;
+    pm_hdrfix_config(&hc);
+    HfList *L = g_new0(HfList, n);
+    char **names = g_new0(char *, n);
+    for (int i = 0; i < n; i++) {
+        HfImg *x = &g_array_index(v, HfImg, i);
+        hf_analyze(x->hdr, x->w, x->h, &hc, &L[i]);
+        names[i] = x->name;
+    }
+    static int backup = 0;
+    if (hdrfix_dialog(GTK_WINDOW(A.window), n, names, L, &backup)) {
+        GString *errs = g_string_new(NULL);
+        int series_changed = 0;
+        for (int i = 0; i < n; i++) {
+            HfImg *x = &g_array_index(v, HfImg, i);
+            const char *keys[128];
+            if (hf_keys(L[i].it, L[i].n, keys, 128) == 0) continue;
+            char err[400];
+            if (backup && hdrfix_backup(x->path, err, sizeof err)) { g_string_append_printf(errs, "%s: %s\n", x->name, err); continue; }
+            if (pm_hdrfix_write(x->path, &L[i], hc.software, err, sizeof err))
+                g_string_append_printf(errs, "%s: %s\n", x->name, err);
+            else {
+                if (x->doc) hf_apply(x->doc->img->hdr, L[i].it, L[i].n, hc.software);   /* la abierta queda igual que el archivo */
+                if (x->series >= 0) { pm_series_reread(s, x->series); series_changed = 1; }
+            }
+        }
+        char t[200];
+        hdrfix_summary(n, L, t, sizeof t);
+        if (errs->len) pm_message(GTK_MESSAGE_ERROR, _("No se pudieron escribir algunas cabeceras:\n%s"), errs->str);
+        else pm_status(0, "%s", t);
+        g_string_free(errs, TRUE);
+        if (series_changed) pm_series_shared_changed();
+        if (E.win) pm_headedit_load(E.win);
+    }
+    for (int i = 0; i < n; i++) {
+        HfImg *x = &g_array_index(v, HfImg, i);
+        hf_list_free(&L[i]);
+        if (x->own) pm_header_free(x->hdr);
+        g_free(x->path); g_free(x->name);
+    }
+    g_free(L); g_free(names);
+    g_array_free(v, TRUE);
 }

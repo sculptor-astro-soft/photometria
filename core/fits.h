@@ -56,6 +56,11 @@ int  pm_fits_reader_open(PmFitsReader *r, const char *path, char *msg, size_t ms
 int  pm_fits_reader_rows(PmFitsReader *r, int c, int y0, int ny, float *out);
 void pm_fits_reader_close(PmFitsReader *r);
 
+/* Reescribe solo la cabecera de la imagen del archivo: quita las tarjetas cuyas palabras están en drop
+ * (terminado en NULL) y agrega al final las de add. Los datos se copian byte por byte (BITPIX, BZERO y los
+ * píxeles quedan exactamente igual), igual que las demás HDU. Por un temporal y rename(). */
+int pm_fits_update_header(const char *path, const char *const *drop, const PmHeader *add, char *msg, size_t msglen);
+
 /* 1 si el archivo empieza con "SIMPLE  =". */
 int pm_fits_probe(const char *path);
 

@@ -11,7 +11,7 @@
 #include "../core/stretch.h"
 #include "../core/calib.h"
 
-#define PM_VERSION "0.10"
+#define PM_VERSION "0.11"
 
 /* Telescopio, cámara y punto cero (ui/config.c). */
 typedef struct {
@@ -186,6 +186,7 @@ void   pm_mirilla_show_region(int on);   /* la región reemplaza a los valores d
 /* headedit.c */
 GtkWidget *pm_headedit_new(void);
 void   pm_headedit_load(PmWin *w);
+void   pm_hdrfix_window(void);     /* sanear las cabeceras de las abiertas y de la serie */
 
 /* export.c */
 int    pm_export_view(PmWin *w, const char *path, char *msg, size_t len);
