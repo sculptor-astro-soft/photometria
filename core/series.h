@@ -22,6 +22,7 @@ typedef struct {
     char    *path;
     char    *name;
     double   jd, exptime, airmass;
+    double   ra, dec;        /* centro nominal (OBJCTRA/OBJCTDEC o RA/DEC), grados; NaN si no hay */
     char     filter[24];
     char     date[32];
     int      w, h, nchan;
@@ -50,6 +51,7 @@ typedef struct {
     int      nrs;
     double   ref_flux[20];
     int      analyzed;
+    double   site_lat, site_lon;  /* sitio para la masa de aire si la cabecera no sirve (NaN) */
 } PmSeries;
 
 void pm_series_init(PmSeries *s);

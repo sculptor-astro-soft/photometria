@@ -91,23 +91,29 @@ int main(int argc, char **argv)
     pm_log("start", "Photometria %s datadir=%s", PM_VERSION, A.datadir);
 
     /* photometria --serie a.fits b.fits …  → ventana de serie, analizada. */
-    int n = 0, serie = 0, ns = 0;
+    int n = 0, serie = 0, ns = 0, dif = 0, medir = 0;
+    const char *estrellas = NULL;
     const char *solve_csv = NULL;
     char **sp = g_new0(char *, argc + 1);
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--serie")) { serie = 1; continue; }
+        /* photometria --diferencial [--estrellas e.pmdiff] [--medir] a.fits b.fits … */
+        if (!strcmp(argv[i], "--diferencial")) { dif = 1; continue; }
+        if (!strcmp(argv[i], "--estrellas") && i + 1 < argc) { estrellas = argv[++i]; continue; }
+        if (!strcmp(argv[i], "--medir")) { medir = 1; continue; }
         if (!strcmp(argv[i], "--resolver") && i + 1 < argc) { solve_csv = argv[++i]; continue; }
         if (!strcmp(argv[i], "--estandar")) {   /* resto: catálogo.csv imágenes… [-- catálogo.csv imágenes…] */
             pm_stdcal_load_args(argv + i + 1, argc - i - 1);
             break;
         }
         if (argv[i][0] == '-') continue;
-        if (serie) { sp[ns++] = argv[i]; continue; }
+        if (serie || dif) { sp[ns++] = argv[i]; continue; }
         pm_open_file(argv[i]);
         n++;
     }
     if (n > 1) pm_mdi_tile(0);
-    if (serie) pm_series_add_paths(sp, ns, ns > 0);
+    if (dif) pm_diffphot_cli(sp, ns, estrellas, medir);
+    else if (serie) pm_series_add_paths(sp, ns, ns > 0);
     if (solve_csv && A.active) pm_solve_cli(solve_csv);
     g_free(sp);
     gtk_main();
