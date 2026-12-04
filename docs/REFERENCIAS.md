@@ -77,7 +77,8 @@ Referencias básicas de cada operación de Photometria: los métodos que se usan
 
 - **Fotometría diferencial con ensamble** de comparaciones: Gilliland, R. L. & Brown, T. M. 1988, PASP 100, 754; Honeycutt, R. K. 1992, PASP 104, 435.
 - **Transparencia relativa** por cuadro: mediana de los cocientes de flujo de las estrellas de la referencia.
-- **Tiempos**: hora a mitad de exposición en JD; HJD y BJD_TDB según Eastman, J., Siverd, R. & Gaudi, B. S. 2010, PASP 122, 935.
+- **Tiempos**: hora a mitad de exposición en JD; HJD y BJD_TDB según Eastman, J., Siverd, R. & Gaudi, B. S. 2010, PASP 122, 935. TT − UTC con los segundos intercalares del IERS (Bulletin C) y TDB − TT con el término principal; la Tierra respecto del baricentro con los elementos medios de Standish, E. M., *Keplerian Elements for Approximate Positions of the Major Planets* (JPL), corriendo el Sol por Júpiter, Saturno, Urano y Neptuno. Contrastado con ERFA (`epv00`, vía astropy): 0.09 s como máximo entre 1979 y 2047.
+- **Comparación artificial óptima**: Broeg, C., Fernández, M. & Neuhäuser, R. 2005, Astron. Nachr. 326, 134 (cada comparación pesa por su dispersión contra las demás, iterando).
 - **Formatos de salida**: AAVSO Extended File Format; ALCDEF (Asteroid Lightcurve Data Exchange Format; Warner, B. D. et al., Minor Planet Bulletin).
 
 ## Períodos
@@ -90,6 +91,8 @@ Referencias básicas de cada operación de Photometria: los métodos que se usan
 
 - **Ajuste de PSF y grupos de estrellas** (DAOPHOT): Stetson, P. B. 1987, PASP 99, 191.
 - **Perfil de Moffat**: Moffat, A. F. J. 1969, A&A 3, 455.
+- **Restar estrellas con la PSF** (borrar estrellas que molestan antes de medir, y la imagen de residuos): tareas SUBSTAR y ALLSTAR de DAOPHOT (Stetson 1987; Stetson, P. B. 1992, en *Astronomical Data Analysis Software and Systems I*, ASP Conf. Ser. 25, 297); `make_residual_image` de photutils.
+- **Fotometría forzada** (posición fija conocida, solo el flujo libre; o el flujo fijo de otros cuadros cuando un objeto móvil tapa la estrella): misma idea que la fotometría forzada de los relevamientos (p. ej. Lang, D., Hogg, D. W. & Mykytyn, D. 2016, *The Tractor*, ascl:1604.008).
 - **Diseño de referencia** (PSF integrada en el píxel, fondo local, agrupamiento, imagen de residuos): photutils.psf, Astropy Project, https://photutils.readthedocs.io/.
 
 ## Objetos móviles, actividad y polvo cometario
@@ -98,6 +101,17 @@ Referencias básicas de cada operación de Photometria: los métodos que se usan
 - **Magnitud reducida** m(1, 1, α) = m − 5 log(rΔ): Jewitt, D. & Luu, J. 1989; uso en ACOs y asteroides activados: Tancredi, G. 2014; Martino et al. 2019.
 - **Afρ**: A'Hearn, M. F., Schleicher, D. G., Millis, R. L., Feldman, P. D. & Thompson, D. T. 1984, AJ 89, 579. Afρ = (2 r Δ)² / ρ · 10^(0.4 (m☉ − m)), con r en UA y Δ, ρ en cm; constante con ρ para una coma estacionaria. Corrección de fase compuesta: Schleicher, D. G. & Bair, A. N. 2011, AJ 141, 177 (prevista; por ahora un coeficiente lineal).
 - **Tiempo de luz**: Δ / c = 0.0057755 d por UA.
+
+## Fotometría de tránsitos exoplanetarios
+
+- **Ruido rojo** en curvas de tránsito: Pont, F., Zucker, S. & Queloz, D. 2006, MNRAS 373, 231. **Factor β** por promedios en el tiempo: Winn, J. N. et al. 2008, ApJ 683, 1076 (y Gillon, M. et al. 2006); otros métodos: Carter, J. A. & Winn, J. N. 2009, ApJ 704, 51.
+- **Centelleo**: Young, A. T. 1967, AJ 72, 747; con el factor 1.5 de Osborn, J., Föhring, D., Dhillon, V. S. & Wilson, R. W. 2015, MNRAS 452, 1707 (la fórmula de Young subestima la mediana en los grandes observatorios).
+- **Desenfoque** para fotometría de milimagnitudes: Southworth, J. et al. 2009, MNRAS 396, 1023 (WASP-5) y 399, 287 (WASP-4).
+- **Programas de referencia**: AstroImageJ (Collins, K. A., Kielkopf, J. F., Stassun, K. G. & Hessman, F. V. 2017, AJ 153, 77); EXOTIC (Exoplanet Watch, NASA/JPL, Zellem, R. T. et al.).
+- **Modelo del tránsito** (previsto): Mandel, K. & Agol, E. 2002, ApJ 580, L171 (oscurecimiento al limbo cuadrático).
+- **Tiempos y efemérides con aficionados**: ExoClock (Kokori, A. et al. 2021, Exp. Astron. 53, 547; 2022, ApJS 258, 40; 2023, ApJS 265, 4); Exoplanet Transit Database (Poddaný, S., Brát, L. & Pejcha, O. 2010, New Astron. 15, 297).
+- **Variaciones en los tiempos de tránsito (TTV)** (previsto, con Mechanica): Miralda-Escudé, J. 2002, ApJ 564, 1019; Agol, E., Steffen, J., Sari, R. & Clarkson, W. 2005, MNRAS 359, 567; Holman, M. J. & Murray, N. W. 2005, Science 307, 1288. Decaimiento orbital de WASP-12b: Yee, S. W. et al. 2020, ApJL 888, L5; con datos de aficionados, Nediyedath, A. S. et al. 2023, JAAVSO 51 (2).
+- **Búsqueda de tránsitos** (prevista): Kovács, G., Zucker, S. & Mazeh, T. 2002, A&A 391, 369 (BLS).
 
 ## Masa de aire, extinción y transformación al sistema estándar
 

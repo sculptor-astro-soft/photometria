@@ -42,6 +42,15 @@ int pm_pix2sky(const PmImage *img, double x, double y, double *ra, double *dec)
     return 1;
 }
 
+int pm_sky2pix(const PmImage *img, double ra, double dec, double *x, double *y)
+{
+    Wcs w;
+    if (!img || !img->hdr || !wcs_from_header(img->hdr, &w)) return 0;
+    if (!wcs_sky2pix(&w, ra, dec, x, y)) return 0;
+    *x += 0.5; *y += 0.5;
+    return 1;
+}
+
 void pm_fmt_ra(double ra, char *o, int n) { fmt_ra(ra, o, n, 2); }
 void pm_fmt_dec(double dec, char *o, int n) { fmt_dec(dec, o, n, 1); }
 

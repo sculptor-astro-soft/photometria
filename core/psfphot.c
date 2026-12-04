@@ -373,7 +373,7 @@ int pm_psf_fit_group(const PmImage *img, int c, const PmPsfModel *m, PmPsfStar *
     /* Parámetros: por estrella F (y x, y si es libre), más el fondo. */
     int q = 1, idx[MAXG][3];
     for (int j = 0; j < n; j++) {
-        idx[j][0] = q++;
+        idx[j][0] = s[j].fixflux ? -1 : q++;
         if (s[j].fixed) idx[j][1] = idx[j][2] = -1; else { idx[j][1] = q++; idx[j][2] = q++; }
     }
     if (npx < q + 3) { free(px); free(dv); free(wv); return -1; }
@@ -391,7 +391,7 @@ int pm_psf_fit_group(const PmImage *img, int c, const PmPsfModel *m, PmPsfStar *
             double f = pm_psf_pixel(m, s[j].x, s[j].y, px[2 * k], px[2 * k + 1]);
             num += f * (dv[k] - bg); den += f * f;
         }
-        P[idx[j][0]] = den > 0 && num > 0 ? num / den : 1;
+        if (idx[j][0] >= 0) P[idx[j][0]] = den > 0 && num > 0 ? num / den : 1;
         if (idx[j][1] >= 0) { P[idx[j][1]] = s[j].x; P[idx[j][2]] = s[j].y; }
     }
     double reach = radius + 4 * m->fwhm;
@@ -409,9 +409,9 @@ int pm_psf_fit_group(const PmImage *img, int c, const PmPsfModel *m, PmPsfStar *
             for (int j = 0; j < n; j++) {
                 double xj = idx[j][1] >= 0 ? P[idx[j][1]] : s[j].x, yj = idx[j][2] >= 0 ? P[idx[j][2]] : s[j].y;
                 if (fabs(ix + 0.5 - xj) > reach || fabs(iy + 0.5 - yj) > reach) continue;
-                double F = P[idx[j][0]], f = pm_psf_pixel(m, xj, yj, ix, iy);
+                double F = idx[j][0] >= 0 ? P[idx[j][0]] : s[j].flux, f = pm_psf_pixel(m, xj, yj, ix, iy);
                 mdl += F * f;
-                J[idx[j][0]] = f;
+                if (idx[j][0] >= 0) J[idx[j][0]] = f;
                 if (idx[j][1] >= 0) {
                     double gg[6];
                     pixel_grad(m->a, m->b, m->theta, m->beta, xj, yj, ix, iy, gg);
@@ -471,9 +471,9 @@ int pm_psf_fit_group(const PmImage *img, int c, const PmPsfModel *m, PmPsfStar *
         for (int j = 0; j < n; j++) {
             double xj = idx[j][1] >= 0 ? P[idx[j][1]] : s[j].x, yj = idx[j][2] >= 0 ? P[idx[j][2]] : s[j].y;
             if (fabs(ix + 0.5 - xj) > reach || fabs(iy + 0.5 - yj) > reach) continue;
-            double F = P[idx[j][0]], f = pm_psf_pixel(m, xj, yj, ix, iy);
+            double F = idx[j][0] >= 0 ? P[idx[j][0]] : s[j].flux, f = pm_psf_pixel(m, xj, yj, ix, iy);
             mdl += F * f;
-            J[idx[j][0]] = f;
+            if (idx[j][0] >= 0) J[idx[j][0]] = f;
             if (idx[j][1] >= 0) {
                 double gg[6];
                 pixel_grad(m->a, m->b, m->theta, m->beta, xj, yj, ix, iy, gg);
@@ -495,12 +495,12 @@ int pm_psf_fit_group(const PmImage *img, int c, const PmPsfModel *m, PmPsfStar *
     double red = dof > 0 ? ch / dof : 1;
     int inv = dg ? sym_inverse_diag(A, q, dg) : -1;
     for (int j = 0; j < n; j++) {
-        s[j].flux = P[idx[j][0]];
+        if (idx[j][0] >= 0) s[j].flux = P[idx[j][0]];
         if (idx[j][1] >= 0) { s[j].x = P[idx[j][1]]; s[j].y = P[idx[j][2]]; }
         s[j].bg = P[0];
         s[j].chi2 = red;
         s[j].npix = npx;
-        s[j].flux_err = inv == 0 ? sqrt(fmax(dg[idx[j][0]], 0) * fmax(red, 1)) : NAN;
+        s[j].flux_err = idx[j][0] < 0 ? 0 : inv == 0 ? sqrt(fmax(dg[idx[j][0]], 0) * fmax(red, 1)) : NAN;
         s[j].qfit = qsum && s[j].flux > 0 ? qsum[j] / s[j].flux : NAN;
         s[j].ok = conv && isfinite(s[j].flux) && isfinite(s[j].flux_err);
     }
@@ -525,4 +525,26 @@ void pm_psf_residual_box(const PmImage *img, int c, const PmPsfModel *m, const P
             }
             out[v * W + u] = o;
         }
+}
+
+void pm_psf_subtract(PmImage *img, int c, const PmPsfModel *m, const PmPsfStar *s, int n, double reach)
+{
+    if (!m->ok) return;
+    float *pd = (float *)pm_plane(img, c);
+    if (!(reach > 0)) reach = 8 * m->fwhm;
+    for (int j = 0; j < n; j++) {
+        if (!s[j].ok || !(s[j].flux > 0) || !isfinite(s[j].x) || !isfinite(s[j].y)) continue;
+        int x0 = (int)floor(s[j].x - reach), x1 = (int)ceil(s[j].x + reach);
+        int y0 = (int)floor(s[j].y - reach), y1 = (int)ceil(s[j].y + reach);
+        if (x0 < 0) x0 = 0;
+        if (y0 < 0) y0 = 0;
+        if (x1 >= img->w) x1 = img->w - 1;
+        if (y1 >= img->h) y1 = img->h - 1;
+        for (int iy = y0; iy <= y1; iy++)
+            for (int ix = x0; ix <= x1; ix++) {
+                if (hypot(ix + 0.5 - s[j].x, iy + 0.5 - s[j].y) > reach) continue;
+                float *v = &pd[(size_t)iy * img->w + ix];
+                if (isfinite(*v)) *v -= (float)(s[j].flux * pm_psf_pixel(m, s[j].x, s[j].y, ix, iy));
+            }
+    }
 }

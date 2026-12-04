@@ -44,6 +44,7 @@ int    pm_psf_build(const PmImage *img, int c, const double *x, const double *y,
 typedef struct {
     double x, y;          /* entrada: posición inicial; salida: ajustada */
     int    fixed;         /* 1: posición fija (fotometría forzada) */
+    int    fixflux;       /* 1: flujo fijo en el valor de entrada (solo se ajusta la posición si no es fija) */
     double flux, flux_err;/* ADU */
     double bg;            /* fondo local del grupo (ADU/px) */
     double qfit;          /* Σ|residuo| / flujo, en el disco de ajuste de esta estrella */
@@ -63,5 +64,9 @@ int    pm_psf_fit_group(const PmImage *img, int c, const PmPsfModel *m, PmPsfSta
  * de (2·half+1)² centrada en (cx, cy); out tiene que tener ese tamaño. */
 void   pm_psf_residual_box(const PmImage *img, int c, const PmPsfModel *m, const PmPsfStar *s, int n,
                            double cx, double cy, int half, float *out);
+
+/* Resta de la imagen las estrellas ya ajustadas (ok) hasta reach px de su
+ * centro (≤ 0: 8 FWHM). El fondo del grupo no se toca. */
+void   pm_psf_subtract(PmImage *img, int c, const PmPsfModel *m, const PmPsfStar *s, int n, double reach);
 
 #endif

@@ -90,6 +90,11 @@ int pm_act_stack(const PmSeries *s, const PmDiffPhot *d, int k, const PmMasters 
         PmImage *img = pm_series_load_frame(s, i, m, cp, m2, sizeof m2);
         if (!img) continue;
         int c = img->nchan == 3 ? 1 : 0;
+        if (d->ner) {
+            /* las estrellas borradas tampoco entran al apilado */
+            PmPsfModel pm = d->psf[i];
+            pm_dp_clean_image(d, s, i, img, &pm, NULL, NULL);
+        }
         add_cut(img, c, mo->x, mo->y, mo->sky, scale, half, ao, co);
         for (int c2 = 0; c2 < d->nst; c2++) {
             if (c2 == k || d->st[c2].moving || d->st[c2].role == PM_DP_VAR) continue;

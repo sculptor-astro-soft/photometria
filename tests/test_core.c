@@ -17,6 +17,7 @@
 #include "../core/stdcal.h"
 #include "../core/airmass.h"
 #include "../core/platesolve.h"
+#include "../core/timescale.h"
 #include "../core/contour.h"
 #include "../core/comet.h"
 #include "../core/deconv.h"
@@ -1474,6 +1475,218 @@ static void test_moving(void)
     rng = rng0;
 }
 
+
+/* Borrar estrellas con la PSF: un asteroide pasa justo por encima de una
+ * estrella más brillante que él. Sin borrarla, esos cuadros quedan mezclados;
+ * borrándola (con su flujo de los cuadros donde está aislada), el asteroide
+ * se mide bien también encima. Los cuadros tienen WCS, así que la estrella a
+ * borrar se ubica también por el cielo. */
+static void test_erase(void)
+{
+    const int W = 360, H = 260, N = 12;
+    uint64_t rng0 = rng;
+    const double px[3] = { 290.3, 70.6, 200.2 }, py[3] = { 210.2, 200.5, 50.8 };
+    const double pf[3] = { 200000, 150000, 250000 };
+    const double ax0 = 80.4, ay0 = 60.2, ax1 = 280.6, ay1 = 170.3;
+    const int ic = 6;                                     /* cuadro del cruce */
+    double uc = (double)ic / (N - 1);
+    double sx = ax0 + uc * (ax1 - ax0) + 0.4, sy = ay0 + uc * (ay1 - ay0) - 0.3;   /* la estrella, a 0.5 px del cruce */
+    double truth[N];
+    PmSeries s;
+    pm_series_init(&s);
+    char name[64], msg[300];
+    for (int i = 0; i < N; i++) {
+        truth[i] = 0.15 * sin(2 * M_PI * i / 5.0);
+        PmImage *img = pm_image_new(W, H, 1);
+        for (int q = 0; q < W * H; q++) img->data[q] = 60 + 5 * gauss();
+        double dx = 0.9 * i, dy = 0.6 * i;
+        for (int k = 0; k < 3; k++) add_gauss_star(img, px[k] + dx, py[k] + dy, pf[k], 1.4);
+        add_gauss_star(img, sx + dx, sy + dy, 240000, 1.4);
+        double u = (double)i / (N - 1);
+        add_gauss_star(img, ax0 + u * (ax1 - ax0) + dx, ay0 + u * (ay1 - ay0) + dy, 80000 * pow(10, -0.4 * truth[i]), 1.4);
+        char date[40];
+        snprintf(date, sizeof date, "2026-12-01T04:%02d:00", i * 4);
+        pm_header_set_str(img->hdr, "DATE-OBS", date, NULL);
+        pm_header_set_double(img->hdr, "EXPTIME", 30, NULL);
+        pm_header_set_double(img->hdr, "EGAIN", 2, NULL);
+        /* WCS TAN de 1.5″/px, norte arriba; CRPIX sigue a la deriva (FITS: memoria + 0.5) */
+        pm_header_set_str(img->hdr, "CTYPE1", "RA---TAN", NULL);
+        pm_header_set_str(img->hdr, "CTYPE2", "DEC--TAN", NULL);
+        pm_header_set_double(img->hdr, "CRVAL1", 45.0, NULL);
+        pm_header_set_double(img->hdr, "CRVAL2", -30.0, NULL);
+        pm_header_set_double(img->hdr, "CRPIX1", 180.5 + dx, NULL);
+        pm_header_set_double(img->hdr, "CRPIX2", 130.5 + dy, NULL);
+        pm_header_set_double(img->hdr, "CD1_1", -1.5 / 3600, NULL);
+        pm_header_set_double(img->hdr, "CD1_2", 0, NULL);
+        pm_header_set_double(img->hdr, "CD2_1", 0, NULL);
+        pm_header_set_double(img->hdr, "CD2_2", 1.5 / 3600, NULL);
+        snprintf(name, sizeof name, "er_%02d.fits", i);
+        pm_fits_write(tmp(name), img, -32, msg, sizeof msg);
+        pm_image_free(img);
+        pm_series_add(&s, tmp(name), msg, sizeof msg);
+    }
+    pm_series_sort(&s);
+    s.ref = 0;
+    CHECK(pm_series_analyze(&s, NULL, NULL, 0, NULL, NULL, msg, sizeof msg) == 0, "borrar: serie alineada (%s)", msg);
+    PmDiffPhot d;
+    pm_dp_init(&d);
+    pm_dp_resize(&d, s.n);
+    int a = pm_dp_add_moving(&d, ax0, ay0, s.f[0].jd);
+    for (int k = 0; k < 3; k++) pm_dp_add_star(&d, PM_DP_COMP, px[k], py[k]);
+    pm_dp_set_motion(&d, a, ax1, ay1, s.f[N - 1].jd);
+    /* Sin borrar: la estrella del campo marca el cruce. */
+    pm_dp_measure_all(&d, &s, NULL, NULL, 0, NULL, NULL, msg, sizeof msg);
+    double mag[N], err[N];
+    pm_dp_curve(&d, &s, a, mag, err, NULL);
+    CHECK(!isfinite(mag[ic]) && (pm_dp_meas(&d, ic, a)->flags & PM_DPF_BLEND), "borrar: sin borrar, el cuadro del cruce queda mezclado");
+    /* La estrella a borrar, con su posición en el cielo desde la referencia. */
+    PmImage *ref = NULL;
+    pm_fits_read(tmp("er_00.fits"), 0, &ref, msg, sizeof msg);
+    double ra = NAN, dec = NAN;
+    CHECK(ref && pm_pix2sky(ref, sx, sy, &ra, &dec), "borrar: la referencia tiene WCS");
+    int e = pm_dp_add_erase(&d, sx + 0.2, sy - 0.1, ra, dec);
+    CHECK(e == 0 && !strcmp(d.er[0].name, "B1") && !d.done[0], "borrar: B1 agregada y las mediciones borradas");
+    PmImage *f9 = NULL;
+    pm_fits_read(tmp("er_09.fits"), 0, &f9, msg, sizeof msg);
+    double ex, ey, ex2, ey2;
+    int how = pm_dp_erase_pos(&d, &s, 9, f9, 0, &ex, &ey);
+    int how2 = pm_dp_erase_pos(&d, &s, 9, NULL, 0, &ex2, &ey2);
+    CHECK(how == 1 && hypot(ex - (sx + 8.1), ey - (sy + 5.4)) < 0.02, "borrar: posición por el WCS (%.2f, %.2f)", ex - sx, ey - sy);
+    CHECK(how2 == 2 && hypot(ex2 - (sx + 0.2 + 8.1), ey2 - (sy - 0.1 + 5.4)) < 0.2, "borrar: posición por el alineado");
+    pm_image_free(f9);
+    pm_dp_measure_all(&d, &s, NULL, NULL, 0, NULL, NULL, msg, sizeof msg);
+    CHECK(isfinite(d.eref[0]) && fabs(d.eref[0] / 240000 - 1) < 0.03, "borrar: flujo de B1 donde está aislada %.0f (240000)", d.eref[0]);
+    pm_dp_curve(&d, &s, a, mag, err, NULL);
+    int good = 0;
+    double off = NAN, worst = 0;
+    for (int i = 0; i < N; i++) {
+        if (!isfinite(mag[i])) continue;
+        good++;
+        if (!isfinite(off)) off = mag[i] - truth[i];
+        worst = fmax(worst, fabs(mag[i] - truth[i] - off));
+    }
+    double dc = isfinite(mag[ic]) ? mag[ic] - truth[ic] - off : NAN;
+    CHECK(good == N && !(pm_dp_meas(&d, ic, a)->flags & PM_DPF_BLEND), "borrar: todos los cuadros en la curva (%d de %d)", good, N);
+    CHECK(fabs(dc) < 0.03, "borrar: encima de la estrella (3 veces más brillante) el asteroide da %+.4f mag", dc);
+    CHECK(worst < 0.03, "borrar: error máximo de la curva %.4f mag", worst);
+    /* Lo mismo con PSF. */
+    d.p.method = PM_DP_PSF;
+    pm_dp_forget(&d);
+    pm_dp_measure_all(&d, &s, NULL, NULL, 0, NULL, NULL, msg, sizeof msg);
+    pm_dp_curve(&d, &s, a, mag, err, NULL);
+    good = 0; off = NAN; worst = 0;
+    for (int i = 0; i < N; i++) {
+        if (!isfinite(mag[i])) continue;
+        good++;
+        if (!isfinite(off)) off = mag[i] - truth[i];
+        worst = fmax(worst, fabs(mag[i] - truth[i] - off));
+    }
+    CHECK(good == N && worst < 0.03, "borrar con PSF: %d cuadros, error máximo %.4f mag", good, worst);
+    d.p.method = PM_DP_APERTURE;
+    /* Cuadros limpios: en el lugar de la estrella queda el fondo. */
+    int nw = pm_dp_write_clean(&d, &s, NULL, NULL, tmpdir, NULL, NULL, msg, sizeof msg);
+    CHECK(nw == N, "borrar: %d cuadros limpios escritos (%s)", nw, msg);
+    PmImage *cl = NULL;
+    pm_fits_read(tmp("er_00_limpio.fits"), 0, &cl, msg, sizeof msg);
+    double sum = 0;
+    if (cl) for (int y = (int)sy - 6; y <= (int)sy + 6; y++) for (int x = (int)sx - 6; x <= (int)sx + 6; x++) sum += cl->data[y * W + x] - 60;
+    CHECK(cl && fabs(sum) < 0.01 * 240000, "borrar: queda %.0f ADU de 240000 donde estaba la estrella", sum);
+    if (cl) pm_image_free(cl);
+    /* Guardar y abrir. */
+    pm_dp_save(&d, tmp("er.pmdiff"));
+    PmDiffPhot d2;
+    pm_dp_init(&d2);
+    CHECK(pm_dp_load(&d2, tmp("er.pmdiff"), msg, sizeof msg) == 0 && d2.ner == 1 && fabs(d2.er[0].x - d.er[0].x) < 1e-3 &&
+          fabs(d2.er[0].ra - ra) < 1e-6, "borrar: el .pmdiff guarda la estrella a borrar con su posición en el cielo");
+    pm_dp_free(&d2);
+    pm_dp_remove_erase(&d, 0);
+    CHECK(d.ner == 0, "borrar: quitar");
+    pm_image_free(ref);
+    pm_dp_free(&d);
+    pm_series_free(&s);
+    rng = rng0;
+}
+
+
+/* Escalas de tiempo y BJD_TDB (contra astropy/ERFA con efemérides «builtin»),
+ * centelleo, factor β de ruido rojo y pesos de Broeg. */
+static void test_transit_base(void)
+{
+    CHECK(fabs(pm_tt_minus_utc(2460650.5) - 69.184) < 1e-9 && fabs(pm_tt_minus_utc(2457000.5) - 67.184) < 1e-9 &&
+          fabs(pm_tt_minus_utc(2441000.0) - 42.184) < 1e-9, "TT − UTC con los segundos intercalares");
+    const double ref[3][4] = { { 2460650.75, 330.79488, 18.88431, 2460650.75044070 },
+                               { 2458107.71, 98.0, -30.0, 2458107.71413928 },
+                               { 2461378.6, 45.0, -30.0, 2461378.60385002 } };
+    double worst = 0;
+    for (int q = 0; q < 3; q++) worst = fmax(worst, fabs(pm_bjd_tdb(ref[q][0], ref[q][1], ref[q][2]) - ref[q][3]) * 86400);
+    CHECK(worst < 0.2, "BJD_TDB contra ERFA: %.3f s de diferencia máxima", worst);
+    double sc = pm_scintillation(80, 30, 1.2, 0);
+    CHECK(fabs(sc - 0.00599) < 0.0001, "centelleo de Young ×1.5 para 80 mm, 30 s, X = 1.2: %.5f", sc);
+    CHECK(pm_scintillation(0, 30, 1.2, 0) == 0 && pm_scintillation(160, 30, 1.2, 0) < sc, "centelleo: sin diámetro, nada; más diámetro, menos");
+    /* β: ruido blanco ≈ 1; con una ondulación de 40 min, bastante más. */
+    enum { NT = 400 };
+    double t[NT], wn[NT], rn[NT];
+    uint64_t rng0 = rng;
+    for (int i = 0; i < NT; i++) {
+        t[i] = 2460000.5 + i / 1440.0;
+        wn[i] = 0.002 * gauss();
+        rn[i] = wn[i] + 0.0015 * sin(2 * M_PI * i / 40.0);
+    }
+    double s1, bw = pm_red_noise_beta(t, wn, NT, 10 / 1440.0, 30 / 1440.0, &s1), br = pm_red_noise_beta(t, rn, NT, 10 / 1440.0, 30 / 1440.0, NULL);
+    CHECK(bw > 0.75 && bw < 1.3 && fabs(s1 - 0.002) < 0.0003, "β de ruido blanco %.2f (σ₁ %.4f)", bw, s1);
+    CHECK(br > 1.3, "β con ruido rojo %.2f", br);
+    /* Broeg: una comparación que varía 10 mmag pero dice tener 1 mmag de error. */
+    enum { NF = 200 };
+    PmSeries s;
+    pm_series_init(&s);
+    s.f = calloc(NF, sizeof(PmFrame));
+    s.n = s.cap = NF;
+    s.ref = 0;
+    PmDiffPhot d;
+    pm_dp_init(&d);
+    int v = pm_dp_add_star(&d, PM_DP_VAR, 10, 10);
+    int c[4];
+    for (int q = 0; q < 4; q++) c[q] = pm_dp_add_star(&d, PM_DP_COMP, 50 + 30 * q, 50);
+    pm_dp_resize(&d, NF);
+    for (int i = 0; i < NF; i++) {
+        s.f[i].jd = 2460000.5 + i / 1440.0;
+        s.f[i].state = PM_FR_OK;
+        double tr = 1 + 0.05 * sin(i / 20.0);   /* transparencia común */
+        double dip = (i > 80 && i < 120) ? 0.99 : 1;
+        PmDpMeas *m = pm_dp_meas(&d, i, v);
+        m->flags = PM_DPF_OK; m->flux = (float)(1e5 * tr * dip * (1 + 0.002 * gauss())); m->err = 0.002f;
+        for (int q = 0; q < 4; q++) {
+            m = pm_dp_meas(&d, i, c[q]);
+            double noise = q == 3 ? 0.010 * sin(i / 7.0) + 0.004 * gauss() : 0.002 * gauss();
+            m->flags = PM_DPF_OK; m->flux = (float)(2e5 * tr * (1 + noise)); m->err = q == 3 ? 0.001f : 0.002f;
+        }
+        d.done[i] = 1;
+    }
+    double w[PM_DP_MAX], rr[PM_DP_MAX];
+    pm_dp_comp_weights(&d, &s, v, w, rr);
+    CHECK(w[c[3]] < 0.05 && fabs(w[c[0]] - w[c[1]]) < 0.1, "Broeg: la comparación que varía pesa %.3f (las buenas ~%.2f)", w[c[3]], w[c[0]]);
+    double mag[NF], err[NF], rms[2];
+    for (int mode = 0; mode < 2; mode++) {
+        d.p.weights = mode ? PM_DP_W_BROEG : PM_DP_W_ERR;
+        pm_dp_curve(&d, &s, v, mag, err, NULL);
+        double ss = 0, mu = 0;
+        int m = 0;
+        for (int i = 0; i < NF; i++) if (i <= 75 || i >= 125) { mu += mag[i]; m++; }
+        mu /= m;
+        for (int i = 0; i < NF; i++) if (i <= 75 || i >= 125) ss += (mag[i] - mu) * (mag[i] - mu);
+        rms[mode] = sqrt(ss / m);
+    }
+    CHECK(rms[1] < 0.6 * rms[0] && rms[1] < 0.003, "Broeg: rms fuera del tránsito %.4f contra %.4f pesando por los errores", rms[1], rms[0]);
+    double ed = 0;
+    for (int i = 81; i < 120; i++) ed += mag[i] / 39;
+    double eo = 0;
+    for (int i = 0; i < 60; i++) eo += mag[i] / 60;
+    CHECK(fabs(ed - eo - 0.0109) < 0.002, "Broeg: profundidad del tránsito %.4f mag (0.0109)", ed - eo);
+    pm_dp_free(&d);
+    free(s.f);
+    rng = rng0;
+}
+
 /* Moffat elíptico integrado con 11×11 submuestras (independiente del de psfphot.c). */
 static void add_moffat_ell(PmImage *img, double cx, double cy, double flux, double a, double b, double th, double beta)
 {
@@ -1662,6 +1875,8 @@ int main(void)
     test_series();
     test_diffphot();
     test_moving();
+    test_erase();
+    test_transit_base();
     test_psfphot();
     test_activity();
     test_period();
