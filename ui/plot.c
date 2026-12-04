@@ -149,7 +149,14 @@ static void draw(PmPlot *p, cairo_t *cr, int W, int H, int night, GtkStyle *st)
             }
             cairo_stroke(cr);
         } else {
-            cairo_set_line_width(cr, 1.4);
+            if (s->style == PM_PLOT_LINEPOINTS) {
+                for (int i = 0; i < s->n; i++) {
+                    if (!isfinite(s->y[i])) continue;
+                    cairo_rectangle(cr, SX(s->x[i]) - z / 2, SY(s->y[i]) - z / 2, z, z);
+                }
+                cairo_fill(cr);
+            }
+            cairo_set_line_width(cr, s->style == PM_PLOT_LINEPOINTS ? 1.0 : 1.4);
             int pen = 0;
             for (int i = 0; i < s->n; i++) {
                 if (!isfinite(s->y[i])) { pen = 0; continue; }
@@ -160,11 +167,28 @@ static void draw(PmPlot *p, cairo_t *cr, int W, int H, int night, GtkStyle *st)
             }
             cairo_stroke(cr);
         }
+        if (s->tag[0] && isfinite(s->tag_y)) {
+            cairo_select_font_face(cr, "Sans", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD);
+            cairo_text_extents(cr, s->tag, &te);
+            double tx = L + pw - te.x_advance - 4, ty = SY(s->tag_y) + 4;
+            cairo_set_source_rgba(cr, bgc[0], bgc[1], bgc[2], 0.8);
+            cairo_rectangle(cr, tx - 2, ty - 10, te.x_advance + 4, 13);
+            cairo_fill(cr);
+            if (night) cairo_set_source_rgb(cr, 0.5 + 0.5 * s->r, 0, 0);
+            else cairo_set_source_rgb(cr, s->r, s->g, s->b);
+            cairo_move_to(cr, tx, ty);
+            cairo_show_text(cr, s->tag);
+            cairo_select_font_face(cr, "Sans", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_NORMAL);
+        }
         if (s->label[0] && !p->no_legend) {
             double ly = T + 14 + 14 * legend++;
-            if (s->style == PM_PLOT_POINTS) cairo_rectangle(cr, L + pw - 147, ly - 7, 5, 5);
-            else cairo_rectangle(cr, L + pw - 150, ly - 6, 12, 3);
-            cairo_fill(cr);
+            if (s->style == PM_PLOT_POINTS) { cairo_rectangle(cr, L + pw - 147, ly - 7, 5, 5); cairo_fill(cr); }
+            else if (s->style == PM_PLOT_CROSSES) {
+                cairo_set_line_width(cr, 1.2);
+                cairo_move_to(cr, L + pw - 148, ly - 8); cairo_line_to(cr, L + pw - 142, ly - 2);
+                cairo_move_to(cr, L + pw - 142, ly - 8); cairo_line_to(cr, L + pw - 148, ly - 2);
+                cairo_stroke(cr);
+            } else { cairo_rectangle(cr, L + pw - 150, ly - 6, 12, 3); cairo_fill(cr); }
             cairo_set_source_rgb(cr, fgc[0], fgc[1], fgc[2]);
             cairo_move_to(cr, L + pw - 133, ly);
             cairo_show_text(cr, s->label);
@@ -320,6 +344,11 @@ static gboolean on_release(GtkWidget *wd, GdkEventButton *ev, PmPlot *p)
 static gboolean on_press(GtkWidget *wd, GdkEventButton *ev, PmPlot *p)
 {
     if (p->interactive) {
+        if (ev->button == 3 && ev->type == GDK_BUTTON_PRESS && p->on_rclick) {
+            double x, y;
+            if (to_data(p, ev->x, ev->y, &x, &y)) p->on_rclick(x, y, ev, p->click_data);
+            return TRUE;
+        }
         if (ev->button != 1) return FALSE;
         if (ev->type == GDK_2BUTTON_PRESS) {
             p->drag = 0;
@@ -384,6 +413,8 @@ void pm_plot_set(PmPlot *p, int i, const double *x, const double *y, int n, PmPl
     s->e = NULL;
     s->id = NULL;
     s->size = 0;
+    s->tag[0] = 0;
+    s->tag_y = NAN;
     s->x = n > 0 ? g_memdup(x, sizeof(double) * (guint)n) : NULL;
     s->y = n > 0 ? g_memdup(y, sizeof(double) * (guint)n) : NULL;
     s->n = n > 0 ? n : 0;

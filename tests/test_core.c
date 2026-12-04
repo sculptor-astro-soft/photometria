@@ -10,6 +10,7 @@
 #include "../core/growth.h"
 #include "../core/series.h"
 #include "../core/diffphot.h"
+#include "../core/period.h"
 #include "../core/limmag.h"
 #include "../core/stdcal.h"
 #include "../core/airmass.h"
@@ -1224,6 +1225,64 @@ static void test_contour_comet_deconv(void)
     pm_image_free(db);
 }
 
+
+static void test_period(void)
+{
+    /* Variable de P = 0.3127 d con armónico, 3 noches de 5 h, ruido 0.01 mag. */
+    const double P = 0.3127;
+    double t[300], y[300], e[300];
+    int n = 0;
+    for (int night = 0; night < 3; night++)
+        for (int k = 0; k < 100; k++) {
+            double tt = 2460000.6 + night * 1.0 + 0.003 * k;
+            double ph = 2 * M_PI * (tt - 2460000.0) / P;
+            t[n] = tt;
+            y[n] = 0.15 * sin(ph) + 0.05 * sin(2 * ph + 1) + 0.01 * gauss();
+            e[n] = 0.01;
+            n++;
+        }
+    double span = t[n - 1] - t[0];
+    int nf = pm_period_grid(0.05, 2.0, span, 10, NULL, 1000000);
+    CHECK(nf > 100, "grilla de frecuencias: %d", nf);
+    double *f = malloc(sizeof(double) * (size_t)nf), *pw = malloc(sizeof(double) * (size_t)nf);
+    pm_period_grid(0.05, 2.0, span, 10, f, nf);
+    int idx[5];
+    CHECK(pm_lomb_scargle(t, y, e, n, f, nf, pw) == 0, "Lomb-Scargle corre");
+    pm_period_peaks(pw, nf, 1, 3, 5, idx);
+    {
+        /* Con una grilla gruesa (sobremuestreo 1) el afinado tiene que llegar a 0.05 %. */
+        int nc = pm_period_grid(0.05, 2.0, span, 1, NULL, 1000000);
+        double *fc = malloc(sizeof(double) * (size_t)nc), *pc = malloc(sizeof(double) * (size_t)nc);
+        pm_period_grid(0.05, 2.0, span, 1, fc, nc);
+        pm_lomb_scargle(t, y, e, n, fc, nc, pc);
+        int b;
+        pm_period_peaks(pc, nc, 1, 1, 1, &b);
+        double v, fr = pm_period_refine(PM_PER_LS, t, y, e, n, fc[b], fc[1] - fc[0], 2, &v);
+        CHECK(fabs(1 / fr - P) / P < 5e-4, "afinado: %.6f (grueso %.6f)", 1 / fr, 1 / fc[b]);
+        free(fc); free(pc);
+    }
+    CHECK(fabs(1 / f[idx[0]] - P) / P < 0.005, "LS: período %.5f (esperado %.4f)", 1 / f[idx[0]], P);
+    CHECK(pw[idx[0]] > 0.8, "LS: potencia %.3f", pw[idx[0]]);
+    double fap = pm_ls_fap(pw[idx[0]], n, (f[nf - 1] - f[0]) * span);
+    CHECK(fap < 1e-10, "LS: FAP %.3g", fap);
+    CHECK(pm_pdm(t, y, n, f, nf, 10, pw) == 0, "PDM corre");
+    pm_period_peaks(pw, nf, 0, 3, 5, idx);
+    double pp = 1 / f[idx[0]];
+    /* PDM puede elegir 2P; aceptar P o 2P */
+    CHECK(fabs(pp - P) / P < 0.005 || fabs(pp - 2 * P) / (2 * P) < 0.005, "PDM: período %.5f", pp);
+    CHECK(pw[idx[0]] < 0.2, "PDM: θ %.3f", pw[idx[0]]);
+    CHECK(pm_fourier_scan(t, y, e, n, f, nf, 2, pw) == 0, "Fourier corre");
+    pm_period_peaks(pw, nf, 1, 3, 5, idx);
+    CHECK(fabs(1 / f[idx[0]] - P) / P < 0.005, "Fourier: período %.5f", 1 / f[idx[0]]);
+    double c[2 * PM_FOURIER_MAX + 1], rms;
+    CHECK(pm_fourier_fit(t, y, e, n, 1 / P, 2, 2460000.0, c, &rms) == 0, "ajuste de Fourier");
+    CHECK(fabs(hypot(c[1], c[2]) - 0.15) < 0.005 && fabs(hypot(c[3], c[4]) - 0.05) < 0.005, "amplitudes %.4f %.4f", hypot(c[1], c[2]), hypot(c[3], c[4]));
+    CHECK(rms < 0.012, "rms del ajuste %.4f", rms);
+    CHECK(fabs(pm_phase(2460000.0 + 2.5 * P, P, 2460000.0) - 0.5) < 1e-9, "fase");
+    CHECK(pm_phase(2460000.0 - 0.25 * P, P, 2460000.0) > 0.74, "fase de un tiempo anterior a la época");
+    free(f); free(pw);
+}
+
 int main(void)
 {
     snprintf(tmpdir, sizeof tmpdir, "/tmp/pm_test_%ld", (long)getpid());
@@ -1242,6 +1301,7 @@ int main(void)
     test_growth();
     test_series();
     test_diffphot();
+    test_period();
     test_limmag();
     test_stdcal();
     test_platesolve();

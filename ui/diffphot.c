@@ -16,6 +16,7 @@
 #include "../core/load.h"
 #include "../core/stats.h"
 #include "../core/airmass.h"
+#include "../core/period.h"
 
 #include <gdk/gdkkeysyms.h>
 #include <math.h>
@@ -31,7 +32,7 @@ static struct {
     GtkListStore *fstore, *sstore;
     /* Ventana aparte de la curva de luz. */
     GtkWidget *cwin, *xaxis, *lower, *errbars, *warnpts, *cstats;
-    GtkWidget *cpaned;
+    GtkWidget *cpaned, *per, *t0, *per_h, *cycles, *forder;
     PmPlot *plot, *cplot;
     double *cx_cache;              /* x de cada cuadro en el eje elegido (para los saltos) */
     PmDiffPhot dp;
@@ -58,6 +59,7 @@ static void show_frame(int i);
 static void update_curve(void);
 static void curve_cursor(void);
 static void open_curve(void);
+static void on_periodogram(GtkButton *b, gpointer d);
 static GtkWidget *btn(const char *label, const char *tip, GCallback cb);
 
 /* ---------- colores y nombres ---------- */
@@ -491,11 +493,44 @@ static double jd0_of(void)
 
 static int xmode(void) { return D.xaxis ? gtk_combo_box_get_active(GTK_COMBO_BOX(D.xaxis)) : 0; }
 
-/* Abscisa del cuadro i: 0 hora UT (h desde la 0 h UT de la noche), 1 HJD − día, 2 JD − día, 3 número de cuadro. */
+static double hjd_of(int i)
+{
+    PmSeries *s = S();
+    if (i < 0 || i >= s->n || !isfinite(s->f[i].jd)) return NAN;
+    PmFrame *r = &s->f[s->ref >= 0 ? s->ref : 0];
+    double hc = pm_helio_correction(s->f[i].jd, r->ra, r->dec);
+    return s->f[i].jd + (isfinite(hc) ? hc : 0);
+}
+
+/* Período y época de la ventana de la curva (NaN si no hay). */
+static double cur_period(void)
+{
+    if (!D.per) return NAN;
+    double P = g_ascii_strtod(gtk_entry_get_text(GTK_ENTRY(D.per)), NULL);
+    return P > 0 ? P : NAN;
+}
+
+static double cur_t0(void)
+{
+    if (!D.t0) return NAN;
+    const char *t = gtk_entry_get_text(GTK_ENTRY(D.t0));
+    char *end;
+    double v = g_ascii_strtod(t, &end);
+    return end != t ? v : NAN;
+}
+
+static int phase_mode(void) { return xmode() == 4 && isfinite(cur_period()); }
+
+/* Abscisa del cuadro i: 0 hora UT (h desde la 0 h UT de la noche), 1 HJD − día, 2 JD − día, 3 número de cuadro, 4 fase. */
 static double tx(int i, double jd0)
 {
     PmSeries *s = S();
     int mode = xmode();
+    if (mode == 4) {
+        double P = cur_period(), T0 = cur_t0(), h = hjd_of(i);
+        if (isfinite(P) && isfinite(h)) return pm_phase(h, P, isfinite(T0) ? T0 : 0);
+        mode = 0;
+    }
     if (mode == 3 || !isfinite(jd0) || !isfinite(s->f[i].jd)) return i + 1;
     if (mode == 1) {
         PmFrame *r = &s->f[s->ref >= 0 ? s->ref : 0];
@@ -531,11 +566,27 @@ static int frame_warn(int i)
     return 0;
 }
 
-enum { LOW_CHECK, LOW_COMPS, LOW_AIRMASS, LOW_FWHM, LOW_BG, LOW_TRANSP };
+enum { LOW_CHECK, LOW_COMPS, LOW_AIRMASS, LOW_FWHM, LOW_BG, LOW_TRANSP, LOW_RESID };
 
 static const double PALETTE[8][3] = {
     { 0.85, 0.30, 0.10 }, { 0.55, 0.10, 0.60 }, { 0.10, 0.55, 0.20 }, { 0.15, 0.40, 0.85 },
     { 0.75, 0.55, 0.00 }, { 0.00, 0.60, 0.65 }, { 0.60, 0.30, 0.20 }, { 0.40, 0.40, 0.40 } };
+
+/* Dos ciclos de fase: cada punto se repite en x + 1. */
+static void double_cycle(PmPlot *p)
+{
+    for (int k = 0; k < PM_PLOT_SERIES; k++) {
+        PmPlotSeries *ps = &p->s[k];
+        int n = ps->n;
+        if (!n) continue;
+        ps->x = g_renew(double, ps->x, 2 * n);
+        ps->y = g_renew(double, ps->y, 2 * n);
+        for (int i = 0; i < n; i++) { ps->x[n + i] = ps->x[i] + 1; ps->y[n + i] = ps->y[i]; }
+        if (ps->e) { ps->e = g_renew(double, ps->e, 2 * n); memcpy(ps->e + n, ps->e, sizeof(double) * (size_t)n); }
+        if (ps->id) { ps->id = g_renew(int, ps->id, 2 * n); memcpy(ps->id + n, ps->id, sizeof(int) * (size_t)n); }
+        ps->n = 2 * n;
+    }
+}
 
 static void update_curve(void)
 {
@@ -550,8 +601,10 @@ static void update_curve(void)
     for (int i = 0; i < n; i++) D.cx_cache[i] = tx(i, jd0);
     int mode = xmode();
     char xl[64];
-    if (mode == 3 || !isfinite(jd0)) snprintf(xl, sizeof xl, "%s", _("cuadro"));
-    else if (mode == 1) snprintf(xl, sizeof xl, "HJD − %.0f", floor(jd0));
+    int fold = phase_mode();
+    if (fold) snprintf(xl, sizeof xl, "%s", _("fase"));
+    else if (mode == 3 || !isfinite(jd0)) snprintf(xl, sizeof xl, "%s", _("cuadro"));
+    else if (mode == 1 || mode == 4) snprintf(xl, sizeof xl, "HJD − %.0f", floor(jd0));
     else if (mode == 2) snprintf(xl, sizeof xl, "JD − %.0f", floor(jd0));
     else snprintf(xl, sizeof xl, "%s", _("hora UT (h)"));
     int errb = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(D.errbars));
@@ -613,6 +666,66 @@ static void update_curve(void)
         snprintf(D.plot->title, sizeof D.plot->title, "%s", _("Curva de luz"));
         snprintf(D.plot->note, sizeof D.plot->note, "%s", stats);
 
+        /* Ajuste de Fourier de la primera variable con el período elegido. */
+        double fc[2 * PM_FOURIER_MAX + 1], fT0 = NAN, P = cur_period(), frms = NAN;
+        int fm = D.forder ? gtk_spin_button_get_value_as_int(GTK_SPIN_BUTTON(D.forder)) : 0, have_fit = 0;
+        double *resid = g_new(double, n);
+        for (int i = 0; i < n; i++) resid[i] = NAN;
+        int v0 = first_var();
+        if (v0 >= 0 && isfinite(P) && fm > 0) {
+            pm_dp_curve(&D.dp, s, v0, mv, ev, NULL);
+            double *ft = g_new(double, n), *fy = g_new(double, n), *fe = g_new(double, n);
+            int q = 0;
+            for (int i = 0; i < n; i++) {
+                double h = hjd_of(i);
+                if (isfinite(mv[i]) && isfinite(h)) { ft[q] = h; fy[q] = mv[i]; fe[q] = ev[i]; q++; }
+            }
+            fT0 = isfinite(cur_t0()) ? cur_t0() : (q ? ft[0] : 0);
+            if (q >= 2 * fm + 2 && pm_fourier_fit(ft, fy, fe, q, 1 / P, fm, fT0, fc, &frms) == 0) {
+                have_fit = 1;
+                for (int i = 0; i < n; i++) {
+                    double h = hjd_of(i);
+                    if (isfinite(mv[i]) && isfinite(h)) resid[i] = mv[i] - pm_fourier_eval(fc, fm, 1 / P, fT0, h);
+                }
+            }
+            g_free(ft); g_free(fy); g_free(fe);
+        }
+        if (have_fit && slot < PM_PLOT_SERIES) {
+            int m = 0;
+            double *x = g_new(double, n + 402), *y = g_new(double, n + 402);   /* tapa las de afuera */
+            double lo = INFINITY, hi = -INFINITY;
+            if (fold) {
+                for (int k = 0; k <= 400; k++) {
+                    x[k] = k / 400.0;
+                    y[k] = pm_fourier_eval(fc, fm, 1 / P, fT0, fT0 + x[k] * P);
+                    lo = fmin(lo, y[k]); hi = fmax(hi, y[k]);
+                }
+                m = 401;
+            } else {
+                /* En tiempo: la curva del ajuste muestreada fino entre cada par de cuadros. */
+                for (int i = 0; i < n; i++) {
+                    double h = hjd_of(i);
+                    if (!isfinite(h) || s->f[i].excluded) continue;
+                    x[m] = D.cx_cache[i];
+                    y[m] = pm_fourier_eval(fc, fm, 1 / P, fT0, h);
+                    lo = fmin(lo, y[m]); hi = fmax(hi, y[m]);
+                    m++;
+                }
+            }
+            char lab[80];
+            snprintf(lab, sizeof lab, _("Fourier %d · A %.3f"), fm, hi - lo);
+            pm_plot_set(D.plot, slot, x, y, m, PM_PLOT_LINE, 0.15, 0.15, 0.15, lab);
+            slot++;
+            size_t L = strlen(D.plot->note);
+            snprintf(D.plot->note + L, sizeof D.plot->note - L, _(" · P %.6f d · rms del ajuste %.4f"), P, frms);
+            g_free(x); g_free(y);
+        }
+        if (fold) {
+            char pt[64];
+            snprintf(pt, sizeof pt, _("Curva de luz en fase, P = %.6f d"), P);
+            snprintf(D.plot->title, sizeof D.plot->title, "%s", pt);
+        }
+
         /* Abajo: el control elegido. */
         const char *ylow = "";
         char note[400] = "";
@@ -650,7 +763,14 @@ static void update_curve(void)
                 char lab[64];
                 snprintf(lab, sizeof lab, "%s  rms %.4f", D.dp.st[ks[q]].name, rms[q]);
                 int c = role == PM_DP_CHECK ? 3 : (q + 2) % 8;
-                pm_plot_set(D.cplot, sl, x, y, m, PM_PLOT_POINTS, PALETTE[c][0], PALETTE[c][1], PALETTE[c][2], lab);
+                /* Las comparaciones, unidas en orden de tiempo para seguir cada una (en fase, solo puntos). */
+                PmPlotStyle st = (low == LOW_COMPS && !fold) ? PM_PLOT_LINEPOINTS : PM_PLOT_POINTS;
+                pm_plot_set(D.cplot, sl, x, y, m, st, PALETTE[c][0], PALETTE[c][1], PALETTE[c][2], lab);
+                if (low == LOW_COMPS) {
+                    snprintf(D.cplot->s[sl].tag, sizeof D.cplot->s[sl].tag, "%s", D.dp.st[ks[q]].name);
+                    D.cplot->s[sl].tag_y = q * step;
+                    D.cplot->s[sl].size = 2.5;
+                }
                 pm_plot_set_err(D.cplot, sl, e);
                 pm_plot_set_ids(D.cplot, sl, id);
                 sl++;
@@ -671,6 +791,19 @@ static void update_curve(void)
                 size_t L = strlen(note);
                 snprintf(note + L, sizeof note - L, _("   · la más dispersa: %s"), D.dp.st[ks[worst]].name);
             }
+        } else if (low == LOW_RESID) {
+            int m = 0;
+            double ss = 0;
+            for (int i = 0; i < n; i++) if (isfinite(resid[i])) {
+                x[m] = D.cx_cache[i]; y[m] = resid[i]; id[m++] = i; ss += resid[i] * resid[i];
+            }
+            char lab[64];
+            snprintf(lab, sizeof lab, "rms %.4f", m ? sqrt(ss / m) : NAN);
+            pm_plot_set(D.cplot, 0, x, y, m, PM_PLOT_POINTS, 0.85, 0.3, 0.1, lab);
+            pm_plot_set_ids(D.cplot, 0, id);
+            D.cplot->no_legend = 0;
+            ylow = _("residuos del ajuste de Fourier");
+            if (!m) snprintf(note, sizeof note, "%s", _("poné un período (o usá el periodograma) y un orden de Fourier mayor que 0"));
         } else {
             int m = 0;
             for (int i = 0; i < n; i++) {
@@ -685,7 +818,8 @@ static void update_curve(void)
             pm_plot_set_ids(D.cplot, 0, id);
             if (!m) snprintf(note, sizeof note, "%s", low == LOW_AIRMASS ? _("sin masa de aire: poné el sitio en la ventana principal") : _("sin datos: alineá la serie"));
         }
-        D.cplot->yinvert = low == LOW_CHECK || low == LOW_COMPS;
+        D.cplot->yinvert = low == LOW_CHECK || low == LOW_COMPS || low == LOW_RESID;
+        g_free(resid);
         snprintf(D.cplot->note, sizeof D.cplot->note, "%s", note);
         snprintf(D.cplot->title, sizeof D.cplot->title, "%s", ylow);
         pm_plot_labels(D.cplot, xl, low == LOW_COMPS ? _("Δm, desplazadas") : ylow);
@@ -693,6 +827,10 @@ static void update_curve(void)
     } else {
         pm_plot_labels(D.plot, xl, _("Δm"));
         pm_plot_labels(D.cplot, xl, "");
+    }
+    if (phase_mode() && gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(D.cycles))) {
+        double_cycle(D.plot);
+        double_cycle(D.cplot);
     }
     /* La estadística va en el título del gráfico; abajo solo el aviso cuando no hay nada. */
     gtk_label_set_text(GTK_LABEL(D.cstats), _("Todavía no hay mediciones: marcá las estrellas y «Medir todo»."));
@@ -1424,6 +1562,7 @@ static gboolean curve_key(GtkWidget *w, GdkEventKey *ev, gpointer d)
     case GDK_x: case GDK_X: toggle_exclude(D.cur); return TRUE;
     case GDK_0: case GDK_KP_0: pm_plot_reset_zoom(D.plot); pm_plot_reset_zoom(D.cplot); return TRUE;
     case GDK_Escape: gtk_widget_hide(D.cwin); return TRUE;
+    case GDK_p: case GDK_P: on_periodogram(NULL, NULL); return TRUE;
     }
     return FALSE;
 }
@@ -1455,6 +1594,56 @@ static void on_curve_png(GtkButton *b, gpointer d)
 
 static void on_curve_close(GtkButton *b, gpointer d) { gtk_widget_hide(D.cwin); }
 
+static void set_period_text(double P, double T0)
+{
+    char t[48];
+    snprintf(t, sizeof t, "%.8f", P);
+    gtk_entry_set_text(GTK_ENTRY(D.per), t);
+    if (isfinite(T0)) { snprintf(t, sizeof t, "%.6f", T0); gtk_entry_set_text(GTK_ENTRY(D.t0), t); }
+}
+
+static void on_period_edit(GtkWidget *w, gpointer d)
+{
+    double P = cur_period();
+    char t[64] = "";
+    if (isfinite(P)) snprintf(t, sizeof t, "d  (%.4f h)", P * 24);
+    else snprintf(t, sizeof t, "d");
+    gtk_label_set_text(GTK_LABEL(D.per_h), t);
+    if (phase_mode() || xmode() == 4) pm_plot_reset_zoom(D.plot), pm_plot_reset_zoom(D.cplot);
+    update_curve();
+}
+
+static gboolean on_period_focus_out(GtkWidget *w, GdkEventFocus *ev, gpointer d) { on_period_edit(w, d); return FALSE; }
+
+/* Del periodograma: P y T0 a la curva, que pasa a fase. */
+static void use_period_cb(double P, double T0, void *data)
+{
+    if (!D.cwin) return;
+    set_period_text(P, T0);
+    if (gtk_spin_button_get_value_as_int(GTK_SPIN_BUTTON(D.forder)) < 1) gtk_spin_button_set_value(GTK_SPIN_BUTTON(D.forder), 2);
+    gtk_combo_box_set_active(GTK_COMBO_BOX(D.xaxis), 4);   /* dispara la actualización */
+    on_period_edit(NULL, NULL);
+    gtk_window_present(GTK_WINDOW(D.cwin));
+}
+
+static void on_periodogram(GtkButton *b, gpointer d)
+{
+    PmSeries *s = S();
+    int k = (D.sel >= 0 && D.sel < D.dp.nst && D.dp.st[D.sel].role == PM_DP_VAR) ? D.sel : first_var();
+    if (k < 0 || !s->n || D.dp.nframes != s->n) { pm_message(GTK_MESSAGE_INFO, "%s", _("Primero marcá una variable y medí la serie.")); return; }
+    int n = s->n;
+    double *mv = g_new(double, n), *ev = g_new(double, n), *t = g_new(double, n);
+    pm_dp_curve(&D.dp, s, k, mv, ev, NULL);
+    int q = 0;
+    for (int i = 0; i < n; i++) {
+        double h = hjd_of(i);
+        if (isfinite(mv[i]) && isfinite(h)) { t[q] = h; mv[q] = mv[i]; ev[q] = ev[i]; q++; }
+    }
+    if (q < 6) pm_message(GTK_MESSAGE_INFO, "%s", _("Hacen falta al menos 6 puntos medidos de la variable."));
+    else pm_period_window(GTK_WINDOW(D.cwin), D.dp.st[k].name, t, mv, ev, q, use_period_cb, NULL);
+    g_free(mv); g_free(ev); g_free(t);
+}
+
 static void build_curve(void)
 {
     D.cwin = gtk_window_new(GTK_WINDOW_TOPLEVEL);
@@ -1479,14 +1668,16 @@ static void build_curve(void)
     gtk_combo_box_append_text(GTK_COMBO_BOX(D.xaxis), "HJD");
     gtk_combo_box_append_text(GTK_COMBO_BOX(D.xaxis), "JD");
     gtk_combo_box_append_text(GTK_COMBO_BOX(D.xaxis), _("Cuadro"));
+    gtk_combo_box_append_text(GTK_COMBO_BOX(D.xaxis), _("Fase"));
     gtk_combo_box_set_active(GTK_COMBO_BOX(D.xaxis), 0);
+    gtk_widget_set_tooltip_text(D.xaxis, _("«Fase» pliega la curva con el período y la época de abajo (HJD)"));
     g_signal_connect_swapped(D.xaxis, "changed", G_CALLBACK(on_fit_curve), NULL);
     g_signal_connect_swapped(D.xaxis, "changed", G_CALLBACK(update_curve), NULL);
     gtk_box_pack_start(GTK_BOX(tb), D.xaxis, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(tb), gtk_label_new(_("Abajo")), FALSE, FALSE, 6);
     D.lower = gtk_combo_box_new_text();
-    const char *lows[] = { _("Chequeo"), _("Comparaciones"), _("Masa de aire"), _("FWHM"), _("Fondo"), _("Transparencia") };
-    for (int k = 0; k < 6; k++) gtk_combo_box_append_text(GTK_COMBO_BOX(D.lower), lows[k]);
+    const char *lows[] = { _("Chequeo"), _("Comparaciones"), _("Masa de aire"), _("FWHM"), _("Fondo"), _("Transparencia"), _("Residuos del ajuste") };
+    for (int k = 0; k < 7; k++) gtk_combo_box_append_text(GTK_COMBO_BOX(D.lower), lows[k]);
     gtk_combo_box_set_active(GTK_COMBO_BOX(D.lower), 0);
     gtk_widget_set_tooltip_text(D.lower, _("Qué mostrar debajo de la curva para controlarla: la estrella de chequeo, cada comparación "
                                          "contra las demás, o las condiciones de cada cuadro"));
@@ -1507,6 +1698,39 @@ static void build_curve(void)
     gtk_box_pack_end(GTK_BOX(tb), btn(_("PNG…"), _("Guardar los dos gráficos como se ven, en una imagen"), G_CALLBACK(on_curve_png)), FALSE, FALSE, 0);
     gtk_box_pack_end(GTK_BOX(tb), btn(_("Ajustar"), _("Volver a ver todos los puntos (0 o doble clic en el gráfico)"), G_CALLBACK(on_fit_curve)), FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(vb), tb, FALSE, FALSE, 0);
+
+    /* Período: plegado en fase, ajuste de Fourier y periodograma. */
+    GtkWidget *pb = gtk_hbox_new(FALSE, 4);
+    gtk_box_pack_start(GTK_BOX(pb), gtk_label_new(_("Período")), FALSE, FALSE, 0);
+    D.per = gtk_entry_new();
+    gtk_entry_set_width_chars(GTK_ENTRY(D.per), 12);
+    gtk_widget_set_tooltip_text(D.per, _("Período en días (Enter para aplicar). Se puede traer del periodograma con clic derecho"));
+    g_signal_connect(D.per, "activate", G_CALLBACK(on_period_edit), NULL);
+    g_signal_connect(D.per, "focus-out-event", G_CALLBACK(on_period_focus_out), NULL);
+    gtk_box_pack_start(GTK_BOX(pb), D.per, FALSE, FALSE, 0);
+    D.per_h = gtk_label_new("d");
+    gtk_box_pack_start(GTK_BOX(pb), D.per_h, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(pb), gtk_label_new(_("Época T0 (HJD)")), FALSE, FALSE, 8);
+    D.t0 = gtk_entry_new();
+    gtk_entry_set_width_chars(GTK_ENTRY(D.t0), 15);
+    gtk_widget_set_tooltip_text(D.t0, _("Fase 0. Desde el periodograma: el máximo de brillo del ajuste. Para una eclipsante, poné el mínimo primario"));
+    g_signal_connect(D.t0, "activate", G_CALLBACK(on_period_edit), NULL);
+    g_signal_connect(D.t0, "focus-out-event", G_CALLBACK(on_period_focus_out), NULL);
+    gtk_box_pack_start(GTK_BOX(pb), D.t0, FALSE, FALSE, 0);
+    D.cycles = gtk_check_button_new_with_label(_("Dos ciclos"));
+    gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(D.cycles), TRUE);
+    g_signal_connect_swapped(D.cycles, "toggled", G_CALLBACK(update_curve), NULL);
+    gtk_box_pack_start(GTK_BOX(pb), D.cycles, FALSE, FALSE, 8);
+    gtk_box_pack_start(GTK_BOX(pb), gtk_label_new(_("Fourier")), FALSE, FALSE, 4);
+    D.forder = gtk_spin_button_new_with_range(0, PM_FOURIER_MAX, 1);
+    gtk_spin_button_set_value(GTK_SPIN_BUTTON(D.forder), 2);
+    gtk_widget_set_tooltip_text(D.forder, _("Orden de la serie de Fourier que se ajusta con el período (0 = sin ajuste). "
+                                          "Amplitud y residuos salen de este ajuste"));
+    g_signal_connect_swapped(D.forder, "value-changed", G_CALLBACK(update_curve), NULL);
+    gtk_box_pack_start(GTK_BOX(pb), D.forder, FALSE, FALSE, 0);
+    gtk_box_pack_end(GTK_BOX(pb), btn(_("Periodograma…"), _("Buscar el período: Lomb-Scargle, PDM o Fourier, en otra ventana (P)"),
+                                      G_CALLBACK(on_periodogram)), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(vb), pb, FALSE, FALSE, 0);
 
     D.plot = pm_plot_new(500, 260);
     D.cplot = pm_plot_new(500, 120);

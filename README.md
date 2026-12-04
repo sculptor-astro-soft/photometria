@@ -66,11 +66,18 @@ cuadros: en memoria hay **un solo cuadro completo a la vez**.
    con **Corregir a mano (M)** un clic las pone donde van, solo en ese cuadro.
 6. **Curva de luz** (botón «5. Curva de luz…» o G; se abre sola al terminar de medir): una ventana aparte, que se
    puede agrandar, con la curva de cada variable arriba y debajo, a elección, el **chequeo**, **cada comparación
-   contra las demás** (apiladas, con su rms: la más dispersa es la sospechosa de variable), la masa de aire, el
+   contra las demás** (apiladas y unidas con una línea, con su nombre y su rms: la más dispersa es la sospechosa de variable), la masa de aire, el
    FWHM, el fondo o la transparencia. Eje en hora UT, HJD, JD o número de cuadro; barras de error; los cuadros con
    estrellas perdidas o saturadas, en cruces naranjas. Al pasar el mouse muestra cuadro, hora y Δm ± error; un clic
    en un punto lleva a ese cuadro en la ventana principal; arrastrar hace zoom de caja (los dos gráficos comparten
    el eje x) y doble clic o 0 vuelve a ajustar. Se guarda en PNG (los dos gráficos), CSV o AAVSO.
+
+7. **Período y fase**: en la ventana de la curva, **Periodograma…** (o P) abre otra ventana con **Lomb-Scargle**
+   generalizado (con probabilidad de falsa alarma), **PDM** de Stellingwerf o el **barrido de series de Fourier**
+   de Harris, en frecuencia o en período, con los 12 mejores picos afinados y la fase con el período elegido.
+   **Clic derecho** sobre un pico (en el gráfico o en la lista) lo lleva a la curva de luz como P, 2P o P/2. La
+   curva pasa a **fase** (uno o dos ciclos) con el ajuste de Fourier del orden elegido, su amplitud y rms, y abajo
+   se pueden ver los **residuos del ajuste**. El período y la época T0 (HJD) también se escriben a mano.
 
 - Apertura en múltiplos del FWHM de cada cuadro (sigue al seeing) o fija en píxeles; gap, anillo, radio de búsqueda
   y saturación.

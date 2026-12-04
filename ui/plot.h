@@ -7,7 +7,7 @@
 
 #define PM_PLOT_SERIES 32
 
-typedef enum { PM_PLOT_LINE = 0, PM_PLOT_POINTS, PM_PLOT_STEPS, PM_PLOT_CROSSES } PmPlotStyle;
+typedef enum { PM_PLOT_LINE = 0, PM_PLOT_POINTS, PM_PLOT_STEPS, PM_PLOT_CROSSES, PM_PLOT_LINEPOINTS } PmPlotStyle;
 
 typedef struct {
     double *x, *y;
@@ -18,6 +18,8 @@ typedef struct {
     double *e;        /* barras de error en y (NULL = sin barras) */
     int    *id;       /* identificador de cada punto (NULL = el índice) */
     double  size;     /* lado del punto en px (0 = 3) */
+    char    tag[32];  /* nombre escrito junto a la serie, a la derecha (en vez de la leyenda) */
+    double  tag_y;
 } PmPlotSeries;
 
 typedef struct {
@@ -46,6 +48,8 @@ typedef struct {
     double     dx0, dy0, dx1, dy1;
     double     cur_mark_x, cur_mark_y;   /* punto destacado (el cuadro mostrado); NaN = ninguno */
     void     (*on_zoom)(void *data);     /* el usuario cambió el zoom (para enlazar ejes x) */
+    /* Botón derecho (con interactive): coordenadas de datos y el evento (para un menú). */
+    void     (*on_rclick)(double x, double y, GdkEventButton *ev, void *data);
 } PmPlot;
 
 PmPlot *pm_plot_new(int w, int h);
