@@ -737,6 +737,22 @@ static void test_diffphot(void)
     CHECK(pm_dp_load(&d2, tmp("dp.pmdiff"), msg, sizeof msg) == 0 && d2.nst == 5 && fabs(d2.st[0].x - d.st[0].x) < 1e-3 &&
           fabs(d2.st[1].cat - d.st[1].cat) < 1e-3 && d2.st[4].role == PM_DP_CHECK, "abrir las estrellas");
     pm_dp_free(&d2);
+    /* Curva de la noche: guardar y volver a leer. */
+    CHECK(pm_dp_save_curve(&d, &s, tmp("dp.pmcurve"), msg, sizeof msg) == 0, "guardar la curva (%s)", msg);
+    PmCurve cv;
+    CHECK(pm_curve_load(tmp("dp.pmcurve"), d.st[v].name, &cv, msg, sizeof msg) == 0 && cv.catalog && !strcmp(cv.star, d.st[v].name),
+          "abrir la curva (%s)", msg);
+    {
+        int q = 0;
+        for (int i = 0; i < s.n; i++) if (isfinite(mag[i])) q++;
+        CHECK(cv.n == q && fabs(cv.y[0] - mag[0]) < 1e-4, "la curva guardada tiene los %d puntos (%d)", q, cv.n);
+        pm_curve_free(&cv);
+    }
+    char nl[16];
+    pm_night_label(2461375.54, nl, sizeof nl);
+    CHECK(!strcmp(nl, "2026-11-30"), "la noche del 30 sigue pasada la 0 h UT (%s)", nl);
+    pm_night_label(2461375.4, nl, sizeof nl);
+    CHECK(!strcmp(nl, "2026-11-30"), "la noche del 30 a las 21:36 UT (%s)", nl);
     pm_dp_free(&d);
     pm_series_free(&s);
     rng = rng0;   /* que las pruebas siguientes vean los mismos números de siempre */
@@ -1278,6 +1294,19 @@ static void test_period(void)
     CHECK(pm_fourier_fit(t, y, e, n, 1 / P, 2, 2460000.0, c, &rms) == 0, "ajuste de Fourier");
     CHECK(fabs(hypot(c[1], c[2]) - 0.15) < 0.005 && fabs(hypot(c[3], c[4]) - 0.05) < 0.005, "amplitudes %.4f %.4f", hypot(c[1], c[2]), hypot(c[3], c[4]));
     CHECK(rms < 0.012, "rms del ajuste %.4f", rms);
+    {
+        /* Tres noches con ceros distintos (+0.05 y −0.08 en la 1 y la 2). */
+        int night[300];
+        double yo[300];
+        for (int i = 0; i < n; i++) { night[i] = i / 100; yo[i] = y[i] + (night[i] == 1 ? 0.05 : night[i] == 2 ? -0.08 : 0); }
+        double off[3], rr;
+        CHECK(pm_fourier_fit_nights(t, yo, e, night, 3, n, 1 / P, 2, 2460000.0, c, off, &rr) == 0, "ajuste con ceros por noche");
+        CHECK(fabs(off[1] - 0.05) < 0.004 && fabs(off[2] + 0.08) < 0.004, "ceros por noche %.4f %.4f", off[1], off[2]);
+        CHECK(rr < 0.012, "rms con ceros por noche %.4f", rr);
+        pm_fourier_scan_nights(t, yo, e, night, 3, n, f, nf, 2, pw);
+        pm_period_peaks(pw, nf, 1, 1, 5, idx);
+        CHECK(fabs(1 / f[idx[0]] - P) / P < 0.005, "Fourier con ceros por noche: %.5f", 1 / f[idx[0]]);
+    }
     CHECK(fabs(pm_phase(2460000.0 + 2.5 * P, P, 2460000.0) - 0.5) < 1e-9, "fase");
     CHECK(pm_phase(2460000.0 - 0.25 * P, P, 2460000.0) > 0.74, "fase de un tiempo anterior a la época");
     free(f); free(pw);

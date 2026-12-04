@@ -79,6 +79,14 @@ cuadros: en memoria hay **un solo cuadro completo a la vez**.
    curva pasa a **fase** (uno o dos ciclos) con el ajuste de Fourier del orden elegido, su amplitud y rms, y abajo
    se pueden ver los **residuos del ajuste**. El período y la época T0 (HJD) también se escriben a mano.
 
+8. **Varias noches**: «Guardar esta noche…» escribe la curva de la serie (variables y chequeo, en HJD) en un archivo
+   `.pmcurve`; en otra noche del mismo campo, «Agregar noches…» las suma a la curva, **cada noche con su color**
+   (casilla para mostrarla u ocultarla). Con un período y un orden de Fourier, **«Ajustar los ceros»** ajusta un
+   cero por noche junto con la curva (como Harris et al. 1989), para que noches sin catálogo cierren en fase; los
+   ceros también se escriben a mano. El periodograma usa todas las noches a la vista (Fourier con un cero por noche;
+   Lomb-Scargle y PDM con cada noche centrada). Por línea de comandos, los `.pmcurve` se agregan a la lista:
+   `photometria --diferencial --estrellas campo.pmdiff --medir *.fits noches/*.pmcurve`.
+
 - Apertura en múltiplos del FWHM de cada cuadro (sigue al seeing) o fija en píxeles; gap, anillo, radio de búsqueda
   y saturación.
 - Δm respecto del ensamble (promedio pesado de las comparaciones usables en cada cuadro); con magnitud de catálogo

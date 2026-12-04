@@ -5,6 +5,7 @@
 #include "fits.h"
 #include "gettext.h"
 
+#include <ctype.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -452,5 +453,96 @@ int pm_dp_load(PmDiffPhot *d, const char *path, char *msg, size_t len)
     *d = nd;
     pm_dp_resize(d, nf);
     if (msg && len) snprintf(msg, len, _("%d estrellas"), d->nst);
+    return 0;
+}
+
+void pm_night_label(double jd, char *out, size_t len)
+{
+    if (!isfinite(jd)) { snprintf(out, len, "?"); return; }
+    /* Fecha civil de JD − 0.5 (Meeus, cap. 7). */
+    double z = floor(jd - 0.5 + 0.5), a = z;
+    if (z >= 2299161) { double al = floor((z - 1867216.25) / 36524.25); a = z + 1 + al - floor(al / 4); }
+    double b = a + 1524, c = floor((b - 122.1) / 365.25), d = floor(365.25 * c), e = floor((b - d) / 30.6001);
+    int day = (int)(b - d - floor(30.6001 * e)), mon = (int)(e < 14 ? e - 1 : e - 13), yr = (int)(mon > 2 ? c - 4716 : c - 4715);
+    snprintf(out, len, "%04d-%02d-%02d", yr, mon, day);
+}
+
+int pm_dp_save_curve(const PmDiffPhot *d, const PmSeries *s, const char *path, char *msg, size_t len)
+{
+    int n = s->n < d->nframes ? s->n : d->nframes, allcat = 1, nc = 0;
+    double *mag = malloc(sizeof(double) * (size_t)(s->n > 0 ? s->n : 1)), *err = malloc(sizeof(double) * (size_t)(s->n > 0 ? s->n : 1));
+    FILE *f = fopen(path, "w");
+    if (!f || !mag || !err) { if (f) fclose(f); free(mag); free(err); snprintf(msg, len, _("no se pudo escribir «%s»"), path); return -1; }
+    char night[16] = "?";
+    for (int i = 0; i < s->n; i++) if (isfinite(s->f[i].jd)) { pm_night_label(s->f[i].jd, night, sizeof night); break; }
+    fprintf(f, "# Photometria — curva de luz de una noche (HJD, Δm, σ, masa de aire)\nnight %s\n", night);
+    fprintf(f, "comps ");
+    for (int k = 0; k < d->nst; k++) if (d->st[k].role == PM_DP_COMP) { fprintf(f, "%s%s", nc ? "," : "", d->st[k].name); nc++; if (!isfinite(d->st[k].cat)) allcat = 0; }
+    fprintf(f, "\nscale %s\n", allcat && nc ? "catalog" : "ensemble");
+    int pts = 0;
+    PmFrame *r = s->ref >= 0 && s->ref < s->n ? &s->f[s->ref] : (s->n ? &s->f[0] : NULL);
+    for (int k = 0; k < d->nst; k++) {
+        if (d->st[k].role == PM_DP_COMP) continue;
+        pm_dp_curve(d, s, k, mag, err, NULL);
+        for (int i = 0; i < n; i++) {
+            if (!isfinite(mag[i]) || !isfinite(s->f[i].jd)) continue;
+            double hc = r ? pm_helio_correction(s->f[i].jd, r->ra, r->dec) : NAN;
+            fprintf(f, "pt %s %.6f %.5f %.5f %.4f\n", d->st[k].name, s->f[i].jd + (isfinite(hc) ? hc : 0), mag[i], err[i], s->f[i].airmass);
+            pts++;
+        }
+    }
+    free(mag); free(err);
+    if (fclose(f)) { snprintf(msg, len, _("no se pudo escribir «%s»"), path); return -1; }
+    snprintf(msg, len, _("%d puntos"), pts);
+    return 0;
+}
+
+void pm_curve_free(PmCurve *c)
+{
+    free(c->hjd); free(c->y); free(c->e); free(c->x);
+    memset(c, 0, sizeof *c);
+}
+
+int pm_curve_load(const char *path, const char *star, PmCurve *c, char *msg, size_t len)
+{
+    memset(c, 0, sizeof *c);
+    FILE *f = fopen(path, "r");
+    if (!f) { snprintf(msg, len, _("no se pudo abrir «%s»"), path); return -1; }
+    char line[512], first[32] = "", want[32] = "";
+    /* Primera pasada: qué estrella leer. */
+    int found = 0;
+    while (fgets(line, sizeof line, f)) {
+        char nm[32];
+        if (sscanf(line, "pt %31s", nm) == 1) {
+            if (!first[0] && toupper((unsigned char)nm[0]) == 'V') snprintf(first, sizeof first, "%s", nm);
+            if (!first[0]) snprintf(first, sizeof first, "%s", nm);
+            if (star && !strcmp(nm, star)) found = 1;
+        }
+    }
+    snprintf(want, sizeof want, "%s", found ? star : first);
+    rewind(f);
+    int cap = 256;
+    c->hjd = malloc(sizeof(double) * (size_t)cap); c->y = malloc(sizeof(double) * (size_t)cap);
+    c->e = malloc(sizeof(double) * (size_t)cap); c->x = malloc(sizeof(double) * (size_t)cap);
+    snprintf(c->star, sizeof c->star, "%s", want);
+    while (fgets(line, sizeof line, f)) {
+        char nm[32];
+        double t, y, e, x = NAN;
+        if (!strncmp(line, "night ", 6)) sscanf(line + 6, "%15s", c->night);
+        else if (!strncmp(line, "scale ", 6)) c->catalog = !strncmp(line + 6, "catalog", 7);
+        else if (!strncmp(line, "comps ", 6)) { snprintf(c->comps, sizeof c->comps, "%.255s", line + 6); c->comps[strcspn(c->comps, "\r\n")] = 0; }
+        else if (sscanf(line, "pt %31s %lf %lf %lf %lf", nm, &t, &y, &e, &x) >= 4 && !strcmp(nm, want)) {
+            if (c->n == cap) {
+                cap *= 2;
+                c->hjd = realloc(c->hjd, sizeof(double) * (size_t)cap); c->y = realloc(c->y, sizeof(double) * (size_t)cap);
+                c->e = realloc(c->e, sizeof(double) * (size_t)cap); c->x = realloc(c->x, sizeof(double) * (size_t)cap);
+            }
+            c->hjd[c->n] = t; c->y[c->n] = y; c->e[c->n] = e; c->x[c->n] = x; c->n++;
+        }
+    }
+    fclose(f);
+    if (!c->n) { snprintf(msg, len, _("«%s» no tiene puntos"), path); pm_curve_free(c); return -1; }
+    if (!c->night[0]) pm_night_label(c->hjd[0], c->night, sizeof c->night);
+    snprintf(msg, len, _("%s: %d puntos de %s"), c->night, c->n, c->star);
     return 0;
 }

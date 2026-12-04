@@ -252,8 +252,9 @@ void   pm_phot_window(void);
 /* period.c: periodograma (Lomb-Scargle, PDM, Fourier). t en días (HJD). Al elegir un
  * período se llama use(P, T0) con T0 = época del máximo de brillo del ajuste. */
 typedef void (*PmUsePeriod)(double P, double T0, void *data);
+/* night[i] en 0..nn−1 (NULL o nn = 1: una sola noche); labels: el nombre de cada noche. */
 void   pm_period_window(GtkWindow *parent, const char *name, const double *t, const double *y, const double *e, int n,
-                        PmUsePeriod use, void *data);
+                        const int *night, int nn, char (*labels)[24], PmUsePeriod use, void *data);
 
 /* cli.c */
 int    pm_cli_wants(int argc, char **argv);

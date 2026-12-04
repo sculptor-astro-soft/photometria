@@ -35,6 +35,14 @@ static struct {
     GtkWidget *cpaned, *per, *t0, *per_h, *cycles, *forder;
     PmPlot *plot, *cplot;
     double *cx_cache;              /* x de cada cuadro en el eje elegido (para los saltos) */
+    /* Otras noches (curvas .pmcurve) y la de esta serie. */
+    struct { PmCurve c; int visible; double off; } ext[PM_NIGHTS_MAX - 1];
+    int next, cur_visible;
+    double cur_off;
+    double xbase;                  /* origen del eje x en HJD con varias noches */
+    int multi;                     /* hay otras noches a la vista */
+    GtkWidget *ntv, *autozero;
+    GtkListStore *nstore;
     PmDiffPhot dp;
     int cur;                       /* cuadro mostrado */
     PmImage *img;                  /* ese cuadro, completo (el único en memoria) */
@@ -61,6 +69,7 @@ static void curve_cursor(void);
 static void open_curve(void);
 static void on_periodogram(GtkButton *b, gpointer d);
 static GtkWidget *btn(const char *label, const char *tip, GCallback cb);
+static GtkWidget *framed(const char *t, GtkWidget *w);
 
 /* ---------- colores y nombres ---------- */
 
@@ -531,13 +540,13 @@ static double tx(int i, double jd0)
         if (isfinite(P) && isfinite(h)) return pm_phase(h, P, isfinite(T0) ? T0 : 0);
         mode = 0;
     }
-    if (mode == 3 || !isfinite(jd0) || !isfinite(s->f[i].jd)) return i + 1;
+    if ((mode == 3 && !D.multi) || !isfinite(jd0) || !isfinite(s->f[i].jd)) return i + 1;
     if (mode == 1) {
-        PmFrame *r = &s->f[s->ref >= 0 ? s->ref : 0];
-        double hc = pm_helio_correction(s->f[i].jd, r->ra, r->dec);
-        return s->f[i].jd + (isfinite(hc) ? hc : 0) - floor(jd0);
+        double h = hjd_of(i);
+        return h - (D.multi ? D.xbase : floor(jd0));
     }
-    if (mode == 2) return s->f[i].jd - floor(jd0);
+    if (D.multi && mode != 2) { double h = hjd_of(i); return isfinite(h) ? h - D.xbase : NAN; }
+    if (mode == 2) return s->f[i].jd - (D.multi ? D.xbase : floor(jd0));
     return (s->f[i].jd - jd0) * 24;
 }
 
@@ -572,6 +581,90 @@ static const double PALETTE[8][3] = {
     { 0.85, 0.30, 0.10 }, { 0.55, 0.10, 0.60 }, { 0.10, 0.55, 0.20 }, { 0.15, 0.40, 0.85 },
     { 0.75, 0.55, 0.00 }, { 0.00, 0.60, 0.65 }, { 0.60, 0.30, 0.20 }, { 0.40, 0.40, 0.40 } };
 
+/* ---------- varias noches ---------- */
+
+static const double NCOL[8][3] = {
+    { 0.85, 0.30, 0.10 }, { 0.15, 0.40, 0.85 }, { 0.10, 0.55, 0.20 }, { 0.55, 0.10, 0.60 },
+    { 0.75, 0.55, 0.00 }, { 0.00, 0.60, 0.65 }, { 0.60, 0.30, 0.20 }, { 0.40, 0.40, 0.40 } };
+
+static int ext_visible(void)
+{
+    for (int j = 0; j < D.next; j++) if (D.ext[j].visible) return 1;
+    return 0;
+}
+
+static void cur_night_label(char *o, size_t n)
+{
+    PmSeries *s = S();
+    o[0] = 0;
+    for (int i = 0; i < s->n; i++) if (isfinite(s->f[i].jd)) { pm_night_label(s->f[i].jd, o, n); return; }
+    snprintf(o, n, "%s", _("esta serie"));
+}
+
+/* Todos los puntos de la primera variable a la vista: esta serie y las otras
+ * noches. src ≥ 0: cuadro de esta serie; src < 0: −1 − (noche·2²⁰ + punto).
+ * night: índice compacto (0 = la primera noche a la vista, la de referencia). */
+static int gather_nights(double **pt, double **py, double **pe, int **pn, int **psrc, char (*labels)[24], int *pnn, int *map)
+{
+    PmSeries *s = S();
+    int cap = s->n;
+    for (int j = 0; j < D.next; j++) if (D.ext[j].visible) cap += D.ext[j].c.n;
+    double *t = g_new(double, cap ? cap : 1), *y = g_new(double, cap ? cap : 1), *e = g_new(double, cap ? cap : 1);
+    int *ni = g_new(int, cap ? cap : 1), *src = g_new(int, cap ? cap : 1), n = 0, nn = 0;
+    int v0 = first_var();
+    if (D.cur_visible && v0 >= 0 && s->n && D.dp.nframes == s->n) {
+        double *mv = g_new(double, s->n), *ev = g_new(double, s->n);
+        pm_dp_curve(&D.dp, s, v0, mv, ev, NULL);
+        int any = 0;
+        for (int i = 0; i < s->n; i++) {
+            double h = hjd_of(i);
+            if (!isfinite(mv[i]) || !isfinite(h)) continue;
+            t[n] = h; y[n] = mv[i]; e[n] = ev[i]; ni[n] = nn; src[n] = i; n++; any = 1;
+        }
+        if (any) { if (labels) cur_night_label(labels[nn], 24); if (map) map[nn] = -1; nn++; }
+        g_free(mv); g_free(ev);
+    }
+    for (int j = 0; j < D.next && nn < PM_NIGHTS_MAX; j++) {
+        if (!D.ext[j].visible) continue;
+        PmCurve *c = &D.ext[j].c;
+        for (int k = 0; k < c->n; k++) { t[n] = c->hjd[k]; y[n] = c->y[k]; e[n] = c->e[k]; ni[n] = nn; src[n] = -1 - ((j << 20) | k); n++; }
+        if (labels) snprintf(labels[nn], 24, "%s", c->night);
+        if (map) map[nn] = j;
+        nn++;
+    }
+    *pt = t; *py = y; *pe = e; *pn = ni; *psrc = src; *pnn = nn;
+    return n;
+}
+
+/* Cero aplicado a una noche (−1 = esta serie). */
+static double night_off(int j) { return j < 0 ? D.cur_off : D.ext[j].off; }
+
+enum { NC_VIS, NC_COLOR, NC_NAME, NC_N, NC_OFF, NC_IDX, NC_COLS };
+
+static void refill_nights(void)
+{
+    if (!D.nstore) return;
+    gtk_list_store_clear(D.nstore);
+    char lab[24], cnt[16], off[24];
+    int col = 0;
+    PmSeries *s = S();
+    int v0 = first_var(), q = 0;
+    if (v0 >= 0 && D.dp.nframes == s->n) for (int i = 0; i < s->n; i++) q += D.dp.done[i] && !s->f[i].excluded;
+    cur_night_label(lab, sizeof lab);
+    for (int j = -1; j < D.next; j++) {
+        GtkTreeIter it;
+        gtk_list_store_append(D.nstore, &it);
+        const double *c = NCOL[col++ % 8];
+        char hex[16], name[64];
+        snprintf(hex, sizeof hex, "#%02x%02x%02x", (int)(c[0] * 255), (int)(c[1] * 255), (int)(c[2] * 255));
+        if (j < 0) { snprintf(name, sizeof name, _("%s (esta serie)"), lab); snprintf(cnt, sizeof cnt, "%d", q); }
+        else { snprintf(name, sizeof name, "%s · %s", D.ext[j].c.night, D.ext[j].c.star); snprintf(cnt, sizeof cnt, "%d", D.ext[j].c.n); }
+        snprintf(off, sizeof off, "%+.4f", night_off(j));
+        gtk_list_store_set(D.nstore, &it, NC_VIS, j < 0 ? D.cur_visible : D.ext[j].visible, NC_COLOR, hex, NC_NAME, name,
+                           NC_N, cnt, NC_OFF, off, NC_IDX, j, -1);
+    }
+}
+
 /* Dos ciclos de fase: cada punto se repite en x + 1. */
 static void double_cycle(PmPlot *p)
 {
@@ -598,11 +691,20 @@ static void update_curve(void)
     g_free(D.cx_cache);
     D.cx_cache = n ? g_new(double, n) : NULL;
     double jd0 = jd0_of();
+    /* Con otras noches a la vista el eje es HJD desde el día de la primera. */
+    D.multi = ext_visible();
+    if (D.multi) {
+        double mn = INFINITY;
+        for (int i = 0; i < n; i++) { double h = hjd_of(i); if (isfinite(h)) mn = fmin(mn, h); }
+        for (int j = 0; j < D.next; j++) if (D.ext[j].visible) for (int k = 0; k < D.ext[j].c.n; k++) mn = fmin(mn, D.ext[j].c.hjd[k]);
+        D.xbase = isfinite(mn) ? floor(mn) : 0;
+    }
     for (int i = 0; i < n; i++) D.cx_cache[i] = tx(i, jd0);
     int mode = xmode();
     char xl[64];
     int fold = phase_mode();
     if (fold) snprintf(xl, sizeof xl, "%s", _("fase"));
+    else if (D.multi) snprintf(xl, sizeof xl, "%s − %.0f", mode == 2 ? "JD" : "HJD", D.xbase);
     else if (mode == 3 || !isfinite(jd0)) snprintf(xl, sizeof xl, "%s", _("cuadro"));
     else if (mode == 1 || mode == 4) snprintf(xl, sizeof xl, "HJD − %.0f", floor(jd0));
     else if (mode == 2) snprintf(xl, sizeof xl, "JD − %.0f", floor(jd0));
@@ -612,16 +714,46 @@ static void update_curve(void)
     D.plot->show_err = D.cplot->show_err = errb;
     int low = gtk_combo_box_get_active(GTK_COMBO_BOX(D.lower));
     char stats[400] = "";
+    /* Todas las noches a la vista (primera variable) y, con un período, el ajuste
+     * de Fourier con un cero por noche; los ceros se aplican antes de dibujar. */
+    double *gt = NULL, *gy = NULL, *ge = NULL;
+    int *gn = NULL, *gsrc = NULL, gnn = 0, gmap[PM_NIGHTS_MAX];
+    char glab[PM_NIGHTS_MAX][24];
+    int gcount = gather_nights(&gt, &gy, &ge, &gn, &gsrc, glab, &gnn, gmap);
+    double fc[2 * PM_FOURIER_MAX + 1], fT0 = NAN, P = cur_period(), frms = NAN;
+    int fm = D.forder ? gtk_spin_button_get_value_as_int(GTK_SPIN_BUTTON(D.forder)) : 0, have_fit = 0;
+    int autoz = D.autozero && gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(D.autozero)) && gnn > 1;
+    if (isfinite(P) && fm > 0 && gcount >= 2 * fm + 1 + gnn) {
+        fT0 = isfinite(cur_t0()) ? cur_t0() : gt[0];
+        double off[PM_NIGHTS_MAX] = { 0 };
+        if (autoz) {
+            if (pm_fourier_fit_nights(gt, gy, ge, gn, gnn, gcount, 1 / P, fm, fT0, fc, off, &frms) == 0) {
+                have_fit = 1;
+                for (int k = 0; k < gnn; k++) { if (gmap[k] < 0) D.cur_off = off[k]; else D.ext[gmap[k]].off = off[k]; }
+            }
+        } else {
+            double *yy = g_new(double, gcount);
+            for (int i = 0; i < gcount; i++) yy[i] = gy[i] - night_off(gmap[gn[i]]);
+            have_fit = pm_fourier_fit(gt, yy, ge, gcount, 1 / P, fm, fT0, fc, &frms) == 0;
+            g_free(yy);
+        }
+    } else if (autoz) {
+        /* Sin período no hay con qué ajustar los ceros: quedan en 0. */
+        D.cur_off = 0;
+        for (int j = 0; j < D.next; j++) D.ext[j].off = 0;
+    }
+    if (!D.multi && !autoz && D.next == 0) D.cur_off = 0;
     if (n && D.dp.nframes == n) {
         double *x = g_new(double, n), *y = g_new(double, n), *e = g_new(double, n), *mv = g_new(double, n), *ev = g_new(double, n);
         int *id = g_new(int, n);
         int slot = 0, allcat = 1, ncomp = 0;
         for (int k = 0; k < D.dp.nst; k++) if (D.dp.st[k].role == PM_DP_COMP) { ncomp++; if (!isfinite(D.dp.st[k].cat)) allcat = 0; }
         /* Arriba: las variables; los cuadros con avisos, en cruces aparte. */
-        int first = 1;
+        int first = 1, v0 = first_var();
         for (int k = 0; k < D.dp.nst && slot < 5; k++) {
-            if (D.dp.st[k].role != PM_DP_VAR) continue;
+            if (D.dp.st[k].role != PM_DP_VAR || (k == v0 && !D.cur_visible && D.next)) continue;
             pm_dp_curve(&D.dp, s, k, mv, ev, NULL);
+            if (k == v0) for (int i = 0; i < n; i++) mv[i] -= D.cur_off;
             int m = 0, w = 0;
             double *wx = g_new(double, n), *wy = g_new(double, n);
             int *wid = g_new(int, n);
@@ -630,7 +762,12 @@ static void update_curve(void)
                 if (warn && frame_warn(i)) { wx[w] = D.cx_cache[i]; wy[w] = mv[i]; wid[w++] = i; continue; }
                 x[m] = D.cx_cache[i]; y[m] = mv[i]; e[m] = ev[i]; id[m++] = i;
             }
-            pm_plot_set(D.plot, slot, x, y, m, PM_PLOT_POINTS, PALETTE[slot][0], PALETTE[slot][1], PALETTE[slot][2], D.dp.st[k].name);
+            if (D.multi && k == v0) {
+                char nl[24], lab[64];
+                cur_night_label(nl, sizeof nl);
+                snprintf(lab, sizeof lab, "%s %s", D.dp.st[k].name, nl);
+                pm_plot_set(D.plot, slot, x, y, m, PM_PLOT_POINTS, NCOL[0][0], NCOL[0][1], NCOL[0][2], lab);
+            } else pm_plot_set(D.plot, slot, x, y, m, PM_PLOT_POINTS, PALETTE[slot][0], PALETTE[slot][1], PALETTE[slot][2], D.dp.st[k].name);
             pm_plot_set_err(D.plot, slot, e);
             pm_plot_set_ids(D.plot, slot, id);
             D.plot->s[slot].size = 4;
@@ -666,29 +803,43 @@ static void update_curve(void)
         snprintf(D.plot->title, sizeof D.plot->title, "%s", _("Curva de luz"));
         snprintf(D.plot->note, sizeof D.plot->note, "%s", stats);
 
-        /* Ajuste de Fourier de la primera variable con el período elegido. */
-        double fc[2 * PM_FOURIER_MAX + 1], fT0 = NAN, P = cur_period(), frms = NAN;
-        int fm = D.forder ? gtk_spin_button_get_value_as_int(GTK_SPIN_BUTTON(D.forder)) : 0, have_fit = 0;
+        /* Las otras noches, cada una con su color y su cero. */
+        for (int j = 0; j < D.next && slot < PM_PLOT_SERIES - 2; j++) {
+            if (!D.ext[j].visible) continue;
+            PmCurve *c = &D.ext[j].c;
+            double *ox = g_new(double, c->n), *oy = g_new(double, c->n), *oe = g_new(double, c->n);
+            int *oid = g_new(int, c->n);
+            for (int k = 0; k < c->n; k++) {
+                ox[k] = fold ? pm_phase(c->hjd[k], P, isfinite(cur_t0()) ? cur_t0() : 0) : c->hjd[k] - D.xbase;
+                oy[k] = c->y[k] - D.ext[j].off;
+                oe[k] = c->e[k];
+                oid[k] = -1 - ((j << 20) | k);
+            }
+            const double *cl = NCOL[(j + 1) % 8];
+            char lab[64];
+            snprintf(lab, sizeof lab, "%s %s", c->star, c->night);
+            pm_plot_set(D.plot, slot, ox, oy, c->n, PM_PLOT_POINTS, cl[0], cl[1], cl[2], lab);
+            pm_plot_set_err(D.plot, slot, oe);
+            pm_plot_set_ids(D.plot, slot, oid);
+            D.plot->s[slot].size = 4;
+            slot++;
+            g_free(ox); g_free(oy); g_free(oe); g_free(oid);
+        }
+        if (D.multi && gcount) {
+            double t0 = INFINITY, t1 = -INFINITY;
+            for (int i = 0; i < gcount; i++) { t0 = fmin(t0, gt[i]); t1 = fmax(t1, gt[i]); }
+            snprintf(stats, sizeof stats, _("%d noches · %d puntos · %.2f d%s"), gnn, gcount, t1 - t0,
+                     autoz ? (have_fit ? _(" · ceros ajustados") : _(" · ceros en 0 (falta un período)")) : "");
+            snprintf(D.plot->note, sizeof D.plot->note, "%s", stats);
+        }
         double *resid = g_new(double, n);
         for (int i = 0; i < n; i++) resid[i] = NAN;
-        int v0 = first_var();
-        if (v0 >= 0 && isfinite(P) && fm > 0) {
+        if (have_fit) {
             pm_dp_curve(&D.dp, s, v0, mv, ev, NULL);
-            double *ft = g_new(double, n), *fy = g_new(double, n), *fe = g_new(double, n);
-            int q = 0;
             for (int i = 0; i < n; i++) {
                 double h = hjd_of(i);
-                if (isfinite(mv[i]) && isfinite(h)) { ft[q] = h; fy[q] = mv[i]; fe[q] = ev[i]; q++; }
+                if (isfinite(mv[i]) && isfinite(h)) resid[i] = mv[i] - D.cur_off - pm_fourier_eval(fc, fm, 1 / P, fT0, h);
             }
-            fT0 = isfinite(cur_t0()) ? cur_t0() : (q ? ft[0] : 0);
-            if (q >= 2 * fm + 2 && pm_fourier_fit(ft, fy, fe, q, 1 / P, fm, fT0, fc, &frms) == 0) {
-                have_fit = 1;
-                for (int i = 0; i < n; i++) {
-                    double h = hjd_of(i);
-                    if (isfinite(mv[i]) && isfinite(h)) resid[i] = mv[i] - pm_fourier_eval(fc, fm, 1 / P, fT0, h);
-                }
-            }
-            g_free(ft); g_free(fy); g_free(fe);
         }
         if (have_fit && slot < PM_PLOT_SERIES) {
             int m = 0;
@@ -701,6 +852,21 @@ static void update_curve(void)
                     lo = fmin(lo, y[k]); hi = fmax(hi, y[k]);
                 }
                 m = 401;
+            } else if (D.multi) {
+                /* Varias noches: el ajuste muestreado dentro de cada noche, cortado entre noches. */
+                g_free(x); g_free(y);
+                x = g_new(double, gnn * 202 + 2); y = g_new(double, gnn * 202 + 2);
+                for (int k = 0; k < gnn; k++) {
+                    double a = INFINITY, b = -INFINITY;
+                    for (int i = 0; i < gcount; i++) if (gn[i] == k) { a = fmin(a, gt[i]); b = fmax(b, gt[i]); }
+                    if (!isfinite(a)) continue;
+                    for (int q = 0; q <= 200; q++) {
+                        double h = a + (b - a) * q / 200;
+                        x[m] = h - D.xbase; y[m] = pm_fourier_eval(fc, fm, 1 / P, fT0, h);
+                        lo = fmin(lo, y[m]); hi = fmax(hi, y[m]); m++;
+                    }
+                    x[m] = x[m - 1]; y[m] = NAN; m++;
+                }
             } else {
                 /* En tiempo: la curva del ajuste muestreada fino entre cada par de cuadros. */
                 for (int i = 0; i < n; i++) {
@@ -799,9 +965,25 @@ static void update_curve(void)
             }
             char lab[64];
             snprintf(lab, sizeof lab, "rms %.4f", m ? sqrt(ss / m) : NAN);
-            pm_plot_set(D.cplot, 0, x, y, m, PM_PLOT_POINTS, 0.85, 0.3, 0.1, lab);
+            pm_plot_set(D.cplot, 0, x, y, m, PM_PLOT_POINTS, NCOL[0][0], NCOL[0][1], NCOL[0][2], lab);
             pm_plot_set_ids(D.cplot, 0, id);
             D.cplot->no_legend = 0;
+            int sl = 1;
+            for (int j = 0; have_fit && j < D.next && sl < PM_PLOT_SERIES; j++) {
+                if (!D.ext[j].visible) continue;
+                PmCurve *c = &D.ext[j].c;
+                double *ox = g_new(double, c->n), *oy = g_new(double, c->n), s2 = 0;
+                for (int k = 0; k < c->n; k++) {
+                    ox[k] = fold ? pm_phase(c->hjd[k], P, fT0) : c->hjd[k] - D.xbase;
+                    oy[k] = c->y[k] - D.ext[j].off - pm_fourier_eval(fc, fm, 1 / P, fT0, c->hjd[k]);
+                    s2 += oy[k] * oy[k];
+                }
+                char lb[64];
+                snprintf(lb, sizeof lb, "%s  rms %.4f", c->night, c->n ? sqrt(s2 / c->n) : NAN);
+                const double *cl = NCOL[(j + 1) % 8];
+                pm_plot_set(D.cplot, sl++, ox, oy, c->n, PM_PLOT_POINTS, cl[0], cl[1], cl[2], lb);
+                g_free(ox); g_free(oy);
+            }
             ylow = _("residuos del ajuste de Fourier");
             if (!m) snprintf(note, sizeof note, "%s", _("poné un período (o usá el periodograma) y un orden de Fourier mayor que 0"));
         } else {
@@ -828,6 +1010,8 @@ static void update_curve(void)
         pm_plot_labels(D.plot, xl, _("Δm"));
         pm_plot_labels(D.cplot, xl, "");
     }
+    g_free(gt); g_free(gy); g_free(ge); g_free(gn); g_free(gsrc);
+    refill_nights();
     if (phase_mode() && gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(D.cycles))) {
         double_cycle(D.plot);
         double_cycle(D.cplot);
@@ -837,6 +1021,13 @@ static void update_curve(void)
     if (stats[0]) gtk_widget_hide(D.cstats); else gtk_widget_show(D.cstats);
     D.cplot->xmin = D.plot->xmin;
     D.cplot->xmax = D.plot->xmax;
+    if (D.multi && !phase_mode() && !isfinite(D.plot->xmin)) {
+        /* Con varias noches, el gráfico de abajo (de esta noche) en el mismo eje que el de arriba. */
+        double a = INFINITY, b = -INFINITY;
+        for (int k = 0; k < PM_PLOT_SERIES; k++)
+            for (int i = 0; i < D.plot->s[k].n; i++) if (isfinite(D.plot->s[k].x[i])) { a = fmin(a, D.plot->s[k].x[i]); b = fmax(b, D.plot->s[k].x[i]); }
+        if (b > a) { D.cplot->xmin = a - 0.015 * (b - a); D.cplot->xmax = b + 0.015 * (b - a); }
+    }
     curve_cursor();
 }
 
@@ -858,12 +1049,21 @@ static void curve_cursor(void)
     pm_plot_redraw(D.cplot);
 }
 
-static void on_pick(int series, int id, void *data) { show_frame(id); }
+static void on_pick(int series, int id, void *data) { if (id >= 0) show_frame(id); }
 
 static void hover_text(int series, int id, double x, double y, char *buf, size_t n, void *data)
 {
     PmSeries *s = S();
     PmPlot *p = data;
+    if (id < -1) {
+        /* Punto de otra noche: −1 − (noche·2²⁰ + punto). */
+        int j = (-1 - id) >> 20, k = (-1 - id) & 0xFFFFF;
+        if (j < D.next && k < D.ext[j].c.n) {
+            PmCurve *c = &D.ext[j].c;
+            snprintf(buf, n, "%s %s  HJD %.5f  %.4f ± %.4f", c->star, c->night, c->hjd[k], y, c->e[k]);
+            return;
+        }
+    }
     if (id < 0 || id >= s->n) { snprintf(buf, n, "%.5g  %.4f", x, y); return; }
     const char *T = strchr(s->f[id].date, 'T');
     const char *lab = (series >= 0 && series < PM_PLOT_SERIES) ? p->s[series].label : "";
@@ -1628,20 +1828,148 @@ static void use_period_cb(double P, double T0, void *data)
 
 static void on_periodogram(GtkButton *b, gpointer d)
 {
-    PmSeries *s = S();
-    int k = (D.sel >= 0 && D.sel < D.dp.nst && D.dp.st[D.sel].role == PM_DP_VAR) ? D.sel : first_var();
-    if (k < 0 || !s->n || D.dp.nframes != s->n) { pm_message(GTK_MESSAGE_INFO, "%s", _("Primero marcá una variable y medí la serie.")); return; }
-    int n = s->n;
-    double *mv = g_new(double, n), *ev = g_new(double, n), *t = g_new(double, n);
-    pm_dp_curve(&D.dp, s, k, mv, ev, NULL);
-    int q = 0;
-    for (int i = 0; i < n; i++) {
-        double h = hjd_of(i);
-        if (isfinite(mv[i]) && isfinite(h)) { t[q] = h; mv[q] = mv[i]; ev[q] = ev[i]; q++; }
+    double *t, *y, *e;
+    int *ni, *src, nn, map[PM_NIGHTS_MAX];
+    char labels[PM_NIGHTS_MAX][24];
+    int n = gather_nights(&t, &y, &e, &ni, &src, labels, &nn, map);
+    int v0 = first_var();
+    const char *name = v0 >= 0 ? D.dp.st[v0].name : (D.next ? D.ext[0].c.star : "");
+    if (n < 6) pm_message(GTK_MESSAGE_INFO, "%s", _("Hacen falta al menos 6 puntos medidos de la variable (en esta serie o en otras noches)."));
+    else pm_period_window(GTK_WINDOW(D.cwin), name, t, y, e, n, ni, nn, labels, use_period_cb, NULL);
+    g_free(t); g_free(y); g_free(e); g_free(ni); g_free(src);
+}
+
+/* ---------- panel de noches ---------- */
+
+static void on_night_toggled(GtkCellRendererToggle *r, char *path, gpointer d)
+{
+    int row = atoi(path), j = row - 1;
+    if (j < 0) D.cur_visible = !D.cur_visible;
+    else if (j < D.next) D.ext[j].visible = !D.ext[j].visible;
+    pm_plot_reset_zoom(D.plot);
+    pm_plot_reset_zoom(D.cplot);
+    update_curve();
+}
+
+static void on_off_edited(GtkCellRendererText *r, char *path, char *text, gpointer d)
+{
+    int j = atoi(path) - 1;
+    char *end;
+    double v = g_ascii_strtod(text, &end);
+    if (end == text || !isfinite(v)) return;
+    if (gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(D.autozero))) {
+        pm_status(1, "%s", _("Los ceros se ajustan solos: desmarcá «Ajustar los ceros» para ponerlos a mano."));
+        return;
     }
-    if (q < 6) pm_message(GTK_MESSAGE_INFO, "%s", _("Hacen falta al menos 6 puntos medidos de la variable."));
-    else pm_period_window(GTK_WINDOW(D.cwin), D.dp.st[k].name, t, mv, ev, q, use_period_cb, NULL);
-    g_free(mv); g_free(ev); g_free(t);
+    if (j < 0) D.cur_off = v; else if (j < D.next) D.ext[j].off = v;
+    update_curve();
+}
+
+static void on_add_nights(GtkButton *b, gpointer d)
+{
+    GtkWidget *fc = gtk_file_chooser_dialog_new(_("Agregar noches (curvas .pmcurve)"), GTK_WINDOW(D.cwin), GTK_FILE_CHOOSER_ACTION_OPEN,
+        GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL, GTK_STOCK_OPEN, GTK_RESPONSE_ACCEPT, NULL);
+    gtk_file_chooser_set_select_multiple(GTK_FILE_CHOOSER(fc), TRUE);
+    GtkFileFilter *ff = gtk_file_filter_new();
+    gtk_file_filter_set_name(ff, _("Curvas de luz de Photometria (.pmcurve)"));
+    gtk_file_filter_add_pattern(ff, "*.pmcurve");
+    gtk_file_chooser_add_filter(GTK_FILE_CHOOSER(fc), ff);
+    if (A.last_dir[0]) gtk_file_chooser_set_current_folder(GTK_FILE_CHOOSER(fc), A.last_dir);
+    GSList *files = NULL;
+    if (gtk_dialog_run(GTK_DIALOG(fc)) == GTK_RESPONSE_ACCEPT) files = gtk_file_chooser_get_filenames(GTK_FILE_CHOOSER(fc));
+    gtk_widget_destroy(fc);
+    int v0 = first_var(), added = 0;
+    for (GSList *l = files; l; l = l->next) {
+        char msg[300];
+        if (D.next >= PM_NIGHTS_MAX - 1) { pm_message(GTK_MESSAGE_INFO, _("Se pueden combinar hasta %d noches."), PM_NIGHTS_MAX); break; }
+        PmCurve c;
+        if (pm_curve_load(l->data, v0 >= 0 ? D.dp.st[v0].name : NULL, &c, msg, sizeof msg)) { pm_message(GTK_MESSAGE_WARNING, "%s", msg); continue; }
+        D.ext[D.next].c = c;
+        D.ext[D.next].visible = 1;
+        D.ext[D.next].off = 0;
+        D.next++;
+        added++;
+        pm_log("diffphot.night", "in=%s %s", (char *)l->data, msg);
+    }
+    g_slist_free_full(files, g_free);
+    if (added) {
+        pm_plot_reset_zoom(D.plot);
+        pm_plot_reset_zoom(D.cplot);
+        update_curve();
+        pm_status(1, _("%d noches agregadas. Con un período y «Ajustar los ceros», cada noche queda con su cero."), added);
+    }
+}
+
+static void on_save_night(GtkButton *b, gpointer d)
+{
+    if (first_var() < 0) { pm_message(GTK_MESSAGE_INFO, "%s", _("Primero marcá una variable y medí la serie.")); return; }
+    char nl[24], def[64];
+    cur_night_label(nl, sizeof nl);
+    snprintf(def, sizeof def, "%s_%s.pmcurve", D.dp.st[first_var()].name, nl);
+    char *p = save_dialog(_("Guardar la curva de esta noche"), def);
+    if (!p) return;
+    char msg[300];
+    if (pm_dp_save_curve(&D.dp, S(), p, msg, sizeof msg)) pm_message(GTK_MESSAGE_ERROR, "%s", msg);
+    else { pm_status(1, _("Curva de la noche guardada: %s (%s)"), p, msg); pm_log("diffphot.curve", "out=%s %s", p, msg); }
+    g_free(p);
+}
+
+static void on_remove_night(GtkButton *b, gpointer d)
+{
+    GtkTreeModel *m;
+    GtkTreeIter it;
+    if (!gtk_tree_selection_get_selected(gtk_tree_view_get_selection(GTK_TREE_VIEW(D.ntv)), &m, &it)) return;
+    int j;
+    gtk_tree_model_get(m, &it, NC_IDX, &j, -1);
+    if (j < 0) { pm_status(1, "%s", _("Esta serie no se quita: se puede ocultar con su casilla.")); return; }
+    pm_curve_free(&D.ext[j].c);
+    memmove(&D.ext[j], &D.ext[j + 1], sizeof D.ext[0] * (size_t)(D.next - j - 1));
+    D.next--;
+    update_curve();
+}
+
+static GtkWidget *build_nights_panel(void)
+{
+    GtkWidget *v = gtk_vbox_new(FALSE, 4);
+    D.cur_visible = 1;
+    D.nstore = gtk_list_store_new(NC_COLS, G_TYPE_BOOLEAN, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_INT);
+    D.ntv = gtk_tree_view_new_with_model(GTK_TREE_MODEL(D.nstore));
+    GtkCellRenderer *tg = gtk_cell_renderer_toggle_new();
+    g_signal_connect(tg, "toggled", G_CALLBACK(on_night_toggled), NULL);
+    gtk_tree_view_append_column(GTK_TREE_VIEW(D.ntv), gtk_tree_view_column_new_with_attributes("", tg, "active", NC_VIS, NULL));
+    GtkCellRenderer *sw = gtk_cell_renderer_text_new();
+    g_object_set(sw, "text", "■", NULL);
+    gtk_tree_view_append_column(GTK_TREE_VIEW(D.ntv), gtk_tree_view_column_new_with_attributes("", sw, "foreground", NC_COLOR, NULL));
+    GtkCellRenderer *r = gtk_cell_renderer_text_new();
+    g_object_set(r, "ellipsize", PANGO_ELLIPSIZE_END, NULL);
+    GtkTreeViewColumn *c = gtk_tree_view_column_new_with_attributes(_("Noche"), r, "text", NC_NAME, NULL);
+    gtk_tree_view_column_set_expand(c, TRUE);
+    gtk_tree_view_append_column(GTK_TREE_VIEW(D.ntv), c);
+    gtk_tree_view_append_column(GTK_TREE_VIEW(D.ntv), gtk_tree_view_column_new_with_attributes("N", gtk_cell_renderer_text_new(), "text", NC_N, NULL));
+    GtkCellRenderer *ro = gtk_cell_renderer_text_new();
+    g_object_set(ro, "editable", TRUE, NULL);
+    g_signal_connect(ro, "edited", G_CALLBACK(on_off_edited), NULL);
+    gtk_tree_view_append_column(GTK_TREE_VIEW(D.ntv), gtk_tree_view_column_new_with_attributes(_("Cero"), ro, "text", NC_OFF, NULL));
+    gtk_widget_set_tooltip_text(D.ntv, _("Casilla: mostrar u ocultar la noche. Cero: lo que se le resta a esa noche para llevarla a la escala "
+                                       "de la primera; se ajusta solo con un período, o se escribe a mano"));
+    GtkWidget *scw = gtk_scrolled_window_new(NULL, NULL);
+    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scw), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
+    gtk_scrolled_window_set_shadow_type(GTK_SCROLLED_WINDOW(scw), GTK_SHADOW_IN);
+    gtk_container_add(GTK_CONTAINER(scw), D.ntv);
+    gtk_widget_set_size_request(scw, 250, 120);
+    gtk_box_pack_start(GTK_BOX(v), scw, TRUE, TRUE, 0);
+    D.autozero = gtk_check_button_new_with_label(_("Ajustar los ceros (con el período)"));
+    gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(D.autozero), TRUE);
+    gtk_widget_set_tooltip_text(D.autozero, _("Un cero por noche ajustado junto con la serie de Fourier (Harris et al. 1989). Hace falta "
+                                            "un período y un orden de Fourier; sin catálogo, cada noche tiene su propio cero"));
+    g_signal_connect_swapped(D.autozero, "toggled", G_CALLBACK(update_curve), NULL);
+    gtk_box_pack_start(GTK_BOX(v), D.autozero, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(v), btn(_("Agregar noches…"), _("Curvas de otras noches del mismo campo (.pmcurve, guardadas con el botón de abajo)"),
+                                       G_CALLBACK(on_add_nights)), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(v), btn(_("Guardar esta noche…"), _("La curva de esta serie (variables y chequeo, en HJD) para combinarla después con otras noches"),
+                                       G_CALLBACK(on_save_night)), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(v), btn(_("Quitar noche"), _("Quitar la noche elegida en la lista"), G_CALLBACK(on_remove_night)), FALSE, FALSE, 0);
+    return v;
 }
 
 static void build_curve(void)
@@ -1747,7 +2075,10 @@ static void build_curve(void)
     D.cpaned = gtk_vpaned_new();
     gtk_paned_pack1(GTK_PANED(D.cpaned), D.plot->area, TRUE, TRUE);
     gtk_paned_pack2(GTK_PANED(D.cpaned), D.cplot->area, TRUE, TRUE);
-    gtk_box_pack_start(GTK_BOX(vb), D.cpaned, TRUE, TRUE, 0);
+    GtkWidget *hp = gtk_hpaned_new();
+    gtk_paned_pack1(GTK_PANED(hp), D.cpaned, TRUE, TRUE);
+    gtk_paned_pack2(GTK_PANED(hp), framed(_("Noches"), build_nights_panel()), FALSE, TRUE);
+    gtk_box_pack_start(GTK_BOX(vb), hp, TRUE, TRUE, 0);
     D.cstats = gtk_label_new("");
     gtk_misc_set_alignment(GTK_MISC(D.cstats), 0, 0.5);
     gtk_label_set_ellipsize(GTK_LABEL(D.cstats), PANGO_ELLIPSIZE_END);
@@ -2077,7 +2408,14 @@ void pm_diffphot_cli(char **paths, int n, const char *stars, int measure)
 {
     PmSeries *s = S();
     char msg[400];
-    for (int i = 0; i < n; i++) pm_series_add(s, paths[i], msg, sizeof msg);
+    /* Los .pmcurve son curvas de otras noches; el resto, imágenes de esta. */
+    int nc = 0;
+    char **curves = g_new0(char *, n + 1);
+    for (int i = 0; i < n; i++) {
+        size_t L = strlen(paths[i]);
+        if (L > 8 && !g_ascii_strcasecmp(paths[i] + L - 8, ".pmcurve")) { curves[nc++] = paths[i]; continue; }
+        pm_series_add(s, paths[i], msg, sizeof msg);
+    }
     pm_series_sort(s);
     pm_series_shared_changed();
     pm_diffphot_window();
@@ -2087,4 +2425,18 @@ void pm_diffphot_cli(char **paths, int n, const char *stars, int measure)
         if (stars && D.dp.nst) do_measure(0);
         else do_align();
     }
+    if (nc) {
+        open_curve();
+        int v0 = first_var();
+        for (int i = 0; i < nc && D.next < PM_NIGHTS_MAX - 1; i++) {
+            PmCurve c;
+            if (pm_curve_load(curves[i], v0 >= 0 ? D.dp.st[v0].name : NULL, &c, msg, sizeof msg)) { pm_status(1, "%s", msg); continue; }
+            D.ext[D.next].c = c;
+            D.ext[D.next].visible = 1;
+            D.ext[D.next].off = 0;
+            D.next++;
+        }
+        update_curve();
+    }
+    g_free(curves);
 }

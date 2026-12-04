@@ -118,6 +118,26 @@ int  pm_dp_export_aavso(const PmDiffPhot *d, const PmSeries *s, int k, const cha
 
 /* Guarda y lee las estrellas y los parámetros (texto). */
 int  pm_dp_save(const PmDiffPhot *d, const char *path);
+
+/* Curva de luz de una noche, para combinar noches sin volver a las imágenes.
+ * Archivo de texto .pmcurve: «night AAAA-MM-DD», «scale catalog|ensemble»,
+ * «comps C1,C2…», y una línea «pt NOMBRE HJD Δm σ X» por punto. */
+typedef struct {
+    char   night[16];         /* fecha de la noche (UT − 12 h) */
+    char   star[32];
+    char   comps[256];
+    int    catalog;           /* 1 = magnitudes en la escala del catálogo */
+    double *hjd, *y, *e, *x;
+    int    n;
+} PmCurve;
+
+/* Fecha «de la noche» de un JD: el día civil de UT − 12 h (la noche del 1 sigue siéndolo pasada la 0 h UT). */
+void pm_night_label(double jd, char *out, size_t len);
+/* Escribe las variables y el chequeo de la serie medida. */
+int  pm_dp_save_curve(const PmDiffPhot *d, const PmSeries *s, const char *path, char *msg, size_t len);
+/* Lee la curva de la estrella star (o la primera variable si es NULL o no está). */
+int  pm_curve_load(const char *path, const char *star, PmCurve *c, char *msg, size_t len);
+void pm_curve_free(PmCurve *c);
 int  pm_dp_load(PmDiffPhot *d, const char *path, char *msg, size_t len);
 
 #endif

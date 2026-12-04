@@ -154,12 +154,17 @@ static int chol_solve(double *A, double *b, int q)
     return 0;
 }
 
-/* Ajuste ponderado; devuelve χ² (Σ w r²) o NAN. w normalizados no hace falta. */
-static double fit_one(const double *t, const double *y, const double *w, int n, double f, int m,
-                      double t0, double *c)
+#define QMAX (2 * PM_FOURIER_MAX + PM_NIGHTS_MAX)
+
+/* Ajuste ponderado; devuelve χ² (Σ w r²) o NAN. Con noches (nn > 1), una
+ * columna de cero por cada noche salvo la 0: c[2m+1 .. 2m+nn−1]. */
+static double fit_gen(const double *t, const double *y, const double *w, const int *night, int nn, int n,
+                      double f, int m, double t0, double *c)
 {
-    int q = 2 * m + 1;
-    double A[(2 * PM_FOURIER_MAX + 1) * (2 * PM_FOURIER_MAX + 1)], b[2 * PM_FOURIER_MAX + 1], row[2 * PM_FOURIER_MAX + 1];
+    if (!night || nn < 1) nn = 1;
+    if (nn > PM_NIGHTS_MAX) nn = PM_NIGHTS_MAX;
+    int q0 = 2 * m + 1, q = q0 + nn - 1;
+    double A[QMAX * QMAX], b[QMAX], row[QMAX];
     memset(A, 0, sizeof(double) * (size_t)(q * q));
     memset(b, 0, sizeof(double) * (size_t)q);
     double syy = 0;
@@ -174,20 +179,76 @@ static double fit_one(const double *t, const double *y, const double *w, int n, 
             sk = sk * c1 + ck * s1;
             ck = cn;
         }
+        for (int j = 1; j < nn; j++) row[q0 + j - 1] = (night && night[i] == j) ? 1 : 0;
         for (int r = 0; r < q; r++) {
+            if (row[r] == 0) continue;
             b[r] += w[i] * row[r] * y[i];
             for (int s = 0; s <= r; s++) A[r * q + s] += w[i] * row[r] * row[s];
         }
         syy += w[i] * y[i] * y[i];
     }
+    /* Una noche sin puntos deja su columna en cero: se fija su cero en 0. */
+    for (int r = q0; r < q; r++) if (A[r * q + r] == 0) { A[r * q + r] = 1; b[r] = 0; }
     for (int r = 0; r < q; r++) for (int s = r + 1; s < q; s++) A[r * q + s] = A[s * q + r];
-    double bb[2 * PM_FOURIER_MAX + 1];
+    double bb[QMAX];
     memcpy(bb, b, sizeof(double) * (size_t)q);
     if (chol_solve(A, bb, q)) return NAN;
     double chi = syy;
     for (int r = 0; r < q; r++) chi -= bb[r] * b[r];
     if (c) memcpy(c, bb, sizeof(double) * (size_t)q);
     return chi < 0 ? 0 : chi;
+}
+
+static double fit_one(const double *t, const double *y, const double *w, int n, double f, int m,
+                      double t0, double *c)
+{
+    return fit_gen(t, y, w, NULL, 1, n, f, m, t0, c);
+}
+
+int pm_fourier_scan_nights(const double *t, const double *y, const double *err, const int *night, int nn, int n,
+                           const double *f, int nf, int m, double *out)
+{
+    if (m < 1) m = 1;
+    if (m > PM_FOURIER_MAX) m = PM_FOURIER_MAX;
+    if (n < 2 * m + 1 + nn || nf < 1) return -1;
+    double *w = malloc(sizeof(double) * (size_t)n);
+    if (!w) return -1;
+    weights(err, n, w);
+    /* χ²₀: solo los ceros de las noches (sin variación). */
+    double chi0 = fit_gen(t, y, w, night, nn, n, 1.0, 0, t[0], NULL);
+    for (int k = 0; k < nf; k++) {
+        double chi = fit_gen(t, y, w, night, nn, n, f[k], m, t[0], NULL);
+        out[k] = (isfinite(chi) && chi0 > 0) ? 1 - chi / chi0 : 0;
+    }
+    free(w);
+    return 0;
+}
+
+int pm_fourier_fit_nights(const double *t, const double *y, const double *err, const int *night, int nn, int n,
+                          double f, int m, double t0, double *c, double *off, double *rms)
+{
+    if (m < 1) m = 1;
+    if (m > PM_FOURIER_MAX) m = PM_FOURIER_MAX;
+    if (nn < 1 || !night) nn = 1;
+    if (n < 2 * m + 1 + nn) return -1;
+    double *w = malloc(sizeof(double) * (size_t)n), cc[QMAX];
+    if (!w) return -1;
+    weights(err, n, w);
+    double chi = fit_gen(t, y, w, night, nn, n, f, m, t0, cc);
+    free(w);
+    if (!isfinite(chi)) return -1;
+    memcpy(c, cc, sizeof(double) * (size_t)(2 * m + 1));
+    if (off) { off[0] = 0; for (int j = 1; j < nn; j++) off[j] = cc[2 * m + j]; }
+    if (rms) {
+        double s = 0;
+        for (int i = 0; i < n; i++) {
+            double o = (nn > 1 && night[i] > 0) ? cc[2 * m + night[i]] : 0;
+            double r = y[i] - o - pm_fourier_eval(c, m, f, t0, t[i]);
+            s += r * r;
+        }
+        *rms = sqrt(s / n);
+    }
+    return 0;
 }
 
 int pm_fourier_scan(const double *t, const double *y, const double *err, int n,
