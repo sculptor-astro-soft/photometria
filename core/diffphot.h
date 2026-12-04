@@ -17,9 +17,11 @@
 #ifndef PM_DIFFPHOT_H
 #define PM_DIFFPHOT_H
 
+#include <stdio.h>
 #include <stddef.h>
 #include "calib.h"
 #include "series.h"
+#include "align.h"
 
 #define PM_DP_MAX 32
 
@@ -31,7 +33,8 @@ enum {
     PM_DPF_SAT    = 2,    /* algún píxel de la apertura sobre la saturación */
     PM_DPF_LOST   = 4,    /* el centroide no apareció cerca de lo esperado: se midió en la posición prevista */
     PM_DPF_EDGE   = 8,    /* la apertura o el anillo se salen de la imagen */
-    PM_DPF_MANUAL = 16    /* posición puesta a mano en ese cuadro */
+    PM_DPF_MANUAL = 16,   /* posición puesta a mano en ese cuadro */
+    PM_DPF_BLEND  = 32    /* un objeto móvil pasa por la apertura o el anillo (o el móvil pasa junto a una estrella marcada) */
 };
 
 typedef struct {
@@ -39,6 +42,11 @@ typedef struct {
     char   name[32];
     double x, y;              /* en la referencia (memoria: centro del píxel en +0.5) */
     double cat;               /* magnitud de catálogo (NaN si no hay) */
+    /* Objeto móvil (asteroide, cometa): (x, y) en t1 y (x2, y2) en t2, en la
+     * referencia; en el cuadro de hora t, la interpolación lineal. Es una
+     * «variable» para la curva. Con un solo punto (t2 NaN) se queda quieto. */
+    int    moving;
+    double t1, x2, y2, t2;    /* JD a mitad de exposición */
 } PmDpStar;
 
 typedef struct {
@@ -66,6 +74,10 @@ typedef struct {
     float     *ovx, *ovy;     /* posición a mano por cuadro y estrella (NaN = ninguna) */
     unsigned char *done;      /* cuadro medido */
     float     *rap;           /* radio de apertura usado en cada cuadro */
+    /* Estrellas del campo (en la referencia) cerca de la traza de los móviles:
+     * cuando el móvil pasa junto a una, esa medición se marca mezclada. */
+    PmStar    *field;
+    int        nfield;
 } PmDiffPhot;
 
 void pm_dp_init(PmDiffPhot *d);
@@ -78,6 +90,12 @@ void pm_dp_resize(PmDiffPhot *d, int nframes);
 
 /* Agrega una estrella en la referencia; nombre automático (V1, C1, K…). */
 int  pm_dp_add_star(PmDiffPhot *d, int role, double x, double y);
+/* Objeto móvil: agrega una «variable» que se mueve, con su primer punto en t1. */
+int  pm_dp_add_moving(PmDiffPhot *d, double x, double y, double t1);
+/* Segundo punto del móvil k (en la referencia) en t2; las mediciones de k se borran. */
+void pm_dp_set_motion(PmDiffPhot *d, int k, double x2, double y2, double t2);
+/* Posición del móvil k en la referencia a la hora jd. */
+void pm_dp_moving_pos(const PmDpStar *st, double jd, double *X, double *Y);
 void pm_dp_remove_star(PmDiffPhot *d, int k);
 void pm_dp_forget(PmDiffPhot *d);             /* borra las mediciones, conserva estrellas */
 
@@ -127,17 +145,38 @@ typedef struct {
     char   star[32];
     char   comps[256];
     int    catalog;           /* 1 = magnitudes en la escala del catálogo */
-    double *hjd, *y, *e, *x;
+    double *hjd, *y, *e, *x, *jd;   /* jd: sin corrección heliocéntrica (para móviles y ALCDEF) */
     int    n;
+    int    moving;            /* la estrella es un objeto móvil */
+    double r, delta, alpha;   /* geometría de la noche (UA, UA, grados; NaN si no se dio) */
 } PmCurve;
 
 /* Fecha «de la noche» de un JD: el día civil de UT − 12 h (la noche del 1 sigue siéndolo pasada la 0 h UT). */
 void pm_night_label(double jd, char *out, size_t len);
 /* Escribe las variables y el chequeo de la serie medida. */
-int  pm_dp_save_curve(const PmDiffPhot *d, const PmSeries *s, const char *path, char *msg, size_t len);
+/* geom: r, Δ (UA) y ángulo de fase (°) de la noche para los móviles, o NULL. */
+int  pm_dp_save_curve(const PmDiffPhot *d, const PmSeries *s, const double *geom, const char *path, char *msg, size_t len);
 /* Lee la curva de la estrella star (o la primera variable si es NULL o no está). */
 int  pm_curve_load(const char *path, const char *star, PmCurve *c, char *msg, size_t len);
 void pm_curve_free(PmCurve *c);
+
+/* Tiempo de luz (días) para una distancia Δ en UA. */
+double pm_light_time(double delta_au);
+
+/* ALCDEF (Warner et al.; v2.3): un bloque por sesión. */
+typedef struct {
+    int    number;            /* 0 si no está numerado */
+    char   name[32], desig[32];
+    char   contact[81], contactinfo[121], observers[256], mpccode[11], facility[81];
+    char   filter[8], magband[8];
+    int    differ;            /* magnitudes diferenciales (sin escala de catálogo) */
+    double lat, lon;          /* sitio (NaN si no) */
+    double phase;             /* ángulo de fase (NaN si no) */
+    int    exposure;          /* s */
+} PmAlcdefMeta;
+/* Escribe un bloque STARTMETADATA … ENDDATA a f (abierto en modo texto). jd: JD a mitad de
+ * exposición, sin corregir por tiempo de luz (lo que pide el estándar). */
+int  pm_alcdef_block(FILE *f, const PmAlcdefMeta *m, const double *jd, const double *mag, const double *err, int n);
 int  pm_dp_load(PmDiffPhot *d, const char *path, char *msg, size_t len);
 
 #endif
