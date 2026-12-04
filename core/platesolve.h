@@ -47,6 +47,9 @@ void pm_solve_result_free(PmSolveResult *r);
 /* Píxel (memoria) → cielo con el WCS de la cabecera; 0 si no hay WCS. */
 int  pm_pix2sky(const PmImage *img, double x, double y, double *ra, double *dec);
 
+/* Cielo → píxel (memoria) con el WCS de la cabecera; 0 si no hay WCS. */
+int  pm_sky2pix(const PmImage *img, double ra, double dec, double *x, double *y);
+
 void pm_fmt_ra(double ra, char *out, int len);
 void pm_fmt_dec(double dec, char *out, int len);
 

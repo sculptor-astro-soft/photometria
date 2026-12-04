@@ -25,6 +25,7 @@
 #include "psfphot.h"
 
 #define PM_DP_MAX 32
+#define PM_DP_MAXER 64       /* estrellas a borrar */
 
 enum { PM_DP_VAR = 0, PM_DP_COMP, PM_DP_CHECK };
 
@@ -49,6 +50,15 @@ typedef struct {
     int    moving;
     double t1, x2, y2, t2;    /* JD a mitad de exposición */
 } PmDpStar;
+
+/* Estrella a borrar por PSF antes de medir: en la referencia y, si la
+ * referencia tiene WCS, también en el cielo (así se ubica en cuadros con WCS
+ * aunque no estén alineados). */
+typedef struct {
+    char   name[16];
+    double x, y;              /* en la referencia (memoria) */
+    double ra, dec;           /* grados (NaN si la referencia no tiene WCS) */
+} PmDpErase;
 
 typedef struct {
     int    ap_fwhm;           /* 1: apertura = ap·FWHM del cuadro; 0: ap en píxeles */
@@ -84,7 +94,14 @@ typedef struct {
      * cuando el móvil pasa junto a una, esa medición se marca mezclada. */
     PmStar    *field;
     int        nfield;
-    PmPsfModel *psf;          /* PSF medida en cada cuadro (con el método PSF) */
+    PmPsfModel *psf;          /* PSF medida en cada cuadro (con el método PSF o al borrar estrellas) */
+    /* Estrellas a borrar: se ajustan con la PSF del cuadro (junto con las
+     * marcadas cercanas) y se restan antes de medir. */
+    PmDpErase  er[PM_DP_MAXER];
+    int        ner;
+    float     *erel;          /* nframes × PM_DP_MAXER: flujo / transparencia en los cuadros donde está aislada */
+    unsigned char *eredo;     /* cuadro con una estrella a borrar tapada por un móvil, medido sin su flujo de referencia */
+    double     eref[PM_DP_MAXER];   /* flujo de cada una en la escala de la referencia (mediana de erel; NaN = todavía no) */
 } PmDiffPhot;
 
 void pm_dp_init(PmDiffPhot *d);
@@ -111,13 +128,33 @@ static inline PmDpMeas *pm_dp_meas(PmDiffPhot *d, int frame, int star)
     return &d->m[(size_t)frame * PM_DP_MAX + star];
 }
 
+typedef int (*PmDpProgress)(int i, int n, const char *name, void *data);
+
+/* Estrellas a borrar. ra/dec NaN si no hay WCS. Agregar o quitar borra las mediciones. */
+int  pm_dp_add_erase(PmDiffPhot *d, double x, double y, double ra, double dec);
+void pm_dp_remove_erase(PmDiffPhot *d, int j);
+/* Posición de la estrella a borrar j en el cuadro i: con el WCS de img si lo
+ * tienen la estrella y el cuadro, si no con el alineado. 1 = WCS, 2 = alineado, 0 = no se puede. */
+int  pm_dp_erase_pos(const PmDiffPhot *d, const PmSeries *s, int i, const PmImage *img, int j, double *x, double *y);
+/* Resta de img (el cuadro i) las estrellas a borrar. psf: la PSF del cuadro
+ * (si no está hecha, se mide y queda ahí). Las estrellas marcadas cercanas se
+ * ajustan junto con ellas pero no se restan; si un móvil tapa una estrella a
+ * borrar, su posición queda fija y, si se conoce, su flujo también (el de la
+ * referencia por la transparencia del cuadro). rel (o NULL): flujo/transparencia
+ * de cada una donde está aislada; blocked (o NULL): cuántas quedaron tapadas
+ * sin flujo conocido. Devuelve cuántas se restaron. */
+int  pm_dp_clean_image(const PmDiffPhot *d, const PmSeries *s, int i, PmImage *img, PmPsfModel *psf,
+                       float *rel, int *blocked);
+/* Escribe cada cuadro usable sin las estrellas a borrar, como FITS de 32 bits
+ * flotantes «nombre_limpio.fits» en dir. Devuelve cuántos, o −1 si se canceló. */
+int  pm_dp_write_clean(PmDiffPhot *d, const PmSeries *s, const PmMasters *m, const PmCalibParams *cp, const char *dir,
+                       PmDpProgress cb, void *cbd, char *msg, size_t len);
+
 /* Posición prevista de la estrella k en el cuadro i (a mano si la hay). */
 int  pm_dp_predict(const PmDiffPhot *d, const PmSeries *s, int i, int k, double *x, double *y);
 
 /* Mide todas las estrellas en un cuadro ya cargado (calibrado o no). */
 void pm_dp_measure_frame(PmDiffPhot *d, const PmSeries *s, int i, const PmImage *img);
-
-typedef int (*PmDpProgress)(int i, int n, const char *name, void *data);
 
 /* Mide todos los cuadros alineados y no excluidos (o solo los pendientes).
  * Lee cada cuadro una vez. Devuelve los cuadros medidos, o −1 si se canceló. */

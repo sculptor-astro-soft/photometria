@@ -90,6 +90,8 @@ Referencias básicas de cada operación de Photometria: los métodos que se usan
 
 - **Ajuste de PSF y grupos de estrellas** (DAOPHOT): Stetson, P. B. 1987, PASP 99, 191.
 - **Perfil de Moffat**: Moffat, A. F. J. 1969, A&A 3, 455.
+- **Restar estrellas con la PSF** (borrar estrellas que molestan antes de medir, y la imagen de residuos): tareas SUBSTAR y ALLSTAR de DAOPHOT (Stetson 1987; Stetson, P. B. 1992, en *Astronomical Data Analysis Software and Systems I*, ASP Conf. Ser. 25, 297); `make_residual_image` de photutils.
+- **Fotometría forzada** (posición fija conocida, solo el flujo libre; o el flujo fijo de otros cuadros cuando un objeto móvil tapa la estrella): misma idea que la fotometría forzada de los relevamientos (p. ej. Lang, D., Hogg, D. W. & Mykytyn, D. 2016, *The Tractor*, ascl:1604.008).
 - **Diseño de referencia** (PSF integrada en el píxel, fondo local, agrupamiento, imagen de residuos): photutils.psf, Astropy Project, https://photutils.readthedocs.io/.
 
 ## Objetos móviles, actividad y polvo cometario

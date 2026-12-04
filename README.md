@@ -103,7 +103,15 @@ cuadros: en memoria hay **un solo cuadro completo a la vez**.
     Los píxeles saturados no entran al ajuste. En la ventana de la curva, abajo: **PSF: FWHM y elongación** de cada
     cuadro y **PSF: ¿extendido? (qfit)**, cuánto se aparta el objeto de la forma estelar comparado con las
     comparaciones. Con estrellas brillantes, aisladas y chicas (FWHM ~2 px) la apertura sigue siendo un poco mejor.
-11. **Actividad y Afρ** (fila Asteroide → «Actividad y Afρ…»): se apilan los cuadros siguiendo al objeto y, aparte, las
+11. **Borrar estrellas con la PSF** (Marcar → «Borrar (E)»): un clic sobre una estrella que molesta (junto a la traza de un
+    asteroide, pegada a una comparación) la agrega a la lista «Estrellas a borrar», con su posición en la referencia y,
+    si la referencia tiene WCS, en el cielo. En cada cuadro se ubica con el alineado o con el WCS, se ajusta con la PSF
+    del cuadro (junto con las estrellas marcadas cercanas, que no se restan) y se resta antes de medir, con apertura o
+    con PSF. Si un móvil le pasa por encima, la estrella queda en su posición y con el flujo que tiene en los cuadros
+    donde está aislada (corregido por la transparencia), así que el asteroide se mide bien aun encima de una estrella
+    más brillante. «Ver sin ellas» muestra el cuadro restado y «Guardar cuadros…» escribe todos sin esas estrellas
+    («nombre_limpio.fits»). La lista se guarda en el .pmdiff y también vale para «Actividad y Afρ».
+12. **Actividad y Afρ** (fila Asteroide → «Actividad y Afρ…»): se apilan los cuadros siguiendo al objeto y, aparte, las
     comparaciones normalizadas a su flujo; el perfil radial del objeto (en log) se compara con el estelar y se mide
     la luz de más entre 1.5 y 3 FWHM (Luu 1992; Martino 2022) y la que no explica la PSF, con un veredicto (puntual,
     dudoso, extendido) y la imagen objeto − estrella. Con magnitudes de catálogo en las comparaciones, r, Δ y la

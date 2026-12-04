@@ -3,6 +3,8 @@
 #include "diffphot.h"
 #include "phot.h"
 #include "fits.h"
+#include "platesolve.h"
+#include "stats.h"
 #include "gettext.h"
 
 #include <ctype.h>
@@ -27,11 +29,12 @@ void pm_dp_init(PmDiffPhot *d)
 {
     memset(d, 0, sizeof *d);
     pm_dp_defaults(&d->p);
+    for (int j = 0; j < PM_DP_MAXER; j++) d->eref[j] = NAN;
 }
 
 void pm_dp_free(PmDiffPhot *d)
 {
-    free(d->m); free(d->ovx); free(d->ovy); free(d->done); free(d->rap); free(d->field); free(d->psf);
+    free(d->m); free(d->ovx); free(d->ovy); free(d->done); free(d->rap); free(d->field); free(d->psf); free(d->erel); free(d->eredo);
     pm_dp_init(d);
 }
 
@@ -41,14 +44,18 @@ void pm_dp_forget(PmDiffPhot *d)
     memset(d->m, 0, sizeof(PmDpMeas) * (size_t)d->nframes * PM_DP_MAX);
     if (d->psf) memset(d->psf, 0, sizeof(PmPsfModel) * (size_t)d->nframes);
     memset(d->done, 0, (size_t)d->nframes);
+    memset(d->eredo, 0, (size_t)d->nframes);
+    for (size_t q = 0; q < (size_t)d->nframes * PM_DP_MAXER; q++) d->erel[q] = NAN;
+    for (int j = 0; j < PM_DP_MAXER; j++) d->eref[j] = NAN;
     for (int i = 0; i < d->nframes; i++) d->rap[i] = NAN;
 }
 
 void pm_dp_resize(PmDiffPhot *d, int n)
 {
     if (n == d->nframes && d->m) return;
-    free(d->m); free(d->ovx); free(d->ovy); free(d->done); free(d->rap); free(d->psf);
-    d->m = NULL; d->ovx = d->ovy = d->rap = NULL; d->done = NULL; d->psf = NULL;
+    free(d->m); free(d->ovx); free(d->ovy); free(d->done); free(d->rap); free(d->psf); free(d->erel); free(d->eredo);
+    d->m = NULL; d->ovx = d->ovy = d->rap = NULL; d->done = NULL; d->psf = NULL; d->erel = NULL; d->eredo = NULL;
+    for (int j = 0; j < PM_DP_MAXER; j++) d->eref[j] = NAN;
     d->nframes = n > 0 ? n : 0;
     if (!d->nframes) return;
     size_t nn = (size_t)d->nframes * PM_DP_MAX;
@@ -58,8 +65,11 @@ void pm_dp_resize(PmDiffPhot *d, int n)
     d->done = calloc((size_t)d->nframes, 1);
     d->rap = malloc((size_t)d->nframes * sizeof(float));
     d->psf = calloc((size_t)d->nframes, sizeof(PmPsfModel));
-    if (!d->m || !d->ovx || !d->ovy || !d->done || !d->rap || !d->psf) { pm_dp_resize(d, 0); return; }
+    d->erel = malloc((size_t)d->nframes * PM_DP_MAXER * sizeof(float));
+    d->eredo = calloc((size_t)d->nframes, 1);
+    if (!d->m || !d->ovx || !d->ovy || !d->done || !d->rap || !d->psf || !d->erel || !d->eredo) { pm_dp_resize(d, 0); return; }
     for (size_t i = 0; i < nn; i++) d->ovx[i] = d->ovy[i] = NAN;
+    for (size_t q = 0; q < (size_t)d->nframes * PM_DP_MAXER; q++) d->erel[q] = NAN;
     for (int i = 0; i < d->nframes; i++) d->rap[i] = NAN;
 }
 
@@ -146,6 +156,46 @@ void pm_dp_remove_star(PmDiffPhot *d, int k)
     d->nst--;
 }
 
+int pm_dp_add_erase(PmDiffPhot *d, double x, double y, double ra, double dec)
+{
+    if (d->ner >= PM_DP_MAXER) return -1;
+    int n = 1;
+    for (int ok = 0; !ok; n++) {
+        char nm[16];
+        snprintf(nm, sizeof nm, "B%d", n);
+        ok = 1;
+        for (int j = 0; j < d->ner; j++) if (!strcmp(d->er[j].name, nm)) ok = 0;
+        if (ok) snprintf(d->er[d->ner].name, sizeof d->er[d->ner].name, "%s", nm);
+    }
+    PmDpErase *e = &d->er[d->ner];
+    e->x = x; e->y = y; e->ra = ra; e->dec = dec;
+    d->ner++;
+    pm_dp_forget(d);
+    return d->ner - 1;
+}
+
+void pm_dp_remove_erase(PmDiffPhot *d, int j)
+{
+    if (j < 0 || j >= d->ner) return;
+    memmove(&d->er[j], &d->er[j + 1], sizeof(PmDpErase) * (size_t)(d->ner - j - 1));
+    d->ner--;
+    pm_dp_forget(d);
+}
+
+int pm_dp_erase_pos(const PmDiffPhot *d, const PmSeries *s, int i, const PmImage *img, int j, double *x, double *y)
+{
+    if (j < 0 || j >= d->ner || i < 0 || i >= s->n) return 0;
+    const PmDpErase *e = &d->er[j];
+    if (i == s->ref) { *x = e->x; *y = e->y; return 2; }
+    if (isfinite(e->ra) && isfinite(e->dec) && img && pm_sky2pix(img, e->ra, e->dec, x, y)) return 1;
+    const PmFrame *f = &s->f[i];
+    if (f->state != PM_FR_OK) return 0;
+    PmXform inv;
+    if (pm_xform_invert(&f->xf, &inv)) return 0;
+    pm_xform_apply(&inv, e->x, e->y, x, y);
+    return 2;
+}
+
 int pm_dp_predict(const PmDiffPhot *d, const PmSeries *s, int i, int k, double *x, double *y)
 {
     if (i < 0 || i >= s->n || k < 0 || k >= d->nst) return 0;
@@ -169,23 +219,28 @@ int pm_dp_predict(const PmDiffPhot *d, const PmSeries *s, int i, int k, double *
  * buscadas solas si hay menos de tres), y después cada grupo de estrellas
  * cercanas ajustado junto; con móviles, las estrellas del campo cercanas
  * entran al grupo para que su luz no se cuente en el móvil. */
-static void psf_stage(PmDiffPhot *d, const PmSeries *s, int i, const PmImage *img, int c, double fwhm, const PmPhotParams *pp)
+static void build_psf(const PmDiffPhot *d, int i, const PmImage *img, int c, double fwhm, double sat, PmPsfModel *pm)
 {
     double bx[PM_DP_MAX], by[PM_DP_MAX];
     int nb = 0;
-    for (int k = 0; k < d->nst; k++) {
-        PmDpMeas *m = pm_dp_meas(d, i, k);
+    for (int k = 0; k < d->nst && i < d->nframes; k++) {
+        const PmDpMeas *m = &d->m[(size_t)i * PM_DP_MAX + k];
         if (d->st[k].role == PM_DP_VAR || d->st[k].moving) continue;
         if ((m->flags & PM_DPF_OK) && !(m->flags & (PM_DPF_SAT | PM_DPF_LOST | PM_DPF_EDGE))) { bx[nb] = m->x; by[nb] = m->y; nb++; }
     }
-    PmPsfModel *pm = &d->psf[i];
-    int built = nb >= 3 && pm_psf_build(img, c, bx, by, nb, fwhm, pp->saturation, pm) == 0;
-    if (!built) built = pm_psf_build(img, c, NULL, NULL, 0, fwhm, pp->saturation, pm) == 0;
+    int built = nb >= 3 && pm_psf_build(img, c, bx, by, nb, fwhm, sat, pm) == 0;
+    if (!built) built = pm_psf_build(img, c, NULL, NULL, 0, fwhm, sat, pm) == 0;
     if (!built) {
         /* sin forma medida: Moffat circular con el FWHM del cuadro */
         pm_psf_circular(pm, fwhm, 3);
         pm->nstars = 0;
     }
+}
+
+static void psf_stage(PmDiffPhot *d, const PmSeries *s, int i, const PmImage *img, int c, double fwhm, const PmPhotParams *pp)
+{
+    PmPsfModel *pm = &d->psf[i];
+    if (!pm->ok) build_psf(d, i, img, c, fwhm, pp->saturation, pm);
     double R = d->p.psf_r * pm->fwhm;
     if (R < 4) R = 4;   /* con estrellas muy chicas (FWHM ~ 2 px) hacen falta píxeles */
     /* Objetos a ajustar: las estrellas marcadas y las del campo junto a los móviles. */
@@ -248,6 +303,158 @@ static void psf_stage(PmDiffPhot *d, const PmSeries *s, int i, const PmImage *im
     }
 }
 
+static int cmpf(const void *a, const void *b)
+{
+    double x = *(const double *)a, y = *(const double *)b;
+    return (x > y) - (x < y);
+}
+
+/* Transparencia del cuadro i relativa a la referencia: mediana del cociente
+ * de flujos de las comparaciones medidas en los dos (NaN si no se puede). */
+static double transp(const PmDiffPhot *d, const PmSeries *s, int i)
+{
+    int r = s->ref;
+    if (i == r) return 1;
+    if (r < 0 || r >= d->nframes || i < 0 || i >= d->nframes || !d->done[r]) return NAN;
+    double v[PM_DP_MAX];
+    int n = 0;
+    for (int k = 0; k < d->nst; k++) {
+        if (d->st[k].role != PM_DP_COMP) continue;
+        const PmDpMeas *a = &d->m[(size_t)i * PM_DP_MAX + k], *b = &d->m[(size_t)r * PM_DP_MAX + k];
+        unsigned char bad = PM_DPF_SAT | PM_DPF_EDGE | PM_DPF_BLEND;
+        if ((a->flags & PM_DPF_OK) && (b->flags & PM_DPF_OK) && !(a->flags & bad) && !(b->flags & bad) && a->flux > 0 && b->flux > 0)
+            v[n++] = a->flux / b->flux;
+    }
+    if (!n) return NAN;
+    qsort(v, (size_t)n, sizeof *v, cmpf);
+    return n % 2 ? v[n / 2] : 0.5 * (v[n / 2 - 1] + v[n / 2]);
+}
+
+int pm_dp_clean_image(const PmDiffPhot *d, const PmSeries *s, int i, PmImage *img, PmPsfModel *pm, float *rel, int *blocked)
+{
+    if (blocked) *blocked = 0;
+    if (rel) for (int j = 0; j < PM_DP_MAXER; j++) rel[j] = NAN;
+    if (!d->ner || !img || i < 0 || i >= s->n) return 0;
+    int c = img->nchan == 3 ? 1 : 0;
+    double fwhm = s->f[i].fwhm;
+    if (!(fwhm > 0.5 && fwhm < 50)) fwhm = 3;
+    if (!pm->ok) build_psf(d, i, img, c, fwhm, d->p.saturation, pm);
+    double R = d->p.psf_r * pm->fwhm;
+    if (R < 4) R = 4;
+    double tr = transp(d, s, i);
+    PmPhotParams pp;
+    pm_phot_defaults(&pp);
+    pm_phot_from_header(&pp, img->hdr);
+    if (d->p.gain > 0) pp.gain = d->p.gain;
+    if (d->p.rdnoise > 0) pp.rdnoise = d->p.rdnoise;
+    /* Objetos: las estrellas a borrar (owner = −1 − j) y las marcadas cerca de ellas (owner = k). */
+    enum { MAXO = PM_DP_MAXER + PM_DP_MAX };
+    PmPsfStar o[MAXO];
+    int owner[MAXO], hidden[MAXO], no = 0;
+    for (int j = 0; j < d->ner; j++) {
+        double x, y;
+        if (!pm_dp_erase_pos(d, s, i, img, j, &x, &y)) continue;
+        if (x < -R || y < -R || x > img->w + R || y > img->h + R) continue;
+        memset(&o[no], 0, sizeof o[no]);
+        o[no].x = x; o[no].y = y;
+        hidden[no] = 0;
+        owner[no++] = -1 - j;
+    }
+    int ne = no;
+    if (!ne) return 0;
+    for (int k = 0; k < d->nst; k++) {
+        double x, y;
+        const PmDpMeas *m = i < d->nframes ? &d->m[(size_t)i * PM_DP_MAX + k] : NULL;
+        if (m && m->flags) { x = m->x; y = m->y; }
+        else if (!pm_dp_predict(d, s, i, k, &x, &y)) continue;
+        int near = 0;
+        for (int a = 0; a < ne; a++) {
+            double dd = hypot(o[a].x - x, o[a].y - y);
+            if (dd < 2 * R + 2 * pm->fwhm) near = 1;
+            if (dd < 1.5 * pm->fwhm) hidden[a] = 1;   /* demasiado cerca para separarlas solo con la forma */
+        }
+        if (!near) continue;
+        memset(&o[no], 0, sizeof o[no]);
+        o[no].x = x; o[no].y = y;
+        hidden[no] = 0;
+        owner[no++] = k;
+    }
+    /* Una estrella tapada: posición fija (la del alineado o el WCS) y, si se
+     * conoce, el flujo de la referencia por la transparencia del cuadro. */
+    for (int a = 0; a < ne; a++) {
+        if (!hidden[a]) continue;
+        int j = -1 - owner[a];
+        o[a].fixed = 1;
+        if (isfinite(d->eref[j]) && isfinite(tr)) { o[a].fixflux = 1; o[a].flux = d->eref[j] * tr; }
+        else if (blocked) (*blocked)++;
+    }
+    int grp[MAXO];
+    for (int a = 0; a < no; a++) grp[a] = a;
+    for (int a = 0; a < no; a++)
+        for (int b = a + 1; b < no; b++)
+            if (hypot(o[a].x - o[b].x, o[a].y - o[b].y) < 2 * R + 1) {
+                int ga = grp[a], gb = grp[b];
+                for (int z = 0; z < no; z++) if (grp[z] == gb) grp[z] = ga;
+            }
+    PmPsfStar sub[PM_DP_MAXER];
+    int nsub = 0;
+    char done[MAXO] = { 0 };
+    for (int a = 0; a < no; a++) {
+        if (done[a]) continue;
+        PmPsfStar g[16];
+        int gi[16], ng = 0, has = 0;
+        /* primero las estrellas a borrar del grupo, para que no queden afuera si son más de 16 */
+        for (int pass = 0; pass < 2; pass++)
+            for (int b = a; b < no; b++)
+                if (grp[b] == grp[a] && !done[b] && ng < 16 && ((owner[b] < 0) == (pass == 0))) {
+                    g[ng] = o[b]; gi[ng++] = b; done[b] = 1; has |= owner[b] < 0;
+                }
+        for (int b = a; b < no; b++) if (grp[b] == grp[a]) done[b] = 1;
+        if (!has) continue;
+        int r = pm_psf_fit_group(img, c, pm, g, ng, R, 1.0, pp.gain, pp.rdnoise, d->p.saturation);
+        if (r) continue;
+        for (int z = 0; z < ng; z++) {
+            int ow = owner[gi[z]];
+            if (ow >= 0 || !g[z].ok || !(g[z].flux > 0)) continue;
+            sub[nsub++] = g[z];
+            int j = -1 - ow;
+            if (rel && !hidden[gi[z]] && isfinite(tr) && tr > 0) rel[j] = (float)(g[z].flux / tr);
+        }
+    }
+    pm_psf_subtract(img, c, pm, sub, nsub, fmax(8 * pm->fwhm, R + 2 * pm->fwhm));
+    return nsub;
+}
+
+static void aperture_pass(PmDiffPhot *d, const PmSeries *s, int i, const PmImage *img, int c, const PmPhotParams *pp, double rap, double search)
+{
+    for (int k = 0; k < d->nst; k++) {
+        PmDpMeas *m = pm_dp_meas(d, i, k);
+        memset(m, 0, sizeof *m);
+        double x0, y0;
+        if (!pm_dp_predict(d, s, i, k, &x0, &y0)) continue;
+        int manual = isfinite(d->ovx[(size_t)i * PM_DP_MAX + k]);
+        double cx = x0, cy = y0;
+        unsigned char fl = manual ? PM_DPF_MANUAL : 0;
+        if (x0 - pp->r_out < 0 || y0 - pp->r_out < 0 || x0 + pp->r_out > img->w || y0 + pp->r_out > img->h) fl |= PM_DPF_EDGE;
+        if (!manual) {
+            int ok = pm_centroid(img, c, &cx, &cy, fmax(rap, search), pp->r_in, pp->r_out);
+            if (!ok || !isfinite(cx) || hypot(cx - x0, cy - y0) > search) { cx = x0; cy = y0; fl |= PM_DPF_LOST; }
+        }
+        PmPhotResult r;
+        pm_phot_measure(img, c, cx, cy, pp, &r);
+        m->x = (float)cx; m->y = (float)cy;
+        m->sky = (float)r.sky;
+        m->peak = (float)r.peak;
+        if (r.ok && r.flux > 0 && isfinite(r.mag_err)) {
+            m->flux = (float)r.flux;
+            m->err = (float)r.mag_err;
+            fl |= PM_DPF_OK;
+        }
+        if (r.n_saturated > 0) fl |= PM_DPF_SAT;
+        m->flags = fl;
+    }
+}
+
 void pm_dp_measure_frame(PmDiffPhot *d, const PmSeries *s, int i, const PmImage *img)
 {
     if (i < 0 || i >= d->nframes) return;
@@ -269,31 +476,20 @@ void pm_dp_measure_frame(PmDiffPhot *d, const PmSeries *s, int i, const PmImage 
     p.r_out = p.r_in + (d->p.width >= 1 ? d->p.width : 1);
     p.recenter = 0;
     double search = d->p.search > 0 ? d->p.search : 5;
-    for (int k = 0; k < d->nst; k++) {
-        PmDpMeas *m = pm_dp_meas(d, i, k);
-        memset(m, 0, sizeof *m);
-        double x0, y0;
-        if (!pm_dp_predict(d, s, i, k, &x0, &y0)) continue;
-        int manual = isfinite(d->ovx[(size_t)i * PM_DP_MAX + k]);
-        double cx = x0, cy = y0;
-        unsigned char fl = manual ? PM_DPF_MANUAL : 0;
-        if (x0 - p.r_out < 0 || y0 - p.r_out < 0 || x0 + p.r_out > img->w || y0 + p.r_out > img->h) fl |= PM_DPF_EDGE;
-        if (!manual) {
-            int ok = pm_centroid(img, c, &cx, &cy, fmax(rap, search), p.r_in, p.r_out);
-            if (!ok || !isfinite(cx) || hypot(cx - x0, cy - y0) > search) { cx = x0; cy = y0; fl |= PM_DPF_LOST; }
-        }
-        PmPhotResult r;
-        pm_phot_measure(img, c, cx, cy, &p, &r);
-        m->x = (float)cx; m->y = (float)cy;
-        m->sky = (float)r.sky;
-        m->peak = (float)r.peak;
-        if (r.ok && r.flux > 0 && isfinite(r.mag_err)) {
-            m->flux = (float)r.flux;
-            m->err = (float)r.mag_err;
-            fl |= PM_DPF_OK;
-        }
-        if (r.n_saturated > 0) fl |= PM_DPF_SAT;
-        m->flags = fl;
+    memset(&d->psf[i], 0, sizeof d->psf[i]);
+    d->eredo[i] = 0;
+    for (int j = 0; j < PM_DP_MAXER; j++) d->erel[(size_t)i * PM_DP_MAXER + j] = NAN;
+    aperture_pass(d, s, i, img, c, &p, rap, search);
+    /* Estrellas a borrar: se restan de una copia y se vuelve a medir sobre ella. */
+    PmImage *work = NULL;
+    if (d->ner && (work = pm_image_copy(img))) {
+        float rel[PM_DP_MAXER];
+        int blocked = 0;
+        pm_dp_clean_image(d, s, i, work, &d->psf[i], rel, &blocked);
+        memcpy(&d->erel[(size_t)i * PM_DP_MAXER], rel, sizeof rel);
+        d->eredo[i] = blocked > 0;
+        img = work;
+        aperture_pass(d, s, i, img, c, &p, rap, search);
     }
     int psf = d->p.method == PM_DP_PSF;
     for (int k = 0; k < d->nst; k++) pm_dp_meas(d, i, k)->qfit = NAN;
@@ -321,6 +517,7 @@ void pm_dp_measure_frame(PmDiffPhot *d, const PmSeries *s, int i, const PmImage 
         }
     }
     d->done[i] = 1;
+    if (work) pm_image_free(work);
 }
 
 static double seg_dist(double px, double py, double ax, double ay, double bx, double by)
@@ -361,6 +558,7 @@ static void find_field(PmDiffPhot *d, const PmSeries *s, const PmImage *ref)
             if (aflux > 0 && det[q].flux < 0.02 * aflux) continue;             /* aporta menos de 0.02 mag */
             int marked = 0;
             for (int j = 0; j < d->nst; j++) if (!d->st[j].moving && hypot(det[q].x - d->st[j].x, det[q].y - d->st[j].y) < 3) marked = 1;
+            for (int j = 0; j < d->ner; j++) if (hypot(det[q].x - d->er[j].x, det[q].y - d->er[j].y) < 3) marked = 1;   /* se borra */
             if (marked) continue;
             int dup = 0;
             for (int j = 0; j < d->nfield; j++) if (hypot(det[q].x - d->field[j].x, det[q].y - d->field[j].y) < 1) dup = 1;
@@ -388,9 +586,15 @@ int pm_dp_measure_all(PmDiffPhot *d, const PmSeries *s, const PmMasters *m, cons
             if (ri) pm_image_free(ri);
         }
     }
-    for (int i = 0; i < s->n; i++) {
+    /* La referencia primero: la transparencia de cada cuadro se mide contra ella
+     * (para el flujo de las estrellas a borrar tapadas por un móvil). */
+    int nredo = 0;
+    for (int o = -1; o < s->n; o++) {
+        int i = o < 0 ? s->ref : o;
+        if (i < 0 || i >= s->n || (o >= 0 && i == s->ref)) continue;
         const PmFrame *f = &s->f[i];
-        if (f->excluded || (i != s->ref && f->state != PM_FR_OK)) continue;
+        if (f->excluded && !(o < 0 && d->ner)) continue;
+        if (i != s->ref && f->state != PM_FR_OK) continue;
         if (only_pending && d->done[i]) continue;
         if (cb && cb(i, s->n, f->name, cbd)) { if (msg) snprintf(msg, len, _("cancelado")); return -1; }
         char m2[512];
@@ -398,9 +602,68 @@ int pm_dp_measure_all(PmDiffPhot *d, const PmSeries *s, const PmMasters *m, cons
         if (!img) { fails++; continue; }
         pm_dp_measure_frame(d, s, i, img);
         pm_image_free(img);
-        n++;
+        if (!f->excluded) n++;
+        nredo += d->eredo[i];
+    }
+    /* Flujo de cada estrella a borrar (mediana donde está aislada) y otra
+     * pasada por los cuadros donde un móvil la tapaba. */
+    if (d->ner) {
+        float *v = malloc(sizeof(float) * (size_t)d->nframes);
+        for (int j = 0; j < d->ner && v; j++) {
+            int nv = 0;
+            for (int i = 0; i < d->nframes; i++) {
+                float r = d->erel[(size_t)i * PM_DP_MAXER + j];
+                if (d->done[i] && isfinite(r) && r > 0) v[nv++] = r;
+            }
+            d->eref[j] = nv ? pm_median_inplace(v, (size_t)nv) : NAN;
+        }
+        free(v);
+        for (int i = 0; i < s->n && nredo; i++) {
+            if (!d->eredo[i] || !d->done[i]) continue;
+            if (cb && cb(i, s->n, s->f[i].name, cbd)) { if (msg) snprintf(msg, len, _("cancelado")); return -1; }
+            char m2[512];
+            PmImage *img = pm_series_load_frame(s, i, m, cp, m2, sizeof m2);
+            if (!img) continue;
+            pm_dp_measure_frame(d, s, i, img);
+            pm_image_free(img);
+        }
     }
     if (fails && msg) snprintf(msg, len, _("%d cuadros no se pudieron leer"), fails);
+    return n;
+}
+
+int pm_dp_write_clean(PmDiffPhot *d, const PmSeries *s, const PmMasters *m, const PmCalibParams *cp, const char *dir,
+                      PmDpProgress cb, void *cbd, char *msg, size_t len)
+{
+    if (msg && len) msg[0] = '\0';
+    if (!d->ner) { if (msg) snprintf(msg, len, _("no hay estrellas para borrar")); return 0; }
+    pm_dp_resize(d, s->n);
+    int n = 0, fails = 0;
+    for (int i = 0; i < s->n; i++) {
+        const PmFrame *f = &s->f[i];
+        if (f->excluded || (i != s->ref && f->state != PM_FR_OK)) continue;
+        if (cb && cb(i, s->n, f->name, cbd)) { if (msg) snprintf(msg, len, _("cancelado")); return -1; }
+        char m2[512];
+        PmImage *img = pm_series_load_frame(s, i, m, cp, m2, sizeof m2);
+        if (!img) { fails++; continue; }
+        /* Con la serie medida, la PSF y las posiciones de ese cuadro ya están. */
+        PmPsfModel pm = d->done[i] ? d->psf[i] : (PmPsfModel){ 0 };
+        int nb = 0, ns = pm_dp_clean_image(d, s, i, img, &pm, NULL, &nb);
+        char base[256], path[1024], hist[160];
+        snprintf(base, sizeof base, "%s", f->name);
+        char *dot = strrchr(base, '.');
+        if (dot && dot != base) *dot = 0;
+        if (dot && !strcmp(dot + 1, "gz")) { char *d2 = strrchr(base, '.'); if (d2 && d2 != base) *d2 = 0; }
+        snprintf(path, sizeof path, "%s/%s_limpio.fits", dir, base);
+        snprintf(hist, sizeof hist, "Photometria: %d estrellas restadas con la PSF (Moffat, FWHM %.2f px)", ns, pm.fwhm);
+        if (img->hdr) pm_header_add_history(img->hdr, hist);
+        char m3[512];
+        if (pm_fits_write(path, img, -32, m3, sizeof m3)) fails++;
+        else n++;
+        (void)nb;
+        pm_image_free(img);
+    }
+    if (fails && msg) snprintf(msg, len, _("%d cuadros no se pudieron leer o escribir"), fails);
     return n;
 }
 
@@ -615,6 +878,9 @@ int pm_dp_save(const PmDiffPhot *d, const char *path)
     for (int k = 0; k < d->nst; k++)
         if (d->st[k].moving) fprintf(f, "move %s %.6f %.3f %.3f %.6f\n", d->st[k].name, d->st[k].t1,
                                      d->st[k].x2 + 0.5, d->st[k].y2 + 0.5, d->st[k].t2);
+    /* Estrellas a borrar: posición en la referencia y en el cielo (nan si no hay WCS). */
+    for (int j = 0; j < d->ner; j++)
+        fprintf(f, "erase %s %.3f %.3f %.7f %.7f\n", d->er[j].name, d->er[j].x + 0.5, d->er[j].y + 0.5, d->er[j].ra, d->er[j].dec);
     return fclose(f) == 0 ? 0 : -1;
 }
 
@@ -660,6 +926,17 @@ int pm_dp_load(PmDiffPhot *d, const char *path, char *msg, size_t len)
                 for (int k = 0; k < nd.nst; k++) if (!strcmp(nd.st[k].name, name)) {
                     nd.st[k].moving = 1; nd.st[k].t1 = t1; nd.st[k].x2 = x2 - 0.5; nd.st[k].y2 = y2 - 0.5; nd.st[k].t2 = t2;
                 }
+        } else if (!strncmp(line, "erase ", 6)) {
+            char name[64], sra[32] = "nan", sdec[32] = "nan";
+            double x, y;
+            if (sscanf(line + 6, "%63s %lf %lf %31s %31s", name, &x, &y, sra, sdec) >= 3 && nd.ner < PM_DP_MAXER) {
+                double ra = strtod(sra, NULL), dec = strtod(sdec, NULL);
+                PmDpErase *e = &nd.er[nd.ner++];
+                snprintf(e->name, sizeof e->name, "%.15s", name);
+                e->x = x - 0.5; e->y = y - 0.5;
+                e->ra = isfinite(ra) && isfinite(dec) ? ra : NAN;
+                e->dec = isfinite(ra) && isfinite(dec) ? dec : NAN;
+            }
         } else if (!strncmp(line, "cat ", 4)) {
             char name[64];
             double v;
