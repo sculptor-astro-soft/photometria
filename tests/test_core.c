@@ -17,6 +17,7 @@
 #include "../core/stdcal.h"
 #include "../core/airmass.h"
 #include "../core/platesolve.h"
+#include "../core/timescale.h"
 #include "../core/contour.h"
 #include "../core/comet.h"
 #include "../core/deconv.h"
@@ -1606,6 +1607,86 @@ static void test_erase(void)
     rng = rng0;
 }
 
+
+/* Escalas de tiempo y BJD_TDB (contra astropy/ERFA con efemérides «builtin»),
+ * centelleo, factor β de ruido rojo y pesos de Broeg. */
+static void test_transit_base(void)
+{
+    CHECK(fabs(pm_tt_minus_utc(2460650.5) - 69.184) < 1e-9 && fabs(pm_tt_minus_utc(2457000.5) - 67.184) < 1e-9 &&
+          fabs(pm_tt_minus_utc(2441000.0) - 42.184) < 1e-9, "TT − UTC con los segundos intercalares");
+    const double ref[3][4] = { { 2460650.75, 330.79488, 18.88431, 2460650.75044070 },
+                               { 2458107.71, 98.0, -30.0, 2458107.71413928 },
+                               { 2461378.6, 45.0, -30.0, 2461378.60385002 } };
+    double worst = 0;
+    for (int q = 0; q < 3; q++) worst = fmax(worst, fabs(pm_bjd_tdb(ref[q][0], ref[q][1], ref[q][2]) - ref[q][3]) * 86400);
+    CHECK(worst < 0.2, "BJD_TDB contra ERFA: %.3f s de diferencia máxima", worst);
+    double sc = pm_scintillation(80, 30, 1.2, 0);
+    CHECK(fabs(sc - 0.00599) < 0.0001, "centelleo de Young ×1.5 para 80 mm, 30 s, X = 1.2: %.5f", sc);
+    CHECK(pm_scintillation(0, 30, 1.2, 0) == 0 && pm_scintillation(160, 30, 1.2, 0) < sc, "centelleo: sin diámetro, nada; más diámetro, menos");
+    /* β: ruido blanco ≈ 1; con una ondulación de 40 min, bastante más. */
+    enum { NT = 400 };
+    double t[NT], wn[NT], rn[NT];
+    uint64_t rng0 = rng;
+    for (int i = 0; i < NT; i++) {
+        t[i] = 2460000.5 + i / 1440.0;
+        wn[i] = 0.002 * gauss();
+        rn[i] = wn[i] + 0.0015 * sin(2 * M_PI * i / 40.0);
+    }
+    double s1, bw = pm_red_noise_beta(t, wn, NT, 10 / 1440.0, 30 / 1440.0, &s1), br = pm_red_noise_beta(t, rn, NT, 10 / 1440.0, 30 / 1440.0, NULL);
+    CHECK(bw > 0.75 && bw < 1.3 && fabs(s1 - 0.002) < 0.0003, "β de ruido blanco %.2f (σ₁ %.4f)", bw, s1);
+    CHECK(br > 1.3, "β con ruido rojo %.2f", br);
+    /* Broeg: una comparación que varía 10 mmag pero dice tener 1 mmag de error. */
+    enum { NF = 200 };
+    PmSeries s;
+    pm_series_init(&s);
+    s.f = calloc(NF, sizeof(PmFrame));
+    s.n = s.cap = NF;
+    s.ref = 0;
+    PmDiffPhot d;
+    pm_dp_init(&d);
+    int v = pm_dp_add_star(&d, PM_DP_VAR, 10, 10);
+    int c[4];
+    for (int q = 0; q < 4; q++) c[q] = pm_dp_add_star(&d, PM_DP_COMP, 50 + 30 * q, 50);
+    pm_dp_resize(&d, NF);
+    for (int i = 0; i < NF; i++) {
+        s.f[i].jd = 2460000.5 + i / 1440.0;
+        s.f[i].state = PM_FR_OK;
+        double tr = 1 + 0.05 * sin(i / 20.0);   /* transparencia común */
+        double dip = (i > 80 && i < 120) ? 0.99 : 1;
+        PmDpMeas *m = pm_dp_meas(&d, i, v);
+        m->flags = PM_DPF_OK; m->flux = (float)(1e5 * tr * dip * (1 + 0.002 * gauss())); m->err = 0.002f;
+        for (int q = 0; q < 4; q++) {
+            m = pm_dp_meas(&d, i, c[q]);
+            double noise = q == 3 ? 0.010 * sin(i / 7.0) + 0.004 * gauss() : 0.002 * gauss();
+            m->flags = PM_DPF_OK; m->flux = (float)(2e5 * tr * (1 + noise)); m->err = q == 3 ? 0.001f : 0.002f;
+        }
+        d.done[i] = 1;
+    }
+    double w[PM_DP_MAX], rr[PM_DP_MAX];
+    pm_dp_comp_weights(&d, &s, v, w, rr);
+    CHECK(w[c[3]] < 0.05 && fabs(w[c[0]] - w[c[1]]) < 0.1, "Broeg: la comparación que varía pesa %.3f (las buenas ~%.2f)", w[c[3]], w[c[0]]);
+    double mag[NF], err[NF], rms[2];
+    for (int mode = 0; mode < 2; mode++) {
+        d.p.weights = mode ? PM_DP_W_BROEG : PM_DP_W_ERR;
+        pm_dp_curve(&d, &s, v, mag, err, NULL);
+        double ss = 0, mu = 0;
+        int m = 0;
+        for (int i = 0; i < NF; i++) if (i <= 75 || i >= 125) { mu += mag[i]; m++; }
+        mu /= m;
+        for (int i = 0; i < NF; i++) if (i <= 75 || i >= 125) ss += (mag[i] - mu) * (mag[i] - mu);
+        rms[mode] = sqrt(ss / m);
+    }
+    CHECK(rms[1] < 0.6 * rms[0] && rms[1] < 0.003, "Broeg: rms fuera del tránsito %.4f contra %.4f pesando por los errores", rms[1], rms[0]);
+    double ed = 0;
+    for (int i = 81; i < 120; i++) ed += mag[i] / 39;
+    double eo = 0;
+    for (int i = 0; i < 60; i++) eo += mag[i] / 60;
+    CHECK(fabs(ed - eo - 0.0109) < 0.002, "Broeg: profundidad del tránsito %.4f mag (0.0109)", ed - eo);
+    pm_dp_free(&d);
+    free(s.f);
+    rng = rng0;
+}
+
 /* Moffat elíptico integrado con 11×11 submuestras (independiente del de psfphot.c). */
 static void add_moffat_ell(PmImage *img, double cx, double cy, double flux, double a, double b, double th, double beta)
 {
@@ -1795,6 +1876,7 @@ int main(void)
     test_diffphot();
     test_moving();
     test_erase();
+    test_transit_base();
     test_psfphot();
     test_activity();
     test_period();

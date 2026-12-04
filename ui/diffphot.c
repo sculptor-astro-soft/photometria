@@ -18,6 +18,7 @@
 #include "../core/airmass.h"
 #include "../core/period.h"
 #include "../core/platesolve.h"
+#include "../core/timescale.h"
 
 #include <gdk/gdkkeysyms.h>
 #include <math.h>
@@ -28,7 +29,7 @@ static const int SPEEDS[] = { 1, 2, 5, 10 };
 
 static struct {
     GtkWidget *win, *view, *ftv, *stv, *busy_box, *progress, *info, *frame_lbl, *slider;
-    GtkWidget *method, *psfr;
+    GtkWidget *method, *psfr, *weights, *diam, *height;
     GtkWidget *role[5], *fix, *calib, *aligned, *play, *speed, *ap, *apunit, *gap, *width, *search, *sat, *contrast;
     GtkWidget *lat, *lon;
     GtkListStore *fstore, *sstore, *estore;
@@ -136,6 +137,9 @@ static void read_params(void)
     p->saturation = gtk_spin_button_get_value(GTK_SPIN_BUTTON(D.sat));
     p->method = gtk_combo_box_get_active(GTK_COMBO_BOX(D.method)) == 1 ? PM_DP_PSF : PM_DP_APERTURE;
     p->psf_r = gtk_spin_button_get_value(GTK_SPIN_BUTTON(D.psfr));
+    p->weights = gtk_combo_box_get_active(GTK_COMBO_BOX(D.weights)) == 1 ? PM_DP_W_BROEG : PM_DP_W_ERR;
+    p->diam = gtk_spin_button_get_value(GTK_SPIN_BUTTON(D.diam));
+    p->height = gtk_spin_button_get_value(GTK_SPIN_BUTTON(D.height));
 }
 
 static void write_params(void)
@@ -150,7 +154,18 @@ static void write_params(void)
     gtk_spin_button_set_value(GTK_SPIN_BUTTON(D.sat), p->saturation);
     gtk_combo_box_set_active(GTK_COMBO_BOX(D.method), p->method == PM_DP_PSF ? 1 : 0);
     gtk_spin_button_set_value(GTK_SPIN_BUTTON(D.psfr), p->psf_r > 0 ? p->psf_r : 1.5);
+    gtk_combo_box_set_active(GTK_COMBO_BOX(D.weights), p->weights == PM_DP_W_BROEG ? 1 : 0);
+    gtk_spin_button_set_value(GTK_SPIN_BUTTON(D.diam), p->diam);
+    gtk_spin_button_set_value(GTK_SPIN_BUTTON(D.height), p->height);
     D.updating--;
+}
+
+/* Pesos, diámetro y altura: solo cambian cómo se arma la curva, no hace falta medir de nuevo. */
+static void on_curve_param(GtkWidget *w, gpointer d)
+{
+    if (D.updating) return;
+    read_params();
+    refresh_all();
 }
 
 static void on_param(GtkWidget *w, gpointer d)
@@ -1080,8 +1095,13 @@ static void update_curve(void)
                 for (int i = 0; i < n; i++) if (isfinite(cy[q][i])) {
                     x[m] = D.cx_cache[i]; y[m] = cy[q][i] + q * step; e[m] = ce[q][i]; id[m] = i; m++;
                 }
-                char lab[64];
-                snprintf(lab, sizeof lab, "%s  rms %.4f", D.dp.st[ks[q]].name, rms[q]);
+                char lab[96];
+                double tt[n > 0 ? n : 1], rr[n > 0 ? n : 1];
+                int mm = 0;
+                for (int i = 0; i < n; i++) if (isfinite(cy[q][i])) { tt[mm] = s->f[i].jd; rr[mm] = cy[q][i]; mm++; }
+                double beta = pm_red_noise_beta(tt, rr, mm, 10 / 1440.0, 30 / 1440.0, NULL);
+                if (isfinite(beta)) snprintf(lab, sizeof lab, _("%s  rms %.4f  β %.2f"), D.dp.st[ks[q]].name, rms[q], beta);
+                else snprintf(lab, sizeof lab, "%s  rms %.4f", D.dp.st[ks[q]].name, rms[q]);
                 int c = role == PM_DP_CHECK ? 3 : (q + 2) % 8;
                 /* Las comparaciones, unidas en orden de tiempo para seguir cada una (en fase, solo puntos). */
                 PmPlotStyle st = (low == LOW_COMPS && !fold) ? PM_PLOT_LINEPOINTS : PM_PLOT_POINTS;
@@ -1110,6 +1130,16 @@ static void update_curve(void)
                 for (int q = 1; q < nk; q++) if (rms[q] > rms[worst]) worst = q;
                 size_t L = strlen(note);
                 snprintf(note + L, sizeof note - L, _("   · la más dispersa: %s"), D.dp.st[ks[worst]].name);
+                if (D.dp.p.weights == PM_DP_W_BROEG && first_var() >= 0) {
+                    double w[PM_DP_MAX];
+                    pm_dp_comp_weights(&D.dp, s, first_var(), w, NULL);
+                    L = strlen(note);
+                    snprintf(note + L, sizeof note - L, "%s", _("   · pesos:"));
+                    for (int q = 0; q < nk; q++) {
+                        L = strlen(note);
+                        if (isfinite(w[ks[q]])) snprintf(note + L, sizeof note - L, " %s %.0f%%", D.dp.st[ks[q]].name, 100 * w[ks[q]]);
+                    }
+                }
             }
         } else if (low == LOW_PSF || low == LOW_QFIT) {
             /* Lo que deja la fotometría PSF: la forma de cada cuadro, y si la variable
@@ -2518,7 +2548,7 @@ static void build_curve(void)
     gtk_box_pack_start(GTK_BOX(tb), D.warnpts, FALSE, FALSE, 0);
     gtk_box_pack_end(GTK_BOX(tb), btn(_("Cerrar"), _("Cerrar esta ventana (Esc); la curva no se pierde"), G_CALLBACK(on_curve_close)), FALSE, FALSE, 0);
     gtk_box_pack_end(GTK_BOX(tb), btn(_("AAVSO…"), _("Formato extendido de la AAVSO para la primera variable"), G_CALLBACK(on_export_aavso)), FALSE, FALSE, 0);
-    gtk_box_pack_end(GTK_BOX(tb), btn(_("Datos CSV…"), _("Todos los cuadros: tiempos (JD, HJD), Δm, errores, posiciones, flujos, cielo, picos y avisos"),
+    gtk_box_pack_end(GTK_BOX(tb), btn(_("Datos CSV…"), _("Todos los cuadros: tiempos (JD, HJD, BJD_TDB), Δm, errores, posiciones, flujos, cielo, picos y avisos"),
                                       G_CALLBACK(on_export_csv)), FALSE, FALSE, 0);
     gtk_box_pack_end(GTK_BOX(tb), btn(_("PNG…"), _("Guardar los dos gráficos como se ven, en una imagen"), G_CALLBACK(on_curve_png)), FALSE, FALSE, 0);
     gtk_box_pack_end(GTK_BOX(tb), btn(_("Ajustar"), _("Volver a ver todos los puntos (0 o doble clic en el gráfico)"), G_CALLBACK(on_fit_curve)), FALSE, FALSE, 0);
@@ -2875,9 +2905,24 @@ static void build(void)
     g_signal_connect(D.method, "changed", G_CALLBACK(on_param), NULL);
     D.psfr = spin(0.8, 6, 0.1, 1, 3.0, _("PSF: radio del disco de ajuste alrededor de cada estrella, en FWHM (al menos 4 px). Más chico "
                                          "separa mejor estrellas pegadas; más grande es más estable si la PSF real no es exactamente un Moffat"));
-    const char *pl[] = { _("Método"), _("Apertura"), _("Gap"), _("Anillo"), _("Búsqueda"), _("Saturación"), _("Ajuste PSF (×FWHM)") };
-    GtkWidget *pw[] = { D.method, aph, D.gap, D.width, D.search, D.sat, D.psfr };
-    for (int i = 0; i < 7; i++) {
+    D.weights = gtk_combo_box_new_text();
+    gtk_combo_box_append_text(GTK_COMBO_BOX(D.weights), _("Por el error de cada punto"));
+    gtk_combo_box_append_text(GTK_COMBO_BOX(D.weights), _("Por la dispersión (Broeg)"));
+    gtk_combo_box_set_active(GTK_COMBO_BOX(D.weights), 0);
+    gtk_widget_set_tooltip_text(D.weights, _("Cómo se promedian las comparaciones en cada cuadro. Por el error: 1/σ² de cada medición. "
+                                           "Por la dispersión (Broeg et al. 2005): cada comparación pesa según lo que se dispersa contra "
+                                           "las demás en toda la serie, así una que varía o tiene problemas casi no cuenta. "
+                                           "Recomendado para tránsitos"));
+    g_signal_connect(D.weights, "changed", G_CALLBACK(on_curve_param), NULL);
+    D.diam = spin(0, 5000, 1, 0, A.cfg.aperture_mm > 0 ? A.cfg.aperture_mm : 0,
+                  _("Diámetro del telescopio en mm, para sumar el ruido de centelleo a los errores (Young 1967 × 1.5, Osborn et al. 2015). "
+                    "Con estrellas brillantes y telescopios chicos suele ser el ruido dominante. 0 = no se suma"));
+    g_signal_connect(D.diam, "value-changed", G_CALLBACK(on_curve_param), NULL);
+    const char *pl[] = { _("Método"), _("Apertura"), _("Gap"), _("Anillo"), _("Búsqueda"), _("Saturación"), _("Ajuste PSF (×FWHM)"),
+                         _("Pesos"), _("Telescopio (mm)") };
+    GtkWidget *pw[] = { D.method, aph, D.gap, D.width, D.search, D.sat, D.psfr, D.weights, D.diam };
+    gtk_table_resize(GTK_TABLE(pt), 9, 2);
+    for (int i = 0; i < 9; i++) {
         GtkWidget *l = gtk_label_new(pl[i]);
         gtk_misc_set_alignment(GTK_MISC(l), 0, 0.5);
         gtk_table_attach(GTK_TABLE(pt), l, 0, 1, (guint)i, (guint)i + 1, GTK_FILL, 0, 0, 0);
@@ -2898,9 +2943,12 @@ static void build(void)
     if (isfinite(A.cfg.site_lon)) { char t[32]; snprintf(t, sizeof t, "%.4f", A.cfg.site_lon); gtk_entry_set_text(GTK_ENTRY(D.lon), t); }
     g_signal_connect(D.lat, "changed", G_CALLBACK(on_site), NULL);
     g_signal_connect(D.lon, "changed", G_CALLBACK(on_site), NULL);
-    const char *sl[] = { _("Latitud"), _("Longitud (E+)") };
-    GtkWidget *sw[] = { D.lat, D.lon };
-    for (int i = 0; i < 2; i++) {
+    D.height = spin(-500, 6000, 10, 0, 0, _("Altura del sitio sobre el nivel del mar, m (para el centelleo)"));
+    g_signal_connect(D.height, "value-changed", G_CALLBACK(on_curve_param), NULL);
+    const char *sl[] = { _("Latitud"), _("Longitud (E+)"), _("Altura (m)") };
+    GtkWidget *sw[] = { D.lat, D.lon, D.height };
+    gtk_table_resize(GTK_TABLE(st), 3, 2);
+    for (int i = 0; i < 3; i++) {
         GtkWidget *l = gtk_label_new(sl[i]);
         gtk_misc_set_alignment(GTK_MISC(l), 0, 0.5);
         gtk_table_attach(GTK_TABLE(st), l, 0, 1, (guint)i, (guint)i + 1, GTK_FILL, 0, 0, 0);

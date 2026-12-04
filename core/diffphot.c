@@ -5,6 +5,7 @@
 #include "fits.h"
 #include "platesolve.h"
 #include "stats.h"
+#include "timescale.h"
 #include "gettext.h"
 
 #include <ctype.h>
@@ -23,6 +24,9 @@ void pm_dp_defaults(PmDpParams *p)
     p->search = 5;
     p->method = PM_DP_APERTURE;
     p->psf_r = 3.0;
+    p->diam = 0;
+    p->height = 0;
+    p->weights = PM_DP_W_ERR;
 }
 
 void pm_dp_init(PmDiffPhot *d)
@@ -678,29 +682,93 @@ static int cmpd(const void *a, const void *b)
     return x < y ? -1 : x > y;
 }
 
-int pm_dp_curve(const PmDiffPhot *d, const PmSeries *s, int k, double *mag, double *err, int *ncomp)
+/* Referencia de cada comparación de la curva de k: catálogo o mediana instrumental. */
+static int comp_refs(const PmDiffPhot *d, const PmSeries *s, int k, int *comps, double *ref, int *allcat)
 {
-    int nf = s->n < d->nframes ? s->n : d->nframes;
-    for (int i = 0; i < s->n; i++) { mag[i] = err[i] = NAN; if (ncomp) ncomp[i] = 0; }
-    if (k < 0 || k >= d->nst) return 0;
-    /* Magnitud de referencia de cada comparación. */
-    int comps[PM_DP_MAX], nc = 0, allcat = 1;
+    int nf = s->n < d->nframes ? s->n : d->nframes, nc = 0;
+    *allcat = 1;
     for (int j = 0; j < d->nst; j++)
-        if (d->st[j].role == PM_DP_COMP && j != k) { comps[nc++] = j; if (!isfinite(d->st[j].cat)) allcat = 0; }
-    if (!nc) return 0;
-    double ref[PM_DP_MAX];
+        if (d->st[j].role == PM_DP_COMP && j != k) { comps[nc++] = j; if (!isfinite(d->st[j].cat)) *allcat = 0; }
     double *tmp = malloc(sizeof(double) * (size_t)(nf > 0 ? nf : 1));
     for (int q = 0; q < nc; q++) {
         int j = comps[q], t = 0;
-        if (allcat) { ref[q] = d->st[j].cat; continue; }
+        if (*allcat) { ref[q] = d->st[j].cat; continue; }
         for (int i = 0; i < nf; i++) {
-            const PmDpMeas *m = pm_dp_meas((PmDiffPhot *)d, i, j);
+            const PmDpMeas *m = &d->m[(size_t)i * PM_DP_MAX + j];
             if (!s->f[i].excluded && usable(m)) tmp[t++] = -2.5 * log10(m->flux);
         }
         if (t) { qsort(tmp, (size_t)t, sizeof(double), cmpd); ref[q] = t % 2 ? tmp[t / 2] : 0.5 * (tmp[t / 2 - 1] + tmp[t / 2]); }
         else ref[q] = NAN;
     }
     free(tmp);
+    return nc;
+}
+
+/* Pesos constantes por comparación (Broeg et al. 2005). wq y sq por índice en comps. */
+static void broeg(const PmDiffPhot *d, const PmSeries *s, const int *comps, const double *ref, int nc, double *wq, double *sq)
+{
+    int nf = s->n < d->nframes ? s->n : d->nframes;
+    for (int q = 0; q < nc; q++) { wq[q] = isfinite(ref[q]) ? 1 : 0; sq[q] = NAN; }
+    if (nc < 2) return;
+    double *r = malloc(sizeof(double) * (size_t)(nf > 0 ? nf : 1));
+    for (int it = 0; it < 8; it++) {
+        double nw[PM_DP_MAX], change = 0;
+        for (int q = 0; q < nc; q++) {
+            nw[q] = 0;
+            if (!isfinite(ref[q])) continue;
+            int m = 0;
+            for (int i = 0; i < nf; i++) {
+                if (s->f[i].excluded) continue;
+                const PmDpMeas *mq = &d->m[(size_t)i * PM_DP_MAX + comps[q]];
+                if (!usable(mq)) continue;
+                double sw = 0, swz = 0;
+                for (int p = 0; p < nc; p++) {
+                    if (p == q || !(wq[p] > 0)) continue;
+                    const PmDpMeas *mp = &d->m[(size_t)i * PM_DP_MAX + comps[p]];
+                    if (!usable(mp)) continue;
+                    sw += wq[p];
+                    swz += wq[p] * (-2.5 * log10(mp->flux) - ref[p]);
+                }
+                if (sw > 0) r[m++] = -2.5 * log10(mq->flux) - ref[q] - swz / sw;
+            }
+            if (m < 3) continue;
+            double mu = 0, ss = 0;
+            for (int z = 0; z < m; z++) mu += r[z] / m;
+            for (int z = 0; z < m; z++) ss += (r[z] - mu) * (r[z] - mu);
+            sq[q] = sqrt(ss / (m - 1));
+            nw[q] = 1 / (sq[q] * sq[q] + 1e-8);
+        }
+        for (int q = 0; q < nc; q++) { change = fmax(change, fabs(nw[q] - wq[q]) / fmax(nw[q], 1e-30)); wq[q] = nw[q]; }
+        if (change < 1e-4) break;
+    }
+    free(r);
+}
+
+int pm_dp_comp_weights(const PmDiffPhot *d, const PmSeries *s, int k, double *w, double *rms)
+{
+    for (int j = 0; j < PM_DP_MAX; j++) { w[j] = NAN; if (rms) rms[j] = NAN; }
+    int comps[PM_DP_MAX], allcat;
+    double ref[PM_DP_MAX], wq[PM_DP_MAX], sq[PM_DP_MAX];
+    int nc = comp_refs(d, s, k, comps, ref, &allcat);
+    if (!nc) return 0;
+    broeg(d, s, comps, ref, nc, wq, sq);
+    double t = 0;
+    for (int q = 0; q < nc; q++) t += wq[q];
+    for (int q = 0; q < nc; q++) { w[comps[q]] = t > 0 ? wq[q] / t : NAN; if (rms) rms[comps[q]] = sq[q]; }
+    return nc;
+}
+
+int pm_dp_curve(const PmDiffPhot *d, const PmSeries *s, int k, double *mag, double *err, int *ncomp)
+{
+    int nf = s->n < d->nframes ? s->n : d->nframes;
+    for (int i = 0; i < s->n; i++) { mag[i] = err[i] = NAN; if (ncomp) ncomp[i] = 0; }
+    if (k < 0 || k >= d->nst) return 0;
+    int comps[PM_DP_MAX], allcat;
+    double ref[PM_DP_MAX], wq[PM_DP_MAX], sq[PM_DP_MAX];
+    int nc = comp_refs(d, s, k, comps, ref, &allcat);
+    if (!nc) return 0;
+    int bw = d->p.weights == PM_DP_W_BROEG && nc >= 2;
+    if (bw) broeg(d, s, comps, ref, nc, wq, sq);
     /* Sin catálogo: relativo al ensamble (−2.5·log de la suma de los flujos medianos). */
     double ens = 0;
     if (!allcat) {
@@ -713,12 +781,16 @@ int pm_dp_curve(const PmDiffPhot *d, const PmSeries *s, int k, double *mag, doub
         if (s->f[i].excluded) continue;   /* las estrellas sin medir no son «usables» */
         const PmDpMeas *mv = pm_dp_meas((PmDiffPhot *)d, i, k);
         if (!usable(mv)) continue;
+        /* Centelleo: independiente para cada estrella (separadas más que el
+         * tamaño de la turbulencia), se suma al error de todas. */
+        double sc = 1.0857 * pm_scintillation(d->p.diam, s->f[i].exptime, s->f[i].airmass, d->p.height), sc2 = sc * sc;
         double sw = 0, swz = 0;
         int used = 0;
         for (int q = 0; q < nc; q++) {
             const PmDpMeas *mc = pm_dp_meas((PmDiffPhot *)d, i, comps[q]);
             if (!usable(mc) || !isfinite(ref[q])) continue;
-            double e = mc->err, w = 1 / (e * e + 1e-6);
+            double e2 = (double)mc->err * mc->err + sc2, w = bw ? wq[q] : 1 / (e2 + 1e-6);
+            if (!(w > 0)) continue;
             sw += w;
             swz += w * (-2.5 * log10(mc->flux) - ref[q]);
             used++;
@@ -726,7 +798,7 @@ int pm_dp_curve(const PmDiffPhot *d, const PmSeries *s, int k, double *mag, doub
         if (!used) continue;
         double zp = swz / sw;
         mag[i] = -2.5 * log10(mv->flux) - zp - (allcat ? 0 : ens);
-        err[i] = sqrt((double)mv->err * mv->err + 1 / sw);
+        err[i] = sqrt((double)mv->err * mv->err + sc2 + 1 / sw);
         if (ncomp) ncomp[i] = used;
         if (used > maxc) maxc = used;
     }
@@ -771,7 +843,7 @@ int pm_dp_export_csv(const PmDiffPhot *d, const PmSeries *s, double ra, double d
             err[k] = malloc(sizeof(double) * (size_t)(n > 0 ? n : 1));
             pm_dp_curve(d, s, k, mag[k], err[k], d->st[k].role == PM_DP_VAR ? nc : NULL);
         }
-    fprintf(f, "n,archivo,jd_utc_mitad,hjd_utc,masa_aire,excluido,fwhm_px,apertura_px,comparaciones");
+    fprintf(f, "n,archivo,jd_utc_mitad,hjd_utc,bjd_tdb,masa_aire,excluido,fwhm_px,apertura_px,comparaciones");
     for (int k = 0; k < d->nst; k++) { fputc(',', f); csv_name(f, d->st[k].name); fputs("_dm,", f); csv_name(f, d->st[k].name); fputs("_err", f); }
     for (int k = 0; k < d->nst; k++) {
         const char *cols[] = { "_x", "_y", "_flujo", "_err_inst", "_cielo", "_pico", "_banderas" };
@@ -786,6 +858,9 @@ int pm_dp_export_csv(const PmDiffPhot *d, const PmSeries *s, double ra, double d
         double hc = pm_helio_correction(fr->jd, ra, dec);
         fprintf(f, "%d,\"%s\",%.6f,", i + 1, fr->name, fr->jd);
         if (isfinite(hc)) fprintf(f, "%.6f", fr->jd + hc);
+        fputc(',', f);
+        double bjd = pm_bjd_tdb(fr->jd, ra, dec);
+        if (isfinite(bjd)) fprintf(f, "%.6f", bjd);
         fprintf(f, ",%.4f,%d,%.3f,%.2f,%d", fr->airmass, fr->excluded, fr->fwhm, d->rap[i], nc[i]);
         for (int k = 0; k < d->nst; k++) {
             if (isfinite(mag[k][i])) fprintf(f, ",%.4f,%.4f", mag[k][i], err[k][i]);
@@ -866,8 +941,8 @@ int pm_dp_save(const PmDiffPhot *d, const char *path)
     FILE *f = fopen(path, "w");
     if (!f) return -1;
     fprintf(f, "# Photometria — fotometría diferencial (estrellas en la referencia, coordenadas FITS)\n");
-    fprintf(f, "param ap_fwhm=%d ap=%g gap=%g width=%g search=%g saturation=%g gain=%g rdnoise=%g method=%d psf_r=%g\n", d->p.ap_fwhm, d->p.ap,
-            d->p.gap, d->p.width, d->p.search, d->p.saturation, d->p.gain, d->p.rdnoise, d->p.method, d->p.psf_r);
+    fprintf(f, "param ap_fwhm=%d ap=%g gap=%g width=%g search=%g saturation=%g gain=%g rdnoise=%g method=%d psf_r=%g diam=%g height=%g weights=%d\n", d->p.ap_fwhm, d->p.ap,
+            d->p.gap, d->p.width, d->p.search, d->p.saturation, d->p.gain, d->p.rdnoise, d->p.method, d->p.psf_r, d->p.diam, d->p.height, d->p.weights);
     static const char *rn[] = { "V", "C", "K" };
     for (int k = 0; k < d->nst; k++)
         fprintf(f, "star %s %.3f %.3f %s\n", rn[d->st[k].role], d->st[k].x + 0.5, d->st[k].y + 0.5, d->st[k].name);
@@ -907,6 +982,9 @@ int pm_dp_load(PmDiffPhot *d, const char *path, char *msg, size_t len)
                 else if (!strcmp(tok, "search")) nd.p.search = v;
                 else if (!strcmp(tok, "method")) nd.p.method = (int)v == PM_DP_PSF ? PM_DP_PSF : PM_DP_APERTURE;
                 else if (!strcmp(tok, "psf_r")) nd.p.psf_r = v > 0.5 ? v : 3.0;
+                else if (!strcmp(tok, "diam")) nd.p.diam = v > 0 ? v : 0;
+                else if (!strcmp(tok, "height")) nd.p.height = v;
+                else if (!strcmp(tok, "weights")) nd.p.weights = (int)v == PM_DP_W_BROEG ? PM_DP_W_BROEG : PM_DP_W_ERR;
                 else if (!strcmp(tok, "saturation")) nd.p.saturation = v;
                 else if (!strcmp(tok, "gain")) nd.p.gain = v;
                 else if (!strcmp(tok, "rdnoise")) nd.p.rdnoise = v;

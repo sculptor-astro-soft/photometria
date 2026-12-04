@@ -120,6 +120,14 @@ cuadros: en memoria hay **un solo cuadro completo a la vez**.
 
 - Apertura en múltiplos del FWHM de cada cuadro (sigue al seeing) o fija en píxeles; gap, anillo, radio de búsqueda
   y saturación.
+- **Pesos de las comparaciones**: por el error de cada punto, o por la dispersión de cada una contra las demás en toda la
+  serie (Broeg et al. 2005: una comparación que varía casi no cuenta; recomendado para tránsitos). Con «Pesos» en
+  Broeg, abajo en «comparaciones contra las demás» se ven los pesos.
+- **Centelleo**: con el diámetro del telescopio (y la altura del sitio), los errores suman el ruido de centelleo de
+  Young × 1.5 (Osborn et al. 2015) según la exposición y la masa de aire de cada cuadro.
+- **Ruido rojo**: en el panel de abajo, el chequeo y cada comparación muestran su rms y el factor β (Winn et al.
+  2008) en escalas de 10 a 30 min: β ≈ 1 es ruido blanco; más, ruido correlacionado que el error de cada punto no ve.
+- **BJD_TDB** (Eastman et al. 2010) en la exportación CSV, junto con JD y HJD, a 0.1 s.
 - Δm respecto del ensamble (promedio pesado de las comparaciones usables en cada cuadro); con magnitud de catálogo
   en todas las comparaciones, la curva queda en esa escala.
 - **Sitio** para la masa de aire cuando la cabecera no sirve (MaxIm DL sin sitio escribe SITELAT = SITELONG = 0).

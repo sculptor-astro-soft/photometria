@@ -69,7 +69,12 @@ typedef struct {
     double gain, rdnoise;     /* e⁻/ADU, e⁻ (≤ 0: de la cabecera o modelo empírico) */
     int    method;            /* PM_DP_APERTURE o PM_DP_PSF */
     double psf_r;             /* PSF: radio de ajuste en FWHM (1.5) */
+    double diam;              /* diámetro del telescopio, mm (0: sin ruido de centelleo) */
+    double height;            /* altura del sitio, m (para el centelleo) */
+    int    weights;           /* PM_DP_W_ERR: 1/σ² de cada punto; PM_DP_W_BROEG: por la dispersión de cada comparación */
 } PmDpParams;
+
+enum { PM_DP_W_ERR = 0, PM_DP_W_BROEG = 1 };
 
 enum { PM_DP_APERTURE = 0, PM_DP_PSF = 1 };
 
@@ -166,6 +171,13 @@ int  pm_dp_measure_all(PmDiffPhot *d, const PmSeries *s, const PmMasters *m, con
  * escala del catálogo. zp_err (puede ser NULL): error del punto cero. Devuelve
  * cuántas comparaciones se usaron como máximo. */
 int  pm_dp_curve(const PmDiffPhot *d, const PmSeries *s, int k, double *mag, double *err, int *ncomp);
+
+/* Pesos de las comparaciones para la curva de la estrella k (que no entra),
+ * a la manera de Broeg, Fernández y Neuhäuser (2005): cada comparación pesa
+ * 1/s², con s la dispersión de su curva contra el promedio pesado de las
+ * demás, iterando hasta que los pesos se asientan. w y rms por estrella
+ * (NaN las que no son comparaciones de esa curva); w suma 1. Devuelve cuántas. */
+int  pm_dp_comp_weights(const PmDiffPhot *d, const PmSeries *s, int k, double *w, double *rms);
 
 /* Corrección heliocéntrica (días) para α, δ (grados) en JD (UT): HJD = JD + Δ. */
 double pm_helio_correction(double jd, double ra_deg, double dec_deg);
