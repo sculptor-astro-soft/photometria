@@ -19,7 +19,10 @@ static struct {
     GtkWidget *win, *method, *order, *pmin, *pmax, *unit, *ovs, *xaxis, *tv, *info, *sel_lbl, *progress, *busy_box;
     GtkListStore *store;
     PmPlot *plot, *phase;
-    double *t, *y, *e;
+    double *t, *y, *e, *y0;        /* y0: los datos tal cual; y: con los ceros por noche restados (LS, PDM) */
+    int *night, nn;
+    char labels[PM_NIGHTS_MAX][24];
+    GtkWidget *zeros;
     int n;
     char name[64];
     double *f, *pw;
@@ -34,6 +37,25 @@ static struct {
 } R;
 
 enum { PC_N, PC_PD, PC_PH, PC_F, PC_POW, PC_FAP, PC_COLS };
+
+static int use_zeros(void) { return R.nn > 1 && R.zeros && gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(R.zeros)); }
+
+static const double NCOL[8][3] = {
+    { 0.85, 0.30, 0.10 }, { 0.15, 0.40, 0.85 }, { 0.10, 0.55, 0.20 }, { 0.55, 0.10, 0.60 },
+    { 0.75, 0.55, 0.00 }, { 0.00, 0.60, 0.65 }, { 0.60, 0.30, 0.20 }, { 0.40, 0.40, 0.40 } };
+
+/* Para LS y PDM: cada noche centrada en su promedio pesado (con un solo cero
+ * por noche no se puede más sin suponer la forma; Fourier los ajusta bien). */
+static void center_nights(void)
+{
+    memcpy(R.y, R.y0, sizeof(double) * (size_t)R.n);
+    if (!use_zeros()) return;
+    for (int j = 0; j < R.nn; j++) {
+        double sw = 0, sy = 0;
+        for (int i = 0; i < R.n; i++) if (R.night[i] == j) { double w = R.e[i] > 0 ? 1 / (R.e[i] * R.e[i]) : 1; sw += w; sy += w * R.y0[i]; }
+        if (sw > 0) for (int i = 0; i < R.n; i++) if (R.night[i] == j) R.y[i] = R.y0[i] - sy / sw;
+    }
+}
 
 static double unit_days(void) { return gtk_combo_box_get_active(GTK_COMBO_BOX(R.unit)) == 0 ? 1.0 / 24 : 1.0; }
 
@@ -69,7 +91,7 @@ static double epoch_of_max(double P)
     int m = gtk_spin_button_get_value_as_int(GTK_SPIN_BUTTON(R.order));
     if (m < 2) m = 2;
     double c[2 * PM_FOURIER_MAX + 1], t0 = R.t[0];
-    while (m >= 1 && pm_fourier_fit(R.t, R.y, R.e, R.n, 1 / P, m, t0, c, NULL)) m--;
+    while (m >= 1 && pm_fourier_fit_nights(R.t, R.y0, R.e, R.night, use_zeros() ? R.nn : 1, R.n, 1 / P, m, t0, c, NULL, NULL)) m--;
     if (m < 1) return t0;
     double best = INFINITY, tb = t0;
     for (int k = 0; k < 2000; k++) {
@@ -85,17 +107,25 @@ static void update_phase(void)
     pm_plot_clear(R.phase);
     if (!(R.selP > 0) || R.n < 4) { pm_plot_redraw(R.phase); return; }
     double P = R.selP, T0 = epoch_of_max(P);
-    double *x = g_new(double, 2 * R.n), *y = g_new(double, 2 * R.n);
-    for (int i = 0; i < R.n; i++) {
-        double ph = pm_phase(R.t[i], P, T0);
-        x[i] = ph; y[i] = R.y[i];
-        x[i + R.n] = ph + 1; y[i + R.n] = R.y[i];
-    }
-    pm_plot_set(R.phase, 0, x, y, 2 * R.n, PM_PLOT_POINTS, 0.85, 0.3, 0.1, R.name);
     int m = gtk_spin_button_get_value_as_int(GTK_SPIN_BUTTON(R.order));
-    double c[2 * PM_FOURIER_MAX + 1], rms = NAN;
+    int nn = use_zeros() ? R.nn : 1;
+    double c[2 * PM_FOURIER_MAX + 1], off[PM_NIGHTS_MAX] = { 0 }, rms = NAN;
+    int fit = pm_fourier_fit_nights(R.t, R.y0, R.e, R.night, nn, R.n, 1 / P, m, T0, c, off, &rms) == 0;
+    double *x = g_new(double, 2 * R.n), *y = g_new(double, 2 * R.n);
+    int nights = R.night ? R.nn : 1;
+    for (int j = 0; j < nights; j++) {
+        int q = 0;
+        for (int i = 0; i < R.n; i++) {
+            if (R.night && R.night[i] != j) continue;
+            double ph = pm_phase(R.t[i], P, T0), yy = R.y0[i] - (fit && nn > 1 ? off[j] : 0);
+            x[q] = ph; y[q++] = yy;
+            x[q] = ph + 1; y[q++] = yy;
+        }
+        const double *cl = NCOL[j % 8];
+        pm_plot_set(R.phase, j, x, y, q, PM_PLOT_POINTS, cl[0], cl[1], cl[2], nights > 1 ? R.labels[j] : R.name);
+    }
     char note[160] = "";
-    if (pm_fourier_fit(R.t, R.y, R.e, R.n, 1 / P, m, T0, c, &rms) == 0) {
+    if (fit) {
         double fx[401], fy[401], lo = INFINITY, hi = -INFINITY;
         for (int k = 0; k <= 400; k++) {
             fx[k] = 2.0 * k / 400;
@@ -104,7 +134,7 @@ static void update_phase(void)
         }
         char lab[64];
         snprintf(lab, sizeof lab, _("Fourier orden %d"), m);
-        pm_plot_set(R.phase, 1, fx, fy, 401, PM_PLOT_LINE, 0.1, 0.1, 0.1, lab);
+        pm_plot_set(R.phase, nights, fx, fy, 401, PM_PLOT_LINE, 0.1, 0.1, 0.1, lab);
         snprintf(note, sizeof note, _("amplitud %.3f mag · rms %.4f"), hi - lo, rms);
     }
     char pt[64];
@@ -186,6 +216,7 @@ static void compute(void)
     pm_period_grid(pmin, pmax, span, ovs, R.f, nf);
     int meth = gtk_combo_box_get_active(GTK_COMBO_BOX(R.method));
     int m = gtk_spin_button_get_value_as_int(GTK_SPIN_BUTTON(R.order));
+    center_nights();
     R.busy = 1; R.cancel = 0;
     gtk_widget_show(R.busy_box);
     GTimer *tm = g_timer_new();
@@ -195,6 +226,7 @@ static void compute(void)
         int c = nf - k < CH ? nf - k : CH;
         if (meth == PM_PER_LS) pm_lomb_scargle(R.t, R.y, R.e, R.n, R.f + k, c, R.pw + k);
         else if (meth == PM_PER_PDM) pm_pdm(R.t, R.y, R.n, R.f + k, c, 10, R.pw + k);
+        else if (use_zeros()) pm_fourier_scan_nights(R.t, R.y0, R.e, R.night, R.nn, R.n, R.f + k, c, m, R.pw + k);
         else pm_fourier_scan(R.t, R.y, R.e, R.n, R.f + k, c, m, R.pw + k);
         if (progress(k + c, nf)) { ok = 0; break; }
     }
@@ -232,7 +264,8 @@ static void compute(void)
     }
     char t[400], bp[64] = "—";
     if (R.npk) fmt_period(1 / R.pkf[0], bp, sizeof bp);
-    snprintf(t, sizeof t, _("%d puntos en %.3f d · %d frecuencias en %.1f s · mejor: %s"), R.n, span, nf, secs, bp);
+    if (R.nn > 1) snprintf(t, sizeof t, _("%d puntos de %d noches en %.3f d · %d frecuencias en %.1f s · mejor: %s"), R.n, R.nn, span, nf, secs, bp);
+    else snprintf(t, sizeof t, _("%d puntos en %.3f d · %d frecuencias en %.1f s · mejor: %s"), R.n, span, nf, secs, bp);
     gtk_label_set_text(GTK_LABEL(R.info), t);
     pm_log("period", "metodo=%d puntos=%d pmin=%.6f pmax=%.6f nf=%d mejor=%.6f", meth, R.n, pmin, pmax, nf, R.npk ? 1 / R.pkf[0] : NAN);
     if (R.npk) select_period(1 / R.pkf[0]);
@@ -464,6 +497,12 @@ static void build(GtkWindow *parent)
     gtk_spin_button_set_value(GTK_SPIN_BUTTON(R.ovs), 10);
     gtk_widget_set_tooltip_text(R.ovs, _("Paso de frecuencia = 1 / (N · duración de los datos)"));
     gtk_box_pack_start(GTK_BOX(tb), R.ovs, FALSE, FALSE, 0);
+    R.zeros = gtk_check_button_new_with_label(_("Un cero por noche"));
+    gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(R.zeros), TRUE);
+    gtk_widget_set_tooltip_text(R.zeros, _("Con varias noches: Fourier ajusta un cero por noche junto con la curva (Harris); "
+                                         "Lomb-Scargle y PDM centran cada noche en su promedio"));
+    g_signal_connect_swapped(R.zeros, "toggled", G_CALLBACK(update_phase), NULL);
+    gtk_box_pack_start(GTK_BOX(tb), R.zeros, FALSE, FALSE, 4);
     GtkWidget *calc = gtk_button_new_with_label(_("Calcular"));
     g_signal_connect(calc, "clicked", G_CALLBACK(on_compute), NULL);
     gtk_box_pack_start(GTK_BOX(tb), calc, FALSE, FALSE, 8);
@@ -557,16 +596,22 @@ static void build(GtkWindow *parent)
 }
 
 void pm_period_window(GtkWindow *parent, const char *name, const double *t, const double *y, const double *e, int n,
-                      PmUsePeriod use, void *data)
+                      const int *night, int nn, char (*labels)[24], PmUsePeriod use, void *data)
 {
     if (R.busy) { gtk_window_present(GTK_WINDOW(R.win)); return; }
     int fresh = !R.win;
     if (fresh) build(parent);
-    g_free(R.t); g_free(R.y); g_free(R.e);
+    g_free(R.t); g_free(R.y); g_free(R.y0); g_free(R.e); g_free(R.night);
     R.n = n;
     R.t = g_memdup(t, sizeof(double) * (guint)(n ? n : 1));
     R.y = g_memdup(y, sizeof(double) * (guint)(n ? n : 1));
+    R.y0 = g_memdup(y, sizeof(double) * (guint)(n ? n : 1));
     R.e = g_memdup(e, sizeof(double) * (guint)(n ? n : 1));
+    if (nn > PM_NIGHTS_MAX) nn = PM_NIGHTS_MAX;
+    R.nn = night && nn > 1 ? nn : 1;
+    R.night = night && nn > 1 ? g_memdup(night, sizeof(int) * (guint)(n ? n : 1)) : NULL;
+    for (int j = 0; j < R.nn; j++) snprintf(R.labels[j], sizeof R.labels[j], "%s", labels ? labels[j] : "");
+    gtk_widget_set_sensitive(R.zeros, R.nn > 1);
     snprintf(R.name, sizeof R.name, "%s", name ? name : "");
     R.use = use;
     R.use_data = data;

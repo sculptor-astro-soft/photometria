@@ -9,6 +9,7 @@
 typedef enum { PM_PER_LS = 0, PM_PER_PDM, PM_PER_FOURIER } PmPerMethod;
 
 #define PM_FOURIER_MAX 8
+#define PM_NIGHTS_MAX 16
 
 /* Grilla de frecuencias (1/día) entre 1/pmax y 1/pmin, con paso 1/(ovs·span).
  * Devuelve la cantidad (≤ maxn) y llena f (puede ser NULL para contar). */
@@ -38,6 +39,14 @@ int    pm_fourier_scan(const double *t, const double *y, const double *err, int 
 int    pm_fourier_fit(const double *t, const double *y, const double *err, int n, double f, int m,
                       double t0, double *c, double *rms);
 double pm_fourier_eval(const double *c, int m, double f, double t0, double t);
+
+/* Varias noches: night[i] en 0..nn−1; se ajusta además un cero por noche
+ * (el de la noche 0 vale 0), como los «zero point shifts» de Harris. off[j] es
+ * lo que hay que restarle a la noche j para llevarla a la escala de la 0. */
+int    pm_fourier_scan_nights(const double *t, const double *y, const double *err, const int *night, int nn, int n,
+                              const double *f, int nf, int m, double *out);
+int    pm_fourier_fit_nights(const double *t, const double *y, const double *err, const int *night, int nn, int n,
+                             double f, int m, double t0, double *c, double *off, double *rms);
 
 /* Picos: índices de los k mejores extremos locales (máximos si larger, si no
  * mínimos), separados al menos sep muestras. Devuelve cuántos. */
