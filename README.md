@@ -1,12 +1,16 @@
 # Photometria
 
-**Photometria** procesa y mide imágenes astronómicas FITS en el escritorio Unix, en la línea de MaxIm DL pero libre
-(GPL v3) y liviana. Es parte de [Sculptor Astro Soft](https://github.com/sculptor-astro-soft), junto con
-[Uranographia](https://github.com/sculptor-astro-soft/uranographia). El nombre recuerda la *Photometria* de
-J. H. Lambert (1760).
+*CCD image processing, photometry, light curves and digital filters*
 
-Está escrita en C con GTK2 y Cairo, sin otras dependencias. Compila en Slackware 15.0 (GTK 2.24) y en cualquier Linux
-o BSD que tenga GTK 2.24. El núcleo (lectura FITS, estadística, fotometría) no depende de GTK.
+**Photometria** procesa y mide imágenes astronómicas FITS en el escritorio (Linux y otros Unix), en la línea de MaxIm
+DL pero libre y liviana: calibración, alineado, apilado, fotometría, magnitud límite y extinción. El nombre recuerda
+la *Photometria* de J. H. Lambert (1760).
+
+Es parte de la suite [Sculptor Observatorium](https://github.com/sculptor-astro-soft/observatorium) de Sculptor Astro
+Soft, que reúne los programas de escritorio. Está escrita en C con GTK2 y Cairo, sin otras dependencias. El núcleo
+(lectura FITS, estadística, fotometría) no depende de GTK.
+
+**Página oficial:** [sculptor-astro.net/escritorio/photometria.html](https://sculptor-astro.net/escritorio/photometria.html)
 
 ![Photometria 0.1](docs/captura.png)
 
@@ -49,7 +53,7 @@ o BSD que tenga GTK 2.24. El núcleo (lectura FITS, estadística, fotometría) n
 - **Visión nocturna** (N o F12): rojo sobre negro en toda la ventana, incluida la imagen.
 - **Tema clásico Unix**, opcional.
 
-### Nuevo en la 0.10: fotometría diferencial por lote
+### Fotometría diferencial por lote (desde la 0.10)
 
 **Procesar → Fotometría diferencial** (Ctrl+D), o `photometria --diferencial *.fits`. Pensada para cientos de
 cuadros: en memoria hay **un solo cuadro completo a la vez**.
@@ -138,7 +142,7 @@ cuadros: en memoria hay **un solo cuadro completo a la vez**.
 
 Prueba con BQ Ind (100 cuadros de 15 s, 2014-08-18): alinea y mide los 100 en unos 70 s; rms del chequeo 0,0042 mag.
 
-### Nuevo en la 0.9.1: menú de la sesión y panel derecho más angosto
+### Menú de la sesión (desde la 0.9.1)
 
 - **Clic derecho en un grupo de la sesión** (Light, Dark, Flat, Bias, Master) o en varias imágenes elegidas con
   Ctrl o Mayús:
@@ -159,7 +163,7 @@ Prueba con BQ Ind (100 cuadros de 15 s, 2014-08-18): alinea y mide los 100 en un
 - La casilla «centroide» (medir centrado en la estrella; antes «Centrar») pasó debajo de la lupa y libera una fila.
 - Panel derecho unos 50 px más angosto: lupa, histograma y casillas más chicos.
 
-### Nuevo en la 0.9: isofotas, filtros para cometas y deconvolución
+### Isofotas, filtros para cometas y deconvolución (desde la 0.9)
 
 - **Isofotas alrededor del cursor** (tecla O, o clic derecho → Isofotas): curvas de nivel de una caja alrededor de la
   estrella, núcleo o galaxia, con niveles logarítmicos (igual paso en magnitudes) o lineales desde k·σ del fondo,
@@ -174,7 +178,7 @@ Prueba con BQ Ind (100 cuadros de 15 s, 2014-08-18): alinea y mide los 100 en un
 - **Filtros → Deconvolución de Richardson-Lucy** con FFT: PSF gaussiana, de Moffat o tomada de la estrella fijada
   con clic. Sirve para ver detalle (planetas, Luna, dobles, núcleos); no para medir.
 
-### Nuevo en la 0.8: WCS con la placa de Astrographia, y región con estadística
+### WCS con la placa de Astrographia, y región con estadística (desde la 0.8)
 
 **Analizar → Resolver placa (WCS)** (Ctrl+P) agrega el WCS a la cabecera con la reducción de placa de Astrographia
 (su código está copiado en `core/ag/`):
@@ -192,7 +196,7 @@ muestra (desde la 0.9.1, en lugar de los valores de la apertura) su tamaño (en 
 máximo, fondo con sigma-clip, la suma por encima del fondo y, en color, la media de R, G y B. Un clic lo borra. La
 imagen ya no se mueve al arrastrar con el izquierdo: se mueve con el botón del medio o con las flechas.
 
-### Nuevo en la 0.7: calibración fotométrica estándar y referencias
+### Calibración fotométrica estándar y referencias (desde la 0.7)
 
 **Calibración → Calibración fotométrica estándar** determina, por filtro, el punto cero Z, la extinción k′ (y k″ si
 se quiere) y el término de color ε de la ecuación m_inst − M = Z + k′·X + ε·c + k″·X·c (reducción conjunta, como
@@ -213,7 +217,7 @@ se quiere) y el término de color ε de la ecuación m_inst − M = Z + k′·X 
 **Ayuda → Referencias y métodos** (Mayús+F1): libros, artículos y nombres de los métodos de cada operación
 (también en `docs/REFERENCIAS.md`).
 
-### Nuevo en la 0.6: análisis de magnitud límite
+### Análisis de magnitud límite (desde la 0.6)
 
 **Procesar → Análisis de magnitud límite** (Ctrl+M), sobre la imagen activa (mejor calibrada, o un apilado):
 
@@ -233,7 +237,7 @@ se quiere) y el término de color ε de la ecuación m_inst − M = Z + k′·X 
   ±1 σ, superpuestos, como variando `DETECT_THRESH`); la SNR real de lo que apenas pasa el umbral; brillo del cielo
   en mag/″² si hay escala; marcas en la imagen; CSV con intervalos, estrellas de calibración y todas las fuentes.
 
-### Nuevo en la 0.5: series largas y curva de crecimiento
+### Series largas y curva de crecimiento (desde la 0.5)
 
 **Procesar → Serie de imágenes** (Ctrl+R), o `photometria --serie *.fits`:
 
@@ -251,7 +255,7 @@ del flujo entra en cada radio de apertura, la pérdida y la **corrección de ape
 4 FWHM, y el radio que maximiza la SNR para estrellas típicas y débiles. El radio elegido pasa a la mirilla, que
 muestra la corrección mientras se mide sobre esa imagen.
 
-### Nuevo en la 0.4: seeing y escala de placa
+### Seeing y escala de placa (desde la 0.4)
 
 **Procesar → Medir seeing** (Ctrl+G):
 
@@ -278,7 +282,7 @@ muestra la corrección mientras se mide sobre esa imagen.
 
 El diálogo de seeing muestra qué escala se va a usar y de dónde sale.
 
-### Nuevo en la 0.3: calibración
+### Calibración (desde la 0.3)
 
 **Calibración → Calibrar imágenes** (Ctrl+B) abre una ventana con:
 
@@ -307,7 +311,7 @@ Otros cambios de la 0.3:
 - La tabla de mediciones pasa a una ventana propia (F).
 - El panel derecho es más angosto.
 
-### Nuevo en la 0.2
+### Cortes, perfiles, filtros, alineado y combinación (desde la 0.2)
 
 - **Botón derecho sobre la imagen:**
   - **Arrastrar** traza un **corte de intensidad**. El gráfico se actualiza en vivo y la línea se mueve o se estira
@@ -343,29 +347,38 @@ Otros cambios de la 0.3:
 El plan completo (calibración, apilado, fotometría diferencial, extinción, filtros, wavelets, planetaria) está en
 [docs/DISENO.md](docs/DISENO.md).
 
-## Compilar
+## Instalar
 
-En Slackware 15.0 alcanza con lo que trae la instalación completa:
+### Con la suite
+
+Photometria se puede instalar sola o junto con las demás apps con el instalador de
+[Sculptor Observatorium](https://github.com/sculptor-astro-soft/observatorium):
 
 ```sh
-make
-./photometria imagen1.fits imagen2.fits
+git clone https://github.com/sculptor-astro-soft/observatorium.git
+cd observatorium
+./install.sh photometria          # solo Photometria; sin nombres, todas las apps
 ```
 
-Para instalar (por defecto en `/usr/local`):
+### Compilar desde el código
 
 ```sh
-make install                        # o: make PREFIX=/usr DESTDIR=/tmp/paquete install
+make            # el programa
+make test       # las pruebas del núcleo con imágenes sintéticas, sin GTK
+make asan       # las mismas con AddressSanitizer y UBSan
+make fuzz       # archivos FITS y BMP corruptos: ninguno debe romper el lector
+make install    # en /usr/local; PREFIX=/usr para /usr, DESTDIR para armar paquetes
 ```
 
-### Debian y Ubuntu
+Hace falta GTK 2.24 (con Cairo y Pango), gettext (`msgfmt`) y un compilador de C99.
+`curl` (o `wget`) solo se usa para bajar Gaia DR3 de VizieR al resolver placas; el resto anda sin red.
 
-GTK 2 sigue en los repositorios (Debian 12 y 13, Ubuntu 22.04 y 24.04). Hacen falta el compilador, `pkg-config`,
-los archivos de desarrollo de GTK 2 (que traen también los de GLib, Cairo y Pango) y `gettext`, que compila las
-traducciones:
+**Slackware 15.0** (también de 32 bits): en una instalación completa está todo.
+
+**Debian y Ubuntu:** GTK 2 sigue en los repositorios (Debian 12 y 13, Ubuntu 22.04 y 24.04).
 
 ```sh
-sudo apt install build-essential pkg-config libgtk2.0-dev gettext curl git
+sudo apt install build-essential pkg-config libgtk2.0-dev gettext git curl
 git clone https://github.com/sculptor-astro-soft/photometria.git
 cd photometria
 make
@@ -373,20 +386,9 @@ make test
 sudo make install          # o ./photometria sin instalar
 ```
 
-`curl` (o `wget`) solo se usa para bajar Gaia DR3 de VizieR al resolver placas; el resto anda sin red.
+**Fedora:** `sudo dnf install gcc make pkgconf-pkg-config gtk2-devel gettext git curl`
 
-Si falta algo, `make` lo avisa antes de compilar y dice qué paquete instalar. Para comprobarlo a mano:
-
-```sh
-pkg-config --modversion gtk+-2.0      # tiene que decir 2.24.x
-msgfmt --version                      # viene con gettext
-```
-
-Las pruebas (`make test`) no necesitan GTK: alcanza con `build-essential`.
-
-En Fedora: `sudo dnf install gcc make pkgconf-pkg-config gtk2-devel gettext curl`.
-
-### Sistemas de 32 bits y otros Unix
+**Otros sistemas:**
 
 - **32 bits (Slackware 15.0 x86):** mismo `make`. Se compila con `_FILE_OFFSET_BITS=64`, así que los archivos de
   más de 2 GB (videos SER, cubos) se leen igual. El límite real es la memoria del proceso (unos 3 GB): la mesa y
@@ -400,45 +402,16 @@ En Fedora: `sudo dnf install gcc make pkgconf-pkg-config gtk2-devel gettext curl
   gmake CC=cc && gmake test && gmake PREFIX=/usr/pkg install
   ```
 
-## Línea de comandos
+**Si falta algo**, `make` lo avisa antes de compilar y dice qué paquete instalar. Para comprobarlo a mano:
 
 ```sh
-photometria --info *.fits                         # tamaño, tipo, exposición, filtro, fecha y JD a mitad de exposición
-photometria --stats imagen.fits                   # mín, máx, media, mediana, fondo y σ
-photometria --header imagen.fits                  # la cabecera FITS
-photometria --phot imagen.fits 512.3 400.8 --ap 6 --in 10 --out 16
-photometria --export imagen.fits vista.png --preset auto --curve asinh
-photometria --tofits jupiter_0001.bmp jupiter_0001.fits
-photometria --diferencial --estrellas campo.pmdiff --medir *.fits   # fotometría diferencial por lote
+pkg-config --modversion gtk+-2.0      # tiene que decir 2.24.x
+msgfmt --version                      # viene con gettext
 ```
 
-Las coordenadas siguen la convención FITS: el centro del primer píxel es (1, 1), igual que en DS9, IRAF y MaxIm.
+Las pruebas (`make test`) no necesitan GTK: alcanza con un compilador de C.
 
-## Teclas
-
-F1 muestra la lista completa. Las teclas de una letra no actúan mientras se escribe en un campo.
-
-| Tecla | Acción | Tecla | Acción |
-|---|---|---|---|
-| Ctrl+O / S / E | Abrir, guardar FITS, exportar | `+` `−` `0` `1` | Zoom, ajustar, 1:1 |
-| Clic / M | Fijar la medición | `[` `]` `{` `}` | Apertura (el anillo la acompaña) y gap |
-| H | Histograma automático | A | Histograma en todas |
-| C / T / X | Cascada, mosaico, maximizar | L | Enlazar vistas |
-| Espacio / Tab | Ventana siguiente | S | Estadística |
-| B | Blink automático (Esc para parar) | | |
-| N / F12 | Visión nocturna | F9 / F11 | Paneles, pantalla completa |
-| Botón derecho | Menú; arrastrar: corte | Mayús + derecho | Gráfico 3D |
-| P | Perfil radial | F8 | Imagen a pantalla completa |
-| Ctrl+L / Ctrl+K | Alinear, combinar | Rueda en la lupa | Zoom de la lupa |
-| Ctrl+B | Calibración | F | Tabla de mediciones |
-| Ctrl+G | Medir seeing | Ctrl+U | Curva de crecimiento |
-| Ctrl+R | Serie de imágenes | X (en la serie) | Excluir el cuadro mostrado |
-| Ctrl+M | Magnitud límite | Mayús+F1 | Referencias y métodos |
-| Ctrl+P | Resolver placa (WCS) | Arrastrar (izq.) | Región con estadística; clic la borra |
-| Arrastrar (medio) | Mover la imagen | O / Mayús+O | Isofotas aquí / en toda la imagen |
-| Ctrl+D | Fotometría diferencial | V / C / K / M (en ella) | Marcar variable, comparación, chequeo; corregir a mano |
-
-## Pruebas
+### Pruebas
 
 ```sh
 make test     # pruebas del núcleo con imágenes sintéticas (FITS, fotometría, BMP)
@@ -496,6 +469,59 @@ lenta, seeing variable, una nube que pasa, extinción, una variable y un asteroi
 - un flat;
 - un BMP planetario.
 
+## Uso
+
+### Línea de comandos
+
+```sh
+photometria --info *.fits                         # tamaño, tipo, exposición, filtro, fecha y JD a mitad de exposición
+photometria --stats imagen.fits                   # mín, máx, media, mediana, fondo y σ
+photometria --header imagen.fits                  # la cabecera FITS
+photometria --phot imagen.fits 512.3 400.8 --ap 6 --in 10 --out 16
+photometria --export imagen.fits vista.png --preset auto --curve asinh
+photometria --tofits jupiter_0001.bmp jupiter_0001.fits
+photometria --diferencial --estrellas campo.pmdiff --medir *.fits   # fotometría diferencial por lote
+```
+
+Las coordenadas siguen la convención FITS: el centro del primer píxel es (1, 1), igual que en DS9, IRAF y MaxIm.
+
+### Teclas
+
+F1 muestra la lista completa. Las teclas de una letra no actúan mientras se escribe en un campo.
+
+| Tecla | Acción | Tecla | Acción |
+|---|---|---|---|
+| Ctrl+O / S / E | Abrir, guardar FITS, exportar | `+` `−` `0` `1` | Zoom, ajustar, 1:1 |
+| Clic / M | Fijar la medición | `[` `]` `{` `}` | Apertura (el anillo la acompaña) y gap |
+| H | Histograma automático | A | Histograma en todas |
+| C / T / X | Cascada, mosaico, maximizar | L | Enlazar vistas |
+| Espacio / Tab | Ventana siguiente | S | Estadística |
+| B | Blink automático (Esc para parar) | | |
+| N / F12 | Visión nocturna | F9 / F11 | Paneles, pantalla completa |
+| Botón derecho | Menú; arrastrar: corte | Mayús + derecho | Gráfico 3D |
+| P | Perfil radial | F8 | Imagen a pantalla completa |
+| Ctrl+L / Ctrl+K | Alinear, combinar | Rueda en la lupa | Zoom de la lupa |
+| Ctrl+B | Calibración | F | Tabla de mediciones |
+| Ctrl+G | Medir seeing | Ctrl+U | Curva de crecimiento |
+| Ctrl+R | Serie de imágenes | X (en la serie) | Excluir el cuadro mostrado |
+| Ctrl+M | Magnitud límite | Mayús+F1 | Referencias y métodos |
+| Ctrl+P | Resolver placa (WCS) | Arrastrar (izq.) | Región con estadística; clic la borra |
+| Arrastrar (medio) | Mover la imagen | O / Mayús+O | Isofotas aquí / en toda la imagen |
+| Ctrl+D | Fotometría diferencial | V / C / K / M (en ella) | Marcar variable, comparación, chequeo; corregir a mano |
+
+## Créditos
+
+- Fuentes de la presentación: Marcellus SC y EB Garamond (SIL Open Font License, en `data/fonts`).
+- Módulos comunes de la familia (iguales en todas las apps): `splash` (la presentación), `i18n` (los idiomas),
+  `app_icon` (el ícono) y `sculptor_icons` (la barra de herramientas).
+- El núcleo de astrometría (`core/ag`) se comparte con Astrographia.
+
+## Autor
+
+**MSc. Santiago Roland**, astrónomo, [Sculptor Astro Soft](https://sculptor-astro.net).
+
+Para el desarrollo de esta aplicación se utilizó la asistencia de herramientas de inteligencia artificial.
+
 ## Licencia
 
-GNU General Public License, versión 3 o posterior. Ver [LICENSE](LICENSE).
+GNU General Public License, versión 3 o posterior (ver [`LICENSE`](LICENSE)). © 2026 Santiago Roland, Sculptor Astro Soft.
