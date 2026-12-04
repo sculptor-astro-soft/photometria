@@ -29,7 +29,7 @@ void pm_dp_init(PmDiffPhot *d)
 
 void pm_dp_free(PmDiffPhot *d)
 {
-    free(d->m); free(d->ovx); free(d->ovy); free(d->done); free(d->rap);
+    free(d->m); free(d->ovx); free(d->ovy); free(d->done); free(d->rap); free(d->field);
     pm_dp_init(d);
 }
 
@@ -80,6 +80,7 @@ int pm_dp_add_star(PmDiffPhot *d, int role, double x, double y)
     s->role = role;
     s->x = x; s->y = y;
     s->cat = NAN;
+    s->t1 = s->x2 = s->y2 = s->t2 = NAN;
     auto_name(d, role, s->name, sizeof s->name);
     /* Esa columna queda vacía y los cuadros, pendientes («Medir pendientes» mide
      * de nuevo); las curvas de las demás estrellas siguen valiendo. */
@@ -89,6 +90,40 @@ int pm_dp_add_star(PmDiffPhot *d, int role, double x, double y)
         d->done[i] = 0;
     }
     return d->nst++;
+}
+
+int pm_dp_add_moving(PmDiffPhot *d, double x, double y, double t1)
+{
+    int k = pm_dp_add_star(d, PM_DP_VAR, x, y);
+    if (k < 0) return k;
+    d->st[k].moving = 1;
+    d->st[k].t1 = t1;
+    int n = 0;
+    for (int j = 0; j < d->nst; j++) if (d->st[j].moving) n++;
+    snprintf(d->st[k].name, sizeof d->st[k].name, "A%d", n);
+    return k;
+}
+
+void pm_dp_set_motion(PmDiffPhot *d, int k, double x2, double y2, double t2)
+{
+    if (k < 0 || k >= d->nst) return;
+    PmDpStar *s = &d->st[k];
+    s->moving = 1;
+    s->x2 = x2; s->y2 = y2; s->t2 = t2;
+    for (int i = 0; i < d->nframes; i++) {
+        memset(pm_dp_meas(d, i, k), 0, sizeof(PmDpMeas));
+        d->ovx[(size_t)i * PM_DP_MAX + k] = d->ovy[(size_t)i * PM_DP_MAX + k] = NAN;
+        d->done[i] = 0;
+    }
+}
+
+void pm_dp_moving_pos(const PmDpStar *st, double jd, double *X, double *Y)
+{
+    *X = st->x; *Y = st->y;
+    if (!st->moving || !isfinite(st->t1) || !isfinite(st->t2) || !isfinite(jd) || st->t2 == st->t1) return;
+    double u = (jd - st->t1) / (st->t2 - st->t1);
+    *X = st->x + u * (st->x2 - st->x);
+    *Y = st->y + u * (st->y2 - st->y);
 }
 
 void pm_dp_remove_star(PmDiffPhot *d, int k)
@@ -117,10 +152,12 @@ int pm_dp_predict(const PmDiffPhot *d, const PmSeries *s, int i, int k, double *
     }
     const PmFrame *f = &s->f[i];
     if (i != s->ref && f->state != PM_FR_OK) return 0;
-    if (i == s->ref) { *x = d->st[k].x; *y = d->st[k].y; return 1; }
+    double X, Y;
+    pm_dp_moving_pos(&d->st[k], f->jd, &X, &Y);
+    if (i == s->ref) { *x = X; *y = Y; return 1; }
     PmXform inv;
     if (pm_xform_invert(&f->xf, &inv)) return 0;
-    pm_xform_apply(&inv, d->st[k].x, d->st[k].y, x, y);
+    pm_xform_apply(&inv, X, Y, x, y);
     return 1;
 }
 
@@ -171,7 +208,74 @@ void pm_dp_measure_frame(PmDiffPhot *d, const PmSeries *s, int i, const PmImage 
         if (r.n_saturated > 0) fl |= PM_DPF_SAT;
         m->flags = fl;
     }
+    /* Un móvil que pasa por la apertura o el anillo de otra estrella marcada
+     * arruina las dos mediciones: ambas quedan marcadas y no se usan. */
+    for (int a = 0; a < d->nst; a++) {
+        if (!d->st[a].moving) continue;
+        PmDpMeas *ma = pm_dp_meas(d, i, a);
+        if (!ma->flags) continue;
+        for (int k = 0; k < d->nst; k++) {
+            if (k == a) continue;
+            PmDpMeas *mk = pm_dp_meas(d, i, k);
+            if (!mk->flags) continue;
+            if (hypot(ma->x - mk->x, ma->y - mk->y) < p.r_out + rap) { mk->flags |= PM_DPF_BLEND; ma->flags |= PM_DPF_BLEND; }
+        }
+        /* Estrellas del campo sin marcar: en la referencia, contra la posición del móvil a esta hora. */
+        if (d->nfield) {
+            double ax, ay;
+            pm_dp_moving_pos(&d->st[a], s->f[i].jd, &ax, &ay);
+            for (int q = 0; q < d->nfield; q++)
+                if (hypot(d->field[q].x - ax, d->field[q].y - ay) < rap + 2 * fwhm) { ma->flags |= PM_DPF_BLEND; break; }
+        }
+    }
     d->done[i] = 1;
+}
+
+static double seg_dist(double px, double py, double ax, double ay, double bx, double by)
+{
+    double vx = bx - ax, vy = by - ay, L2 = vx * vx + vy * vy;
+    double u = L2 > 0 ? ((px - ax) * vx + (py - ay) * vy) / L2 : 0;
+    if (u < 0) u = 0;
+    if (u > 1) u = 1;
+    return hypot(px - (ax + u * vx), py - (ay + u * vy));
+}
+
+/* Estrellas de la referencia junto a la traza de cada móvil (sin el propio
+ * móvil ni las estrellas ya marcadas), con al menos el 2 % de su flujo. */
+static void find_field(PmDiffPhot *d, const PmSeries *s, const PmImage *ref)
+{
+    free(d->field);
+    d->field = NULL;
+    d->nfield = 0;
+    int any = 0;
+    for (int k = 0; k < d->nst; k++) any |= d->st[k].moving && isfinite(d->st[k].t2);
+    if (!any || !ref) return;
+    enum { MAXD = 3000 };
+    PmStar *det = malloc(sizeof(PmStar) * MAXD);
+    if (!det) return;
+    int c = ref->nchan == 3 ? 1 : 0;
+    int nd = pm_detect_stars(ref, c, 5, det, MAXD);
+    d->field = malloc(sizeof(PmStar) * (size_t)(nd > 0 ? nd : 1));
+    double jr = s->f[s->ref].jd;
+    for (int k = 0; k < d->nst; k++) {
+        PmDpStar *a = &d->st[k];
+        if (!a->moving || !isfinite(a->t2)) continue;
+        double ax, ay, aflux = 0;
+        pm_dp_moving_pos(a, jr, &ax, &ay);
+        for (int q = 0; q < nd; q++) if (hypot(det[q].x - ax, det[q].y - ay) < 4) aflux = fmax(aflux, det[q].flux);
+        for (int q = 0; q < nd; q++) {
+            if (hypot(det[q].x - ax, det[q].y - ay) < 4) continue;           /* el móvil mismo */
+            if (seg_dist(det[q].x, det[q].y, a->x, a->y, a->x2, a->y2) > 40) continue;
+            if (aflux > 0 && det[q].flux < 0.02 * aflux) continue;             /* aporta menos de 0.02 mag */
+            int marked = 0;
+            for (int j = 0; j < d->nst; j++) if (!d->st[j].moving && hypot(det[q].x - d->st[j].x, det[q].y - d->st[j].y) < 3) marked = 1;
+            if (marked) continue;
+            int dup = 0;
+            for (int j = 0; j < d->nfield; j++) if (hypot(det[q].x - d->field[j].x, det[q].y - d->field[j].y) < 1) dup = 1;
+            if (!dup) d->field[d->nfield++] = det[q];
+        }
+    }
+    free(det);
 }
 
 int pm_dp_measure_all(PmDiffPhot *d, const PmSeries *s, const PmMasters *m, const PmCalibParams *cp,
@@ -181,6 +285,17 @@ int pm_dp_measure_all(PmDiffPhot *d, const PmSeries *s, const PmMasters *m, cons
     pm_dp_resize(d, s->n);
     if (!d->nframes || !d->nst) { if (msg) snprintf(msg, len, _("no hay estrellas marcadas")); return 0; }
     int n = 0, fails = 0;
+    /* Con móviles: las estrellas del campo junto a su traza, de la referencia (una lectura más). */
+    {
+        int any = 0;
+        for (int k = 0; k < d->nst; k++) any |= d->st[k].moving && isfinite(d->st[k].t2);
+        if (any && s->ref >= 0 && s->ref < s->n) {
+            char m2[512];
+            PmImage *ri = pm_series_load_frame(s, s->ref, m, cp, m2, sizeof m2);
+            find_field(d, s, ri);
+            if (ri) pm_image_free(ri);
+        }
+    }
     for (int i = 0; i < s->n; i++) {
         const PmFrame *f = &s->f[i];
         if (f->excluded || (i != s->ref && f->state != PM_FR_OK)) continue;
@@ -199,7 +314,7 @@ int pm_dp_measure_all(PmDiffPhot *d, const PmSeries *s, const PmMasters *m, cons
 
 static int usable(const PmDpMeas *m)
 {
-    return (m->flags & PM_DPF_OK) && !(m->flags & (PM_DPF_SAT | PM_DPF_EDGE)) && m->flux > 0;
+    return (m->flags & PM_DPF_OK) && !(m->flags & (PM_DPF_SAT | PM_DPF_EDGE | PM_DPF_BLEND)) && m->flux > 0;
 }
 
 static int cmpd(const void *a, const void *b)
@@ -404,6 +519,10 @@ int pm_dp_save(const PmDiffPhot *d, const char *path)
     /* La magnitud de catálogo va aparte para no ambiguar el formato. */
     for (int k = 0; k < d->nst; k++)
         if (isfinite(d->st[k].cat)) fprintf(f, "cat %s %.4f\n", d->st[k].name, d->st[k].cat);
+    /* Móviles: hora del primer punto, y segundo punto con su hora (JD). */
+    for (int k = 0; k < d->nst; k++)
+        if (d->st[k].moving) fprintf(f, "move %s %.6f %.3f %.3f %.6f\n", d->st[k].name, d->st[k].t1,
+                                     d->st[k].x2 + 0.5, d->st[k].y2 + 0.5, d->st[k].t2);
     return fclose(f) == 0 ? 0 : -1;
 }
 
@@ -440,6 +559,13 @@ int pm_dp_load(PmDiffPhot *d, const char *path, char *msg, size_t len)
             int r = role[0] == 'V' ? PM_DP_VAR : role[0] == 'C' ? PM_DP_COMP : PM_DP_CHECK;
             int k = pm_dp_add_star(&nd, r, x - 0.5, y - 0.5);
             if (k >= 0 && n >= 4 && name[0]) snprintf(nd.st[k].name, sizeof nd.st[k].name, "%s", name);
+        } else if (!strncmp(line, "move ", 5)) {
+            char name[64];
+            double t1 = NAN, x2 = NAN, y2 = NAN, t2 = NAN;
+            if (sscanf(line + 5, "%63s %lf %lf %lf %lf", name, &t1, &x2, &y2, &t2) >= 2)
+                for (int k = 0; k < nd.nst; k++) if (!strcmp(nd.st[k].name, name)) {
+                    nd.st[k].moving = 1; nd.st[k].t1 = t1; nd.st[k].x2 = x2 - 0.5; nd.st[k].y2 = y2 - 0.5; nd.st[k].t2 = t2;
+                }
         } else if (!strncmp(line, "cat ", 4)) {
             char name[64];
             double v;
@@ -467,7 +593,7 @@ void pm_night_label(double jd, char *out, size_t len)
     snprintf(out, len, "%04d-%02d-%02d", yr, mon, day);
 }
 
-int pm_dp_save_curve(const PmDiffPhot *d, const PmSeries *s, const char *path, char *msg, size_t len)
+int pm_dp_save_curve(const PmDiffPhot *d, const PmSeries *s, const double *geom, const char *path, char *msg, size_t len)
 {
     int n = s->n < d->nframes ? s->n : d->nframes, allcat = 1, nc = 0;
     double *mag = malloc(sizeof(double) * (size_t)(s->n > 0 ? s->n : 1)), *err = malloc(sizeof(double) * (size_t)(s->n > 0 ? s->n : 1));
@@ -479,6 +605,8 @@ int pm_dp_save_curve(const PmDiffPhot *d, const PmSeries *s, const char *path, c
     fprintf(f, "comps ");
     for (int k = 0; k < d->nst; k++) if (d->st[k].role == PM_DP_COMP) { fprintf(f, "%s%s", nc ? "," : "", d->st[k].name); nc++; if (!isfinite(d->st[k].cat)) allcat = 0; }
     fprintf(f, "\nscale %s\n", allcat && nc ? "catalog" : "ensemble");
+    for (int k = 0; k < d->nst; k++) if (d->st[k].moving) fprintf(f, "moving %s\n", d->st[k].name);
+    if (geom) fprintf(f, "geom %.6f %.6f %.3f\n", geom[0], geom[1], geom[2]);
     int pts = 0;
     PmFrame *r = s->ref >= 0 && s->ref < s->n ? &s->f[s->ref] : (s->n ? &s->f[0] : NULL);
     for (int k = 0; k < d->nst; k++) {
@@ -487,7 +615,8 @@ int pm_dp_save_curve(const PmDiffPhot *d, const PmSeries *s, const char *path, c
         for (int i = 0; i < n; i++) {
             if (!isfinite(mag[i]) || !isfinite(s->f[i].jd)) continue;
             double hc = r ? pm_helio_correction(s->f[i].jd, r->ra, r->dec) : NAN;
-            fprintf(f, "pt %s %.6f %.5f %.5f %.4f\n", d->st[k].name, s->f[i].jd + (isfinite(hc) ? hc : 0), mag[i], err[i], s->f[i].airmass);
+            fprintf(f, "pt %s %.6f %.5f %.5f %.4f %.6f\n", d->st[k].name, s->f[i].jd + (isfinite(hc) ? hc : 0), mag[i], err[i],
+                    s->f[i].airmass, s->f[i].jd);
             pts++;
         }
     }
@@ -499,7 +628,7 @@ int pm_dp_save_curve(const PmDiffPhot *d, const PmSeries *s, const char *path, c
 
 void pm_curve_free(PmCurve *c)
 {
-    free(c->hjd); free(c->y); free(c->e); free(c->x);
+    free(c->hjd); free(c->y); free(c->e); free(c->x); free(c->jd);
     memset(c, 0, sizeof *c);
 }
 
@@ -508,41 +637,96 @@ int pm_curve_load(const char *path, const char *star, PmCurve *c, char *msg, siz
     memset(c, 0, sizeof *c);
     FILE *f = fopen(path, "r");
     if (!f) { snprintf(msg, len, _("no se pudo abrir «%s»"), path); return -1; }
-    char line[512], first[32] = "", want[32] = "";
-    /* Primera pasada: qué estrella leer. */
+    char line[512], first[32] = "", want[32] = "", mov[32] = "";
+    /* Primera pasada: qué estrella leer (la pedida; si no, el móvil; si no, la primera variable). */
     int found = 0;
     while (fgets(line, sizeof line, f)) {
         char nm[32];
+        if (sscanf(line, "moving %31s", nm) == 1 && !mov[0]) snprintf(mov, sizeof mov, "%s", nm);
         if (sscanf(line, "pt %31s", nm) == 1) {
             if (!first[0] && toupper((unsigned char)nm[0]) == 'V') snprintf(first, sizeof first, "%s", nm);
             if (!first[0]) snprintf(first, sizeof first, "%s", nm);
             if (star && !strcmp(nm, star)) found = 1;
         }
     }
-    snprintf(want, sizeof want, "%s", found ? star : first);
+    snprintf(want, sizeof want, "%s", found ? star : mov[0] ? mov : first);
     rewind(f);
     int cap = 256;
     c->hjd = malloc(sizeof(double) * (size_t)cap); c->y = malloc(sizeof(double) * (size_t)cap);
     c->e = malloc(sizeof(double) * (size_t)cap); c->x = malloc(sizeof(double) * (size_t)cap);
+    c->jd = malloc(sizeof(double) * (size_t)cap);
+    c->r = c->delta = c->alpha = NAN;
     snprintf(c->star, sizeof c->star, "%s", want);
     while (fgets(line, sizeof line, f)) {
         char nm[32];
-        double t, y, e, x = NAN;
+        double t, y, e, x = NAN, jd = NAN;
         if (!strncmp(line, "night ", 6)) sscanf(line + 6, "%15s", c->night);
+        else if (sscanf(line, "moving %31s", nm) == 1) { if (!strcmp(nm, want)) c->moving = 1; }
+        else if (!strncmp(line, "geom ", 5)) sscanf(line + 5, "%lf %lf %lf", &c->r, &c->delta, &c->alpha);
         else if (!strncmp(line, "scale ", 6)) c->catalog = !strncmp(line + 6, "catalog", 7);
         else if (!strncmp(line, "comps ", 6)) { snprintf(c->comps, sizeof c->comps, "%.255s", line + 6); c->comps[strcspn(c->comps, "\r\n")] = 0; }
-        else if (sscanf(line, "pt %31s %lf %lf %lf %lf", nm, &t, &y, &e, &x) >= 4 && !strcmp(nm, want)) {
+        else if (sscanf(line, "pt %31s %lf %lf %lf %lf %lf", nm, &t, &y, &e, &x, &jd) >= 4 && !strcmp(nm, want)) {
             if (c->n == cap) {
                 cap *= 2;
                 c->hjd = realloc(c->hjd, sizeof(double) * (size_t)cap); c->y = realloc(c->y, sizeof(double) * (size_t)cap);
                 c->e = realloc(c->e, sizeof(double) * (size_t)cap); c->x = realloc(c->x, sizeof(double) * (size_t)cap);
+                c->jd = realloc(c->jd, sizeof(double) * (size_t)cap);
             }
-            c->hjd[c->n] = t; c->y[c->n] = y; c->e[c->n] = e; c->x[c->n] = x; c->n++;
+            c->hjd[c->n] = t; c->y[c->n] = y; c->e[c->n] = e; c->x[c->n] = x; c->jd[c->n] = isfinite(jd) ? jd : t; c->n++;
         }
     }
     fclose(f);
     if (!c->n) { snprintf(msg, len, _("«%s» no tiene puntos"), path); pm_curve_free(c); return -1; }
     if (!c->night[0]) pm_night_label(c->hjd[0], c->night, sizeof c->night);
     snprintf(msg, len, _("%s: %d puntos de %s"), c->night, c->n, c->star);
+    return 0;
+}
+
+double pm_light_time(double delta_au) { return isfinite(delta_au) ? 0.0057755183 * delta_au : 0; }
+
+static void jd_to_ut(double jd, char *date, size_t dl, char *time, size_t tl)
+{
+    double z = floor(jd + 0.5), fr = jd + 0.5 - z, a = z;
+    if (z >= 2299161) { double al = floor((z - 1867216.25) / 36524.25); a = z + 1 + al - floor(al / 4); }
+    double b = a + 1524, c = floor((b - 122.1) / 365.25), d = floor(365.25 * c), e = floor((b - d) / 30.6001);
+    int day = (int)(b - d - floor(30.6001 * e)), mon = (int)(e < 14 ? e - 1 : e - 13), yr = (int)(mon > 2 ? c - 4716 : c - 4715);
+    long sec = lround(fr * 86400);
+    if (sec >= 86400) sec = 86399;
+    snprintf(date, dl, "%04d-%02d-%02d", yr, mon, day);
+    snprintf(time, tl, "%02d:%02d:%02d", (int)(sec / 3600), (int)((sec / 60) % 60), (int)(sec % 60));
+}
+
+int pm_alcdef_block(FILE *f, const PmAlcdefMeta *m, const double *jd, const double *mag, const double *err, int n)
+{
+    int good = 0;
+    double t0 = INFINITY, t1 = -INFINITY;
+    for (int i = 0; i < n; i++) if (isfinite(jd[i]) && isfinite(mag[i])) { good++; t0 = fmin(t0, jd[i]); t1 = fmax(t1, jd[i]); }
+    if (good < 2) return -1;
+    char date[16], time[16];
+    jd_to_ut(0.5 * (t0 + t1), date, sizeof date, time, sizeof time);
+    fprintf(f, "STARTMETADATA\nREVISEDDATA=FALSE\nSUBMITPDS=FALSE\n");
+    fprintf(f, "OBJECTNUMBER=%d\nOBJECTNAME=%.30s\n", m->number > 0 ? m->number : 0, m->name[0] ? m->name : "?");
+    if (m->desig[0]) fprintf(f, "MPCDESIG=%.30s\n", m->desig);
+    fprintf(f, "SESSIONDATE=%s\nSESSIONTIME=%s\n", date, time);
+    fprintf(f, "CONTACTNAME=%.80s\nCONTACTINFO=%.120s\nOBSERVERS=%.1024s\n", m->contact, m->contactinfo, m->observers[0] ? m->observers : m->contact);
+    if (m->mpccode[0]) fprintf(f, "MPCCODE=%.10s\n", m->mpccode);
+    if (m->facility[0]) fprintf(f, "FACILITY=%.80s\n", m->facility);
+    fprintf(f, "FILTER=%s\nMAGBAND=%s\n", m->filter[0] ? m->filter : "C", m->magband[0] ? m->magband : "V");
+    fprintf(f, "LTCAPP=NONE\nLTCTYPE=NONE\nREDUCEDMAGS=NONE\n");
+    fprintf(f, "DIFFERMAGS=%s\nSTANDARD=%s\n", m->differ ? "TRUE" : "FALSE", m->differ ? "NONE" : "INTERNAL");
+    if (isfinite(m->phase) && m->phase >= 0 && m->phase <= 180) fprintf(f, "PHASE=%+.2f\n", m->phase);
+    if (isfinite(m->lat) && isfinite(m->lon)) {
+        double lon = m->lon > 180 ? m->lon - 360 : m->lon;
+        fprintf(f, "OBSLATITUDE=%+.4f\nOBSLONGITUDE=%+.4f\n", m->lat, lon);
+    }
+    fprintf(f, "EXPJD=MID\n");
+    if (m->exposure > 0) fprintf(f, "EXPOSURE=%d\n", m->exposure);
+    fprintf(f, "DELIMITER=PIPE\nENDMETADATA\n");
+    for (int i = 0; i < n; i++) {
+        if (!isfinite(jd[i]) || !isfinite(mag[i])) continue;
+        if (err && isfinite(err[i])) fprintf(f, "DATA=%.6f|%+.3f|%+.3f\n", jd[i], mag[i], err[i]);
+        else fprintf(f, "DATA=%.6f|%+.3f\n", jd[i], mag[i]);
+    }
+    fprintf(f, "ENDDATA\n");
     return 0;
 }

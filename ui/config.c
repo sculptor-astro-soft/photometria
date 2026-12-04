@@ -74,6 +74,13 @@ void pm_config_load(void)
         c->zp_n = (int)zn;
         char *f = g_key_file_get_string(k, "fotometria", "zp_filtro", NULL);
         if (f) { snprintf(c->zp_filter, sizeof c->zp_filter, "%s", f); g_free(f); }
+        struct { const char *key; char *dst; size_t n; } os[] = {
+            { "nombre", c->obs_name, sizeof c->obs_name }, { "contacto", c->obs_contact, sizeof c->obs_contact },
+            { "codigo_aavso", c->obs_aavso, sizeof c->obs_aavso }, { "codigo_mpc", c->obs_mpc, sizeof c->obs_mpc } };
+        for (size_t q = 0; q < sizeof os / sizeof os[0]; q++) {
+            char *v = g_key_file_get_string(k, "observador", os[q].key, NULL);
+            if (v) { snprintf(os[q].dst, os[q].n, "%s", v); g_free(v); }
+        }
         if (!(A.phot.r_ap > 0)) A.phot.r_ap = 5;
         if (A.phot.r_in < A.phot.r_ap) A.phot.r_in = A.phot.r_ap + 4;
         if (A.phot.r_out < A.phot.r_in + 1) A.phot.r_out = A.phot.r_in + 5;
@@ -103,6 +110,10 @@ void pm_config_save(void)
     if (isfinite(c->site_lat)) g_key_file_set_double(k, "sitio", "latitud", c->site_lat);
     if (isfinite(c->site_lon)) g_key_file_set_double(k, "sitio", "longitud_este", c->site_lon);
     g_key_file_set_string(k, "fotometria", "zp_filtro", c->zp_filter);
+    if (c->obs_name[0]) g_key_file_set_string(k, "observador", "nombre", c->obs_name);
+    if (c->obs_contact[0]) g_key_file_set_string(k, "observador", "contacto", c->obs_contact);
+    if (c->obs_aavso[0]) g_key_file_set_string(k, "observador", "codigo_aavso", c->obs_aavso);
+    if (c->obs_mpc[0]) g_key_file_set_string(k, "observador", "codigo_mpc", c->obs_mpc);
     g_key_file_set_integer(k, "blink", "intervalo_ms", A.blink_ms);
     g_key_file_set_integer(k, "blink", "velocidad", A.blink_speed);
     g_key_file_set_double(k, "fotometria", "apertura", A.phot.r_ap);

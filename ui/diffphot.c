@@ -27,7 +27,7 @@ static const int SPEEDS[] = { 1, 2, 5, 10 };
 
 static struct {
     GtkWidget *win, *view, *ftv, *stv, *busy_box, *progress, *info, *frame_lbl, *slider;
-    GtkWidget *role[3], *fix, *calib, *aligned, *play, *speed, *ap, *apunit, *gap, *width, *search, *sat, *contrast;
+    GtkWidget *role[4], *fix, *calib, *aligned, *play, *speed, *ap, *apunit, *gap, *width, *search, *sat, *contrast;
     GtkWidget *lat, *lon;
     GtkListStore *fstore, *sstore;
     /* Ventana aparte de la curva de luz. */
@@ -40,8 +40,11 @@ static struct {
     int next, cur_visible;
     double cur_off;
     double xbase;                  /* origen del eje x en HJD con varias noches */
+    double auto_t0;                /* época por defecto (el primer dato) si el campo T0 está vacío */
     int multi;                     /* hay otras noches a la vista */
     GtkWidget *ntv, *autozero;
+    /* Asteroide: geometría de esta noche, tiempo de luz y magnitudes reducidas. */
+    GtkWidget *ast_box, *ast_r, *ast_d, *ast_a, *ast_ltc, *ast_red;
     GtkListStore *nstore;
     PmDiffPhot dp;
     int cur;                       /* cuadro mostrado */
@@ -90,6 +93,7 @@ static void flags_text(unsigned char f, char *o, size_t n)
     if (f & PM_DPF_SAT) snprintf(o + strlen(o), n - strlen(o), "%s", _("saturada "));
     if (f & PM_DPF_EDGE) snprintf(o + strlen(o), n - strlen(o), "%s", _("borde "));
     if (f & PM_DPF_MANUAL) snprintf(o + strlen(o), n - strlen(o), "%s", _("a mano "));
+    if (f & PM_DPF_BLEND) snprintf(o + strlen(o), n - strlen(o), "%s", _("mezclada "));
     if (!o[0]) snprintf(o, n, (f & PM_DPF_OK) ? "ok" : "—");
 }
 
@@ -318,7 +322,33 @@ static gboolean view_expose(GtkWidget *wd, GdkEventExpose *ev, gpointer d)
         double sx, sy, r, g, b;
         frame_to_screen(x, y, &sx, &sy);
         role_rgb(D.dp.st[k].role, &r, &g, &b);
+        if (D.dp.st[k].moving) { r = 0.95; g = 0.4; b = 0.95; }
         if (A.night) { r = 0.9; g = b = 0; }
+        if (D.dp.st[k].moving && isfinite(D.dp.st[k].t2)) {
+            /* La traza del móvil entre sus dos puntos (en la referencia). */
+            PmDpStar *st = &D.dp.st[k];
+            PmXform t = view_xf(), inv;
+            double a[2][2] = { { st->x, st->y }, { st->x2, st->y2 } }, q[2][2];
+            int ok = 1;
+            for (int z = 0; z < 2; z++) {
+                /* referencia → cuadro mostrado → pantalla (la vista ya lleva el cuadro a la referencia si «Alineada») */
+                double fx = a[z][0], fy = a[z][1];
+                if (D.cur != s->ref && frame_ready(D.cur)) { if (pm_xform_invert(&s->f[D.cur].xf, &inv)) { ok = 0; break; } pm_xform_apply(&inv, a[z][0], a[z][1], &fx, &fy); }
+                frame_to_screen(fx, fy, &q[z][0], &q[z][1]);
+            }
+            (void)t;
+            if (ok) {
+                double dsh[] = { 2, 4 };
+                cairo_save(cr);
+                cairo_set_source_rgba(cr, r, g, b, 0.7);
+                cairo_set_line_width(cr, 1);
+                cairo_set_dash(cr, dsh, 2, 0);
+                cairo_move_to(cr, q[0][0], q[0][1]);
+                cairo_line_to(cr, q[1][0], q[1][1]);
+                cairo_stroke(cr);
+                cairo_restore(cr);
+            }
+        }
         cairo_set_source_rgb(cr, r, g, b);
         cairo_set_line_width(cr, k == D.sel ? 2.4 : 1.3);
         double dash[] = { 4, 3 };
@@ -335,7 +365,7 @@ static gboolean view_expose(GtkWidget *wd, GdkEventExpose *ev, gpointer d)
         cairo_arc(cr, sx, sy, fmax(7, rout * D.zoom), 0, 2 * M_PI);
         cairo_stroke(cr);
         cairo_set_dash(cr, NULL, 0, 0);
-        if (fl & (PM_DPF_LOST | PM_DPF_SAT | PM_DPF_EDGE)) {   /* problema: cruz roja */
+        if (fl & (PM_DPF_LOST | PM_DPF_SAT | PM_DPF_EDGE | PM_DPF_BLEND)) {   /* problema: cruz roja */
             cairo_set_source_rgb(cr, 1, 0.1, 0.1);
             cairo_set_line_width(cr, 2);
             double q = fmax(6, rap * D.zoom) + 3;
@@ -391,7 +421,7 @@ static void set_frame_row(GtkTreeIter *it, int i, const double *mv)
     if (i < D.dp.nframes && D.dp.done[i]) {
         for (int k = 0; k < D.dp.nst; k++) {
             unsigned char fl = pm_dp_meas(&D.dp, i, k)->flags;
-            if (fl & (PM_DPF_LOST | PM_DPF_SAT | PM_DPF_EDGE) || !(fl & PM_DPF_OK)) {
+            if (fl & (PM_DPF_LOST | PM_DPF_SAT | PM_DPF_EDGE | PM_DPF_BLEND) || !(fl & PM_DPF_OK)) {
                 char ft[48];
                 flags_text(fl, ft, sizeof ft);
                 size_t L = strlen(warn);
@@ -454,7 +484,7 @@ static void refill_stars(void)
         snprintf(fg, sizeof fg, "#%02x%02x%02x", (int)(r * 160), (int)(g * 160), (int)(b * 160));
         GtkTreeIter it;
         gtk_list_store_append(D.sstore, &it);
-        gtk_list_store_set(D.sstore, &it, SC_ROLE, role_name(st->role), SC_NAME, st->name, SC_X, x, SC_Y, y, SC_CAT, cat,
+        gtk_list_store_set(D.sstore, &it, SC_ROLE, st->moving ? (isfinite(st->t2) ? _("Móvil") : _("Móvil (falta 2.º punto)")) : role_name(st->role), SC_NAME, st->name, SC_X, x, SC_Y, y, SC_CAT, cat,
                            SC_HERE, here, SC_FG, fg, -1);
     }
     if (D.sel >= 0 && D.sel < D.dp.nst) {
@@ -502,10 +532,56 @@ static double jd0_of(void)
 
 static int xmode(void) { return D.xaxis ? gtk_combo_box_get_active(GTK_COMBO_BOX(D.xaxis)) : 0; }
 
+static int cur_moving(void)
+{
+    for (int k = 0; k < D.dp.nst; k++) if (D.dp.st[k].role == PM_DP_VAR) return D.dp.st[k].moving;
+    return 0;
+}
+
+static double entry_num(GtkWidget *e)
+{
+    if (!e) return NAN;
+    const char *t = gtk_entry_get_text(GTK_ENTRY(e));
+    char *end;
+    double v = g_ascii_strtod(t, &end);
+    return end != t ? v : NAN;
+}
+
+static int ast_ltc(void) { return D.ast_ltc && gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(D.ast_ltc)); }
+static int ast_red(void) { return D.ast_red && gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(D.ast_red)); }
+
+/* Corrección a magnitud reducida: 5 log10(r·Δ) (0 si falta algo o no se pidió). */
+static double red_mag(double r, double delta) { return (ast_red() && r > 0 && delta > 0) ? 5 * log10(r * delta) : 0; }
+static double cur_red(void) { return cur_moving() ? red_mag(entry_num(D.ast_r), entry_num(D.ast_d)) : 0; }
+
+static int any_moving(void)
+{
+    if (cur_moving()) return 1;
+    for (int j = 0; j < D.next; j++) if (D.ext[j].visible && D.ext[j].c.moving) return 1;
+    return 0;
+}
+
+/* Tiempo y magnitud de un punto de otra noche (los móviles en JD, con tiempo de luz y reducidas si se pide). */
+static double ext_t(int j, int k)
+{
+    PmCurve *c = &D.ext[j].c;
+    if (!c->moving) return c->hjd[k];
+    return c->jd[k] - (ast_ltc() ? pm_light_time(c->delta) : 0);
+}
+
+static double ext_y(int j, int k)
+{
+    PmCurve *c = &D.ext[j].c;
+    return c->y[k] - (c->moving ? red_mag(c->r, c->delta) : 0);
+}
+
+/* Tiempo del cuadro i para la curva: HJD para estrellas; para un móvil, JD
+ * (con tiempo de luz si se pide: la corrección heliocéntrica no le corresponde). */
 static double hjd_of(int i)
 {
     PmSeries *s = S();
     if (i < 0 || i >= s->n || !isfinite(s->f[i].jd)) return NAN;
+    if (cur_moving()) return s->f[i].jd - (ast_ltc() ? pm_light_time(entry_num(D.ast_d)) : 0);
     PmFrame *r = &s->f[s->ref >= 0 ? s->ref : 0];
     double hc = pm_helio_correction(s->f[i].jd, r->ra, r->dec);
     return s->f[i].jd + (isfinite(hc) ? hc : 0);
@@ -528,6 +604,14 @@ static double cur_t0(void)
     return end != t ? v : NAN;
 }
 
+/* La época que usan a la vez los puntos y el ajuste: la del campo o, si está
+ * vacío, el primer dato a la vista. */
+static double eff_t0(void)
+{
+    double T0 = cur_t0();
+    return isfinite(T0) ? T0 : (isfinite(D.auto_t0) ? D.auto_t0 : 0);
+}
+
 static int phase_mode(void) { return xmode() == 4 && isfinite(cur_period()); }
 
 /* Abscisa del cuadro i: 0 hora UT (h desde la 0 h UT de la noche), 1 HJD − día, 2 JD − día, 3 número de cuadro, 4 fase. */
@@ -536,7 +620,7 @@ static double tx(int i, double jd0)
     PmSeries *s = S();
     int mode = xmode();
     if (mode == 4) {
-        double P = cur_period(), T0 = cur_t0(), h = hjd_of(i);
+        double P = cur_period(), T0 = eff_t0(), h = hjd_of(i);
         if (isfinite(P) && isfinite(h)) return pm_phase(h, P, isfinite(T0) ? T0 : 0);
         mode = 0;
     }
@@ -570,7 +654,7 @@ static int frame_warn(int i)
     if (i < 0 || i >= D.dp.nframes || !D.dp.done[i]) return 0;
     for (int k = 0; k < D.dp.nst; k++) {
         unsigned char fl = pm_dp_meas(&D.dp, i, k)->flags;
-        if (fl & (PM_DPF_LOST | PM_DPF_SAT | PM_DPF_EDGE)) return 1;
+        if (fl & (PM_DPF_LOST | PM_DPF_SAT | PM_DPF_EDGE | PM_DPF_BLEND)) return 1;
     }
     return 0;
 }
@@ -619,7 +703,7 @@ static int gather_nights(double **pt, double **py, double **pe, int **pn, int **
         for (int i = 0; i < s->n; i++) {
             double h = hjd_of(i);
             if (!isfinite(mv[i]) || !isfinite(h)) continue;
-            t[n] = h; y[n] = mv[i]; e[n] = ev[i]; ni[n] = nn; src[n] = i; n++; any = 1;
+            t[n] = h; y[n] = mv[i] - cur_red(); e[n] = ev[i]; ni[n] = nn; src[n] = i; n++; any = 1;
         }
         if (any) { if (labels) cur_night_label(labels[nn], 24); if (map) map[nn] = -1; nn++; }
         g_free(mv); g_free(ev);
@@ -627,7 +711,7 @@ static int gather_nights(double **pt, double **py, double **pe, int **pn, int **
     for (int j = 0; j < D.next && nn < PM_NIGHTS_MAX; j++) {
         if (!D.ext[j].visible) continue;
         PmCurve *c = &D.ext[j].c;
-        for (int k = 0; k < c->n; k++) { t[n] = c->hjd[k]; y[n] = c->y[k]; e[n] = c->e[k]; ni[n] = nn; src[n] = -1 - ((j << 20) | k); n++; }
+        for (int k = 0; k < c->n; k++) { t[n] = ext_t(j, k); y[n] = ext_y(j, k); e[n] = c->e[k]; ni[n] = nn; src[n] = -1 - ((j << 20) | k); n++; }
         if (labels) snprintf(labels[nn], 24, "%s", c->night);
         if (map) map[nn] = j;
         nn++;
@@ -684,6 +768,7 @@ static void double_cycle(PmPlot *p)
 static void update_curve(void)
 {
     if (!D.cwin) return;
+    if (D.ast_box) { if (any_moving()) gtk_widget_show_all(D.ast_box); else gtk_widget_hide(D.ast_box); }
     PmSeries *s = S();
     int n = s->n;
     pm_plot_clear(D.plot);
@@ -696,17 +781,24 @@ static void update_curve(void)
     if (D.multi) {
         double mn = INFINITY;
         for (int i = 0; i < n; i++) { double h = hjd_of(i); if (isfinite(h)) mn = fmin(mn, h); }
-        for (int j = 0; j < D.next; j++) if (D.ext[j].visible) for (int k = 0; k < D.ext[j].c.n; k++) mn = fmin(mn, D.ext[j].c.hjd[k]);
+        for (int j = 0; j < D.next; j++) if (D.ext[j].visible) for (int k = 0; k < D.ext[j].c.n; k++) mn = fmin(mn, ext_t(j, k));
         D.xbase = isfinite(mn) ? floor(mn) : 0;
+    }
+    {
+        /* Época por defecto: el primer dato a la vista (la misma para los puntos y el ajuste). */
+        double mn = INFINITY;
+        for (int i = 0; i < n; i++) { double h = hjd_of(i); if (isfinite(h)) mn = fmin(mn, h); }
+        for (int j = 0; j < D.next; j++) if (D.ext[j].visible) for (int k = 0; k < D.ext[j].c.n; k++) mn = fmin(mn, ext_t(j, k));
+        D.auto_t0 = isfinite(mn) ? mn : NAN;
     }
     for (int i = 0; i < n; i++) D.cx_cache[i] = tx(i, jd0);
     int mode = xmode();
     char xl[64];
     int fold = phase_mode();
     if (fold) snprintf(xl, sizeof xl, "%s", _("fase"));
-    else if (D.multi) snprintf(xl, sizeof xl, "%s − %.0f", mode == 2 ? "JD" : "HJD", D.xbase);
+    else if (D.multi) snprintf(xl, sizeof xl, "%s − %.0f", any_moving() ? (ast_ltc() ? _("JD − tiempo de luz") : "JD") : mode == 2 ? "JD" : "HJD", D.xbase);
     else if (mode == 3 || !isfinite(jd0)) snprintf(xl, sizeof xl, "%s", _("cuadro"));
-    else if (mode == 1 || mode == 4) snprintf(xl, sizeof xl, "HJD − %.0f", floor(jd0));
+    else if (mode == 1 || mode == 4) snprintf(xl, sizeof xl, "%s − %.0f", any_moving() ? (ast_ltc() ? _("JD − tiempo de luz") : "JD") : "HJD", floor(jd0));
     else if (mode == 2) snprintf(xl, sizeof xl, "JD − %.0f", floor(jd0));
     else snprintf(xl, sizeof xl, "%s", _("hora UT (h)"));
     int errb = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(D.errbars));
@@ -724,7 +816,7 @@ static void update_curve(void)
     int fm = D.forder ? gtk_spin_button_get_value_as_int(GTK_SPIN_BUTTON(D.forder)) : 0, have_fit = 0;
     int autoz = D.autozero && gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(D.autozero)) && gnn > 1;
     if (isfinite(P) && fm > 0 && gcount >= 2 * fm + 1 + gnn) {
-        fT0 = isfinite(cur_t0()) ? cur_t0() : gt[0];
+        fT0 = eff_t0();
         double off[PM_NIGHTS_MAX] = { 0 };
         if (autoz) {
             if (pm_fourier_fit_nights(gt, gy, ge, gn, gnn, gcount, 1 / P, fm, fT0, fc, off, &frms) == 0) {
@@ -753,7 +845,7 @@ static void update_curve(void)
         for (int k = 0; k < D.dp.nst && slot < 5; k++) {
             if (D.dp.st[k].role != PM_DP_VAR || (k == v0 && !D.cur_visible && D.next)) continue;
             pm_dp_curve(&D.dp, s, k, mv, ev, NULL);
-            if (k == v0) for (int i = 0; i < n; i++) mv[i] -= D.cur_off;
+            if (k == v0) for (int i = 0; i < n; i++) mv[i] -= D.cur_off + cur_red();
             int m = 0, w = 0;
             double *wx = g_new(double, n), *wy = g_new(double, n);
             int *wid = g_new(int, n);
@@ -798,7 +890,8 @@ static void update_curve(void)
             }
         }
         char yl[64];
-        snprintf(yl, sizeof yl, "%s", allcat && ncomp ? _("magnitud (catálogo)") : _("Δm respecto del ensamble"));
+        snprintf(yl, sizeof yl, "%s%s", allcat && ncomp ? _("magnitud (catálogo)") : _("Δm respecto del ensamble"),
+                 any_moving() && ast_red() ? _(", reducida") : "");
         pm_plot_labels(D.plot, xl, yl);
         snprintf(D.plot->title, sizeof D.plot->title, "%s", _("Curva de luz"));
         snprintf(D.plot->note, sizeof D.plot->note, "%s", stats);
@@ -810,8 +903,8 @@ static void update_curve(void)
             double *ox = g_new(double, c->n), *oy = g_new(double, c->n), *oe = g_new(double, c->n);
             int *oid = g_new(int, c->n);
             for (int k = 0; k < c->n; k++) {
-                ox[k] = fold ? pm_phase(c->hjd[k], P, isfinite(cur_t0()) ? cur_t0() : 0) : c->hjd[k] - D.xbase;
-                oy[k] = c->y[k] - D.ext[j].off;
+                ox[k] = fold ? pm_phase(ext_t(j, k), P, eff_t0()) : ext_t(j, k) - D.xbase;
+                oy[k] = ext_y(j, k) - D.ext[j].off;
                 oe[k] = c->e[k];
                 oid[k] = -1 - ((j << 20) | k);
             }
@@ -838,7 +931,7 @@ static void update_curve(void)
             pm_dp_curve(&D.dp, s, v0, mv, ev, NULL);
             for (int i = 0; i < n; i++) {
                 double h = hjd_of(i);
-                if (isfinite(mv[i]) && isfinite(h)) resid[i] = mv[i] - D.cur_off - pm_fourier_eval(fc, fm, 1 / P, fT0, h);
+                if (isfinite(mv[i]) && isfinite(h)) resid[i] = mv[i] - D.cur_off - cur_red() - pm_fourier_eval(fc, fm, 1 / P, fT0, h);
             }
         }
         if (have_fit && slot < PM_PLOT_SERIES) {
@@ -974,8 +1067,8 @@ static void update_curve(void)
                 PmCurve *c = &D.ext[j].c;
                 double *ox = g_new(double, c->n), *oy = g_new(double, c->n), s2 = 0;
                 for (int k = 0; k < c->n; k++) {
-                    ox[k] = fold ? pm_phase(c->hjd[k], P, fT0) : c->hjd[k] - D.xbase;
-                    oy[k] = c->y[k] - D.ext[j].off - pm_fourier_eval(fc, fm, 1 / P, fT0, c->hjd[k]);
+                    ox[k] = fold ? pm_phase(ext_t(j, k), P, fT0) : ext_t(j, k) - D.xbase;
+                    oy[k] = ext_y(j, k) - D.ext[j].off - pm_fourier_eval(fc, fm, 1 / P, fT0, ext_t(j, k));
                     s2 += oy[k] * oy[k];
                 }
                 char lb[64];
@@ -1060,7 +1153,7 @@ static void hover_text(int series, int id, double x, double y, char *buf, size_t
         int j = (-1 - id) >> 20, k = (-1 - id) & 0xFFFFF;
         if (j < D.next && k < D.ext[j].c.n) {
             PmCurve *c = &D.ext[j].c;
-            snprintf(buf, n, "%s %s  HJD %.5f  %.4f ± %.4f", c->star, c->night, c->hjd[k], y, c->e[k]);
+            snprintf(buf, n, "%s %s  %s %.5f  %.4f ± %.4f", c->star, c->night, c->moving ? "JD" : "HJD", ext_t(j, k), y, c->e[k]);
             return;
         }
     }
@@ -1230,7 +1323,7 @@ static int star_at(double sx, double sy)
 
 static int current_role(void)
 {
-    for (int r = 0; r < 3; r++) if (gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(D.role[r]))) return r;
+    for (int r = 0; r < 4; r++) if (gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(D.role[r]))) return r;
     return PM_DP_VAR;
 }
 
@@ -1272,6 +1365,36 @@ static void click_at(double sx, double sy)
         D.dp.ovy[o] = (float)y;
         if (D.dp.done[D.cur]) measure_current();
         pm_status(1, _("%s puesta a mano en este cuadro (%.1f, %.1f)."), D.dp.st[D.sel].name, x + 0.5, y + 0.5);
+        refresh_all();
+        return;
+    }
+    if (current_role() == 3) {
+        /* Móvil: segundo punto de la elegida si todavía le falta y este cuadro está lejos en el tiempo. */
+        double jd = s->f[D.cur].jd;
+        if (D.sel >= 0 && D.sel < D.dp.nst && D.dp.st[D.sel].moving && !isfinite(D.dp.st[D.sel].t2) &&
+            isfinite(jd) && fabs(jd - D.dp.st[D.sel].t1) > 2.0 / 1440 && (hit < 0 || hit == D.sel)) {
+            snap(&x, &y);
+            double X = x, Y = y;
+            if (D.cur != s->ref) pm_xform_apply(&s->f[D.cur].xf, x, y, &X, &Y);
+            PmDpStar *st = &D.dp.st[D.sel];
+            pm_dp_set_motion(&D.dp, D.sel, X, Y, jd);
+            double rate = hypot(X - st->x, Y - st->y) / fabs(jd - st->t1) / 24;
+            if (D.img) measure_current();
+            pm_status(1, _("%s: %.2f px/h. Recorré los cuadros para ver si lo sigue; si se desvía, marcá el segundo punto de nuevo "
+                           "(Quitar y volver a marcar) o corregilo a mano en ese cuadro."), st->name, rate);
+            pm_log("diffphot.moving", "nombre=%s x1=%.2f y1=%.2f t1=%.6f x2=%.2f y2=%.2f t2=%.6f px_h=%.3f", st->name, st->x + 0.5, st->y + 0.5,
+                   st->t1, X + 0.5, Y + 0.5, jd, rate);
+            refresh_all();
+            return;
+        }
+        if (hit >= 0) { D.sel = hit; refill_stars(); gtk_widget_queue_draw(D.view); return; }
+        if (!snap(&x, &y)) { pm_status(1, _("No hay un objeto ahí (o está saturado sin pico claro).")); return; }
+        double X = x, Y = y;
+        if (D.cur != s->ref) pm_xform_apply(&s->f[D.cur].xf, x, y, &X, &Y);
+        int k = pm_dp_add_moving(&D.dp, X, Y, jd);
+        if (k < 0) { pm_message(GTK_MESSAGE_INFO, _("Se pueden marcar hasta %d estrellas."), PM_DP_MAX); return; }
+        D.sel = k;
+        pm_status(1, _("%s marcado. Ahora andá a otro cuadro lejano (End: el último) y hacé clic sobre el mismo objeto."), D.dp.st[k].name);
         refresh_all();
         return;
     }
@@ -1406,6 +1529,7 @@ static gboolean on_key(GtkWidget *w, GdkEventKey *ev, gpointer d)
     case GDK_v: case GDK_V: gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(D.role[0]), TRUE); return TRUE;
     case GDK_c: case GDK_C: gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(D.role[1]), TRUE); return TRUE;
     case GDK_k: case GDK_K: gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(D.role[2]), TRUE); return TRUE;
+    case GDK_a: case GDK_A: gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(D.role[3]), TRUE); return TRUE;
     case GDK_m: case GDK_M: gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(D.fix), !gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(D.fix))); return TRUE;
     case GDK_Delete: on_remove_star(NULL, NULL); return TRUE;
     case GDK_g: case GDK_G: open_curve(); return TRUE;
@@ -1490,6 +1614,12 @@ static void do_measure(int only_pending)
                                      "Conviene agregar una estrella de chequeo (K)."));
         return;
     }
+    for (int k = 0; k < D.dp.nst; k++)
+        if (D.dp.st[k].moving && !isfinite(D.dp.st[k].t2)) {
+            pm_message(GTK_MESSAGE_INFO, _("%s tiene un solo punto: andá a otro cuadro lejano (End: el último) y, con «Móvil (A)», "
+                                         "hacé clic sobre el mismo objeto."), D.dp.st[k].name);
+            return;
+        }
     if (need_align() && do_align()) return;
     read_params();
     sync_tables();
@@ -1509,7 +1639,7 @@ static void do_measure(int only_pending)
         if (!D.dp.done[i]) continue;
         for (int k = 0; k < D.dp.nst; k++) {
             unsigned char fl = pm_dp_meas(&D.dp, i, k)->flags;
-            if ((fl & (PM_DPF_LOST | PM_DPF_SAT | PM_DPF_EDGE)) || !(fl & PM_DPF_OK)) { warn++; break; }
+            if ((fl & (PM_DPF_LOST | PM_DPF_SAT | PM_DPF_EDGE | PM_DPF_BLEND)) || !(fl & PM_DPF_OK)) { warn++; break; }
         }
     }
     pm_log("diffphot.measure", "cuadros=%d estrellas=%d segundos=%.1f avisos=%d calibrada=%d %s", r, D.dp.nst, secs, warn, pcp != NULL, msg);
@@ -1752,6 +1882,9 @@ static void on_site(GtkEditable *e, gpointer d)
 
 static gboolean curve_key(GtkWidget *w, GdkEventKey *ev, gpointer d)
 {
+    /* Mientras se escribe en un campo (período, época, r, Δ…), las teclas son del campo. */
+    GtkWidget *f = gtk_window_get_focus(GTK_WINDOW(D.cwin));
+    if (f && (GTK_IS_ENTRY(f) || GTK_IS_SPIN_BUTTON(f))) return FALSE;
     PmSeries *s = S();
     if (!s->n || D.busy) return FALSE;
     switch (ev->keyval) {
@@ -1909,7 +2042,9 @@ static void on_save_night(GtkButton *b, gpointer d)
     char *p = save_dialog(_("Guardar la curva de esta noche"), def);
     if (!p) return;
     char msg[300];
-    if (pm_dp_save_curve(&D.dp, S(), p, msg, sizeof msg)) pm_message(GTK_MESSAGE_ERROR, "%s", msg);
+    double geom[3] = { entry_num(D.ast_r), entry_num(D.ast_d), entry_num(D.ast_a) };
+    int hasg = cur_moving() && (isfinite(geom[0]) || isfinite(geom[1]));
+    if (pm_dp_save_curve(&D.dp, S(), hasg ? geom : NULL, p, msg, sizeof msg)) pm_message(GTK_MESSAGE_ERROR, "%s", msg);
     else { pm_status(1, _("Curva de la noche guardada: %s (%s)"), p, msg); pm_log("diffphot.curve", "out=%s %s", p, msg); }
     g_free(p);
 }
@@ -1970,6 +2105,137 @@ static GtkWidget *build_nights_panel(void)
                                        G_CALLBACK(on_save_night)), FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(v), btn(_("Quitar noche"), _("Quitar la noche elegida en la lista"), G_CALLBACK(on_remove_night)), FALSE, FALSE, 0);
     return v;
+}
+
+/* ALCDEF: un bloque por noche a la vista (la de esta serie y las agregadas que sean móviles). */
+static void on_alcdef(GtkButton *b, gpointer d)
+{
+    int v0 = first_var();
+    if (!any_moving()) { pm_message(GTK_MESSAGE_INFO, "%s", _("ALCDEF es para asteroides: marcá el objeto como «Móvil (A)» o agregá noches de un móvil.")); return; }
+    GtkWidget *dlg = gtk_dialog_new_with_buttons(_("Exportar a ALCDEF (curvas de luz de asteroides)"), GTK_WINDOW(D.cwin), GTK_DIALOG_MODAL,
+                                                 GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL, GTK_STOCK_OK, GTK_RESPONSE_OK, NULL);
+    gtk_dialog_set_default_response(GTK_DIALOG(dlg), GTK_RESPONSE_OK);
+    GtkWidget *t = gtk_table_new(9, 2, FALSE);
+    gtk_table_set_row_spacings(GTK_TABLE(t), 3);
+    gtk_table_set_col_spacings(GTK_TABLE(t), 6);
+    gtk_container_set_border_width(GTK_CONTAINER(t), 8);
+    static char num[16], nam[32], desig[32], filt[8] = "C", band[8] = "V";
+    if (!nam[0] && v0 >= 0) snprintf(nam, sizeof nam, "%s", D.dp.st[v0].name);
+    const char *lab[] = { _("Número (0 si no tiene)"), _("Nombre"), _("Designación MPC (opcional)"), _("Observador (CONTACTNAME)"),
+                          _("Contacto (correo, dirección)"), _("Código MPC del observatorio"), _("Filtro (C = sin filtro)"), _("Banda de las magnitudes") };
+    const char *val[] = { num, nam, desig, A.cfg.obs_name, A.cfg.obs_contact, A.cfg.obs_mpc, filt, band };
+    GtkWidget *e[8];
+    for (int i = 0; i < 8; i++) {
+        GtkWidget *l = gtk_label_new(lab[i]);
+        gtk_misc_set_alignment(GTK_MISC(l), 0, 0.5);
+        e[i] = gtk_entry_new();
+        gtk_entry_set_text(GTK_ENTRY(e[i]), val[i]);
+        gtk_entry_set_activates_default(GTK_ENTRY(e[i]), TRUE);
+        gtk_table_attach(GTK_TABLE(t), l, 0, 1, (guint)i, (guint)i + 1, GTK_FILL, 0, 0, 0);
+        gtk_table_attach(GTK_TABLE(t), e[i], 1, 2, (guint)i, (guint)i + 1, GTK_FILL | GTK_EXPAND, 0, 0, 0);
+    }
+    GtkWidget *note = gtk_label_new(_("Un bloque por noche, con JD a mitad de exposición sin corregir por tiempo de luz y magnitudes sin "
+                                    "reducir, como pide el estándar (v2.3). Diferenciales si las comparaciones no tienen catálogo."));
+    gtk_label_set_line_wrap(GTK_LABEL(note), TRUE);
+    gtk_widget_set_size_request(note, 380, -1);
+    gtk_table_attach(GTK_TABLE(t), note, 0, 2, 8, 9, GTK_FILL, 0, 0, 6);
+    gtk_box_pack_start(GTK_BOX(GTK_DIALOG(dlg)->vbox), t, TRUE, TRUE, 0);
+    gtk_widget_show_all(dlg);
+    int ok = gtk_dialog_run(GTK_DIALOG(dlg)) == GTK_RESPONSE_OK;
+    if (ok) {
+        snprintf(num, sizeof num, "%s", gtk_entry_get_text(GTK_ENTRY(e[0])));
+        snprintf(nam, sizeof nam, "%s", gtk_entry_get_text(GTK_ENTRY(e[1])));
+        snprintf(desig, sizeof desig, "%s", gtk_entry_get_text(GTK_ENTRY(e[2])));
+        snprintf(A.cfg.obs_name, sizeof A.cfg.obs_name, "%s", gtk_entry_get_text(GTK_ENTRY(e[3])));
+        snprintf(A.cfg.obs_contact, sizeof A.cfg.obs_contact, "%s", gtk_entry_get_text(GTK_ENTRY(e[4])));
+        snprintf(A.cfg.obs_mpc, sizeof A.cfg.obs_mpc, "%s", gtk_entry_get_text(GTK_ENTRY(e[5])));
+        snprintf(filt, sizeof filt, "%s", gtk_entry_get_text(GTK_ENTRY(e[6])));
+        snprintf(band, sizeof band, "%s", gtk_entry_get_text(GTK_ENTRY(e[7])));
+        pm_config_save();
+    }
+    gtk_widget_destroy(dlg);
+    if (!ok) return;
+    char def[64];
+    snprintf(def, sizeof def, "%s.alcdef.txt", nam[0] ? nam : "asteroide");
+    for (char *q = def; *q; q++) if (*q == ' ' || *q == '/') *q = '_';
+    char *p = save_dialog(_("Guardar el archivo ALCDEF"), def);
+    if (!p) return;
+    FILE *f = fopen(p, "w");
+    if (!f) { pm_message(GTK_MESSAGE_ERROR, _("No se pudo escribir «%s»."), p); g_free(p); return; }
+    PmAlcdefMeta m;
+    memset(&m, 0, sizeof m);
+    m.number = atoi(num);
+    snprintf(m.name, sizeof m.name, "%s", nam);
+    snprintf(m.desig, sizeof m.desig, "%s", desig);
+    snprintf(m.contact, sizeof m.contact, "%s", A.cfg.obs_name);
+    snprintf(m.contactinfo, sizeof m.contactinfo, "%s", A.cfg.obs_contact);
+    snprintf(m.observers, sizeof m.observers, "%s", A.cfg.obs_name);
+    snprintf(m.mpccode, sizeof m.mpccode, "%s", A.cfg.obs_mpc);
+    snprintf(m.filter, sizeof m.filter, "%s", filt);
+    snprintf(m.magband, sizeof m.magband, "%s", band);
+    m.lat = A.cfg.site_lat;
+    m.lon = A.cfg.site_lon;
+    int blocks = 0, pts = 0;
+    PmSeries *s = S();
+    if (D.cur_visible && cur_moving() && s->n && D.dp.nframes == s->n) {
+        int n = s->n, allcat = 1, ncomp = 0;
+        for (int k = 0; k < D.dp.nst; k++) if (D.dp.st[k].role == PM_DP_COMP) { ncomp++; if (!isfinite(D.dp.st[k].cat)) allcat = 0; }
+        double *jd = g_new(double, n), *mv = g_new(double, n), *ev = g_new(double, n);
+        pm_dp_curve(&D.dp, s, v0, mv, ev, NULL);
+        for (int i = 0; i < n; i++) jd[i] = s->f[i].jd;
+        m.differ = !(allcat && ncomp);
+        m.phase = entry_num(D.ast_a);
+        m.exposure = (int)lround(s->f[s->ref >= 0 ? s->ref : 0].exptime);
+        if (pm_alcdef_block(f, &m, jd, mv, ev, n) == 0) { blocks++; for (int i = 0; i < n; i++) pts += isfinite(mv[i]); }
+        g_free(jd); g_free(mv); g_free(ev);
+    }
+    for (int j = 0; j < D.next; j++) {
+        PmCurve *c = &D.ext[j].c;
+        if (!D.ext[j].visible || !c->moving) continue;
+        m.differ = !c->catalog;
+        m.phase = c->alpha;
+        m.exposure = 0;
+        if (pm_alcdef_block(f, &m, c->jd, c->y, c->e, c->n) == 0) { blocks++; pts += c->n; }
+    }
+    int bad = fclose(f) != 0;
+    if (bad || !blocks) pm_message(GTK_MESSAGE_WARNING, _("No se escribió ninguna noche en «%s»."), p);
+    else { pm_status(1, _("ALCDEF: %d noches, %d puntos en %s"), blocks, pts, p); pm_log("diffphot.alcdef", "out=%s noches=%d puntos=%d", p, blocks, pts); }
+    g_free(p);
+}
+
+static void on_ast_changed(GtkWidget *w, gpointer d) { pm_plot_reset_zoom(D.plot); pm_plot_reset_zoom(D.cplot); update_curve(); }
+static gboolean on_ast_focus_out(GtkWidget *w, GdkEventFocus *ev, gpointer d) { update_curve(); return FALSE; }
+
+static GtkWidget *build_ast_row(void)
+{
+    GtkWidget *h = gtk_hbox_new(FALSE, 4);
+    gtk_box_pack_start(GTK_BOX(h), gtk_label_new(_("Asteroide:")), FALSE, FALSE, 0);
+    const char *lab[] = { "r", _("UA   Δ"), _("UA   α"), "°" };
+    GtkWidget **ent[] = { &D.ast_r, &D.ast_d, &D.ast_a };
+    const char *tip[] = { _("Distancia al Sol de esta noche (UA), de una efeméride (JPL Horizons, MPC)"),
+                          _("Distancia a la Tierra de esta noche (UA): da el tiempo de luz y la magnitud reducida"),
+                          _("Ángulo de fase de esta noche (grados); va al ALCDEF") };
+    for (int i = 0; i < 3; i++) {
+        gtk_box_pack_start(GTK_BOX(h), gtk_label_new(lab[i]), FALSE, FALSE, 0);
+        *ent[i] = gtk_entry_new();
+        gtk_entry_set_width_chars(GTK_ENTRY(*ent[i]), 7);
+        gtk_widget_set_tooltip_text(*ent[i], tip[i]);
+        g_signal_connect(*ent[i], "activate", G_CALLBACK(on_ast_changed), NULL);
+        g_signal_connect(*ent[i], "focus-out-event", G_CALLBACK(on_ast_focus_out), NULL);
+        gtk_box_pack_start(GTK_BOX(h), *ent[i], FALSE, FALSE, 0);
+    }
+    gtk_box_pack_start(GTK_BOX(h), gtk_label_new(lab[3]), FALSE, FALSE, 0);
+    D.ast_ltc = gtk_check_button_new_with_label(_("Tiempo de luz"));
+    gtk_widget_set_tooltip_text(D.ast_ltc, _("Restar Δ/c a los tiempos (cada noche con su Δ): necesario para juntar noches con distancias distintas"));
+    g_signal_connect(D.ast_ltc, "toggled", G_CALLBACK(on_ast_changed), NULL);
+    gtk_box_pack_start(GTK_BOX(h), D.ast_ltc, FALSE, FALSE, 8);
+    D.ast_red = gtk_check_button_new_with_label(_("Magnitudes reducidas"));
+    gtk_widget_set_tooltip_text(D.ast_red, _("Restar 5·log10(r·Δ) (cada noche con su r y Δ). La variación por el ángulo de fase queda en el cero de cada noche"));
+    g_signal_connect(D.ast_red, "toggled", G_CALLBACK(on_ast_changed), NULL);
+    gtk_box_pack_start(GTK_BOX(h), D.ast_red, FALSE, FALSE, 0);
+    gtk_box_pack_end(GTK_BOX(h), btn(_("ALCDEF…"), _("Exportar las noches del asteroide al formato ALCDEF (curvas de luz de asteroides)"),
+                                     G_CALLBACK(on_alcdef)), FALSE, FALSE, 0);
+    return h;
 }
 
 static void build_curve(void)
@@ -2059,6 +2325,8 @@ static void build_curve(void)
     gtk_box_pack_end(GTK_BOX(pb), btn(_("Periodograma…"), _("Buscar el período: Lomb-Scargle, PDM o Fourier, en otra ventana (P)"),
                                       G_CALLBACK(on_periodogram)), FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(vb), pb, FALSE, FALSE, 0);
+    D.ast_box = build_ast_row();
+    gtk_box_pack_start(GTK_BOX(vb), D.ast_box, FALSE, FALSE, 0);
 
     D.plot = pm_plot_new(500, 260);
     D.cplot = pm_plot_new(500, 120);
@@ -2175,16 +2443,18 @@ static void build(void)
     gtk_box_pack_start(GTK_BOX(tb), btn(_("Referencia"), _("Usar el cuadro mostrado como referencia"), G_CALLBACK(on_ref)), FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(tb), gtk_vseparator_new(), FALSE, FALSE, 2);
     gtk_box_pack_start(GTK_BOX(tb), gtk_label_new(_("3. Marcar:")), FALSE, FALSE, 0);
-    const char *rl[] = { _("Variable (V)"), _("Comparación (C)"), _("Chequeo (K)") };
+    const char *rl[] = { _("Variable (V)"), _("Comparación (C)"), _("Chequeo (K)"), _("Móvil (A)") };
     GSList *grp = NULL;
-    for (int r = 0; r < 3; r++) {
+    for (int r = 0; r < 4; r++) {
         D.role[r] = gtk_radio_button_new_with_label(grp, rl[r]);
         grp = gtk_radio_button_get_group(GTK_RADIO_BUTTON(D.role[r]));
         gtk_toggle_button_set_mode(GTK_TOGGLE_BUTTON(D.role[r]), FALSE);
-        gtk_widget_set_tooltip_text(D.role[r], _("Un clic sobre una estrella de la imagen la agrega con este papel (al centroide)"));
+        gtk_widget_set_tooltip_text(D.role[r], r == 3 ? _("Asteroide o cometa: un clic en un cuadro y otro clic en otro cuadro lejano (el último, "
+                                                         "por ejemplo); en los demás se interpola por la hora")
+                                                    : _("Un clic sobre una estrella de la imagen la agrega con este papel (al centroide)"));
         gtk_box_pack_start(GTK_BOX(tb), D.role[r], FALSE, FALSE, 0);
     }
-    D.fix = gtk_toggle_button_new_with_label(_("Corregir a mano (M)"));
+    D.fix = gtk_toggle_button_new_with_label(_("A mano (M)"));
     gtk_widget_set_tooltip_text(D.fix, _("Con esto apretado, un clic pone la estrella elegida en la lista en ese lugar, solo en este cuadro "
                                        "(para estrellas perdidas). Se vuelve a medir el cuadro"));
     gtk_box_pack_start(GTK_BOX(tb), D.fix, FALSE, FALSE, 4);

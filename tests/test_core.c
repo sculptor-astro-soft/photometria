@@ -738,7 +738,7 @@ static void test_diffphot(void)
           fabs(d2.st[1].cat - d.st[1].cat) < 1e-3 && d2.st[4].role == PM_DP_CHECK, "abrir las estrellas");
     pm_dp_free(&d2);
     /* Curva de la noche: guardar y volver a leer. */
-    CHECK(pm_dp_save_curve(&d, &s, tmp("dp.pmcurve"), msg, sizeof msg) == 0, "guardar la curva (%s)", msg);
+    CHECK(pm_dp_save_curve(&d, &s, NULL, tmp("dp.pmcurve"), msg, sizeof msg) == 0, "guardar la curva (%s)", msg);
     PmCurve cv;
     CHECK(pm_curve_load(tmp("dp.pmcurve"), d.st[v].name, &cv, msg, sizeof msg) == 0 && cv.catalog && !strcmp(cv.star, d.st[v].name),
           "abrir la curva (%s)", msg);
@@ -1312,6 +1312,116 @@ static void test_period(void)
     free(f); free(pw);
 }
 
+static void test_moving(void)
+{
+    /* 10 cuadros con deriva; un asteroide que cruza el campo con una curva de
+     * 0.2 mag y pasa justo por una comparación en un cuadro. */
+    const int W = 400, H = 300, N = 10;
+    uint64_t rng0 = rng;
+    const double px[4] = { 300.3, 90.6, 200.2, 320.7 }, py[4] = { 220.2, 230.5, 60.8, 80.3 };
+    const double pf[4] = { 200000, 150000, 250000, 180000 };
+    double ax0 = 60.4, ay0 = 50.2, ax1 = 340.6, ay1 = 260.3;   /* en la referencia, cuadros 0 y N−1 */
+    double truth[N];
+    PmSeries s;
+    pm_series_init(&s);
+    char name[64], msg[300];
+    for (int i = 0; i < N; i++) {
+        truth[i] = 0.2 * sin(2 * M_PI * i / 7.0);
+        PmImage *img = pm_image_new(W, H, 1);
+        for (int q = 0; q < W * H; q++) img->data[q] = 50 + 5 * gauss();
+        double dx = 1.3 * i, dy = -0.7 * i;
+        for (int k = 0; k < 4; k++) add_gauss_star(img, px[k] + dx, py[k] + dy, pf[k], 1.4);
+        add_gauss_star(img, 131.0 + dx, 100.0 + dy, 60000, 1.4);   /* estrella del campo junto a la traza */
+        double u = (double)i / (N - 1), axr = ax0 + u * (ax1 - ax0), ayr = ay0 + u * (ay1 - ay0);
+        add_gauss_star(img, axr + dx, ayr + dy, 150000 * pow(10, -0.4 * truth[i]), 1.4);
+        char date[40];
+        snprintf(date, sizeof date, "2026-12-01T03:%02d:00", i * 5);
+        pm_header_set_str(img->hdr, "DATE-OBS", date, NULL);
+        pm_header_set_double(img->hdr, "EXPTIME", 20, NULL);
+        pm_header_set_double(img->hdr, "EGAIN", 2, NULL);
+        snprintf(name, sizeof name, "mv_%02d.fits", i);
+        pm_fits_write(tmp(name), img, -32, msg, sizeof msg);
+        pm_image_free(img);
+        pm_series_add(&s, tmp(name), msg, sizeof msg);
+    }
+    pm_series_sort(&s);
+    s.ref = 0;
+    CHECK(pm_series_analyze(&s, NULL, NULL, 0, NULL, NULL, msg, sizeof msg) == 0, "móvil: serie alineada (%s)", msg);
+    PmDiffPhot d;
+    pm_dp_init(&d);
+    pm_dp_resize(&d, s.n);
+    int a = pm_dp_add_moving(&d, ax0 + 0.3, ay0 - 0.2, s.f[0].jd);
+    for (int k = 0; k < 3; k++) pm_dp_add_star(&d, PM_DP_COMP, px[k], py[k]);
+    pm_dp_set_motion(&d, a, ax1, ay1, s.f[N - 1].jd);
+    CHECK(!strcmp(d.st[a].name, "A1") && d.st[a].moving, "móvil: nombre A1");
+    double X, Y;
+    pm_dp_moving_pos(&d.st[a], 0.5 * (s.f[0].jd + s.f[N - 1].jd), &X, &Y);
+    CHECK(fabs(X - 0.5 * (ax0 + 0.3 + ax1)) < 1e-6 && fabs(Y - 0.5 * (ay0 - 0.2 + ay1)) < 1e-6, "móvil: interpolación por la hora");
+    int nm = pm_dp_measure_all(&d, &s, NULL, NULL, 0, NULL, NULL, msg, sizeof msg);
+    CHECK(nm == N, "móvil: %d cuadros medidos", nm);
+    double mag[N], err[N];
+    pm_dp_curve(&d, &s, a, mag, err, NULL);
+    /* ¿Dónde pasa cerca de la comparación C2 (90.6, 230.5)? No pasa; C3 (200.2, 60.8) tampoco: buscar el cuadro más cercano a alguna. */
+    int nb = 0, nlost = 0;
+    double off = NAN, worst = 0;
+    for (int i = 0; i < N; i++) {
+        unsigned char fa = pm_dp_meas(&d, i, a)->flags;
+        if (fa & PM_DPF_BLEND) nb++;
+        if (fa & PM_DPF_LOST) nlost++;
+        if (!isfinite(mag[i])) continue;
+        if (!isfinite(off)) off = mag[i] - truth[i];
+        worst = fmax(worst, fabs(mag[i] - truth[i] - off));
+    }
+    CHECK(nlost <= 1, "móvil: el centroide lo sigue (%d perdidos)", nlost);
+    CHECK(d.nfield >= 1 && nb >= 1 && nb <= 3, "móvil: la estrella del campo junto a la traza marca %d cuadros (%d estrellas en la traza)", nb, d.nfield);
+    CHECK(!isfinite(mag[2]) || !(pm_dp_meas(&d, 2, a)->flags & PM_DPF_BLEND), "móvil: los cuadros mezclados no entran en la curva");
+    CHECK(worst < 0.01, "móvil: la curva sigue al asteroide (error máximo %.4f mag)", worst);
+    /* Una comparación puesta en el camino: tiene que quedar marcada en ese cuadro. */
+    int cb = pm_dp_add_star(&d, PM_DP_COMP, ax0 + 0.5 * (ax1 - ax0) + 1.0, ay0 + 0.5 * (ay1 - ay0) + 1.0);
+    pm_dp_measure_all(&d, &s, NULL, NULL, 0, NULL, NULL, msg, sizeof msg);
+    int bl = 0;
+    for (int i = 0; i < N; i++) if (pm_dp_meas(&d, i, cb)->flags & PM_DPF_BLEND) bl++;
+    CHECK(bl >= 1 && bl <= 4, "móvil: la comparación en el camino queda marcada en %d cuadros", bl);
+    /* Guardar y abrir: el movimiento sobrevive. */
+    CHECK(pm_dp_save(&d, tmp("mv.pmdiff")) == 0, "móvil: guardar");
+    PmDiffPhot d2;
+    pm_dp_init(&d2);
+    CHECK(pm_dp_load(&d2, tmp("mv.pmdiff"), msg, sizeof msg) == 0 && d2.st[a].moving && fabs(d2.st[a].t2 - d.st[a].t2) < 1e-5 &&
+          fabs(d2.st[a].x2 - d.st[a].x2) < 1e-3, "móvil: abrir el .pmdiff con el movimiento");
+    pm_dp_free(&d2);
+    /* Curva de la noche con geometría, y ALCDEF. */
+    double geom[3] = { 2.31, 1.42, 12.5 };
+    CHECK(pm_dp_save_curve(&d, &s, geom, tmp("mv.pmcurve"), msg, sizeof msg) == 0, "móvil: guardar la curva");
+    PmCurve cv;
+    CHECK(pm_curve_load(tmp("mv.pmcurve"), NULL, &cv, msg, sizeof msg) == 0 && cv.moving && !strcmp(cv.star, "A1") &&
+          fabs(cv.delta - 1.42) < 1e-6 && fabs(cv.jd[0] - s.f[0].jd) < 1e-5, "móvil: la curva sabe que es un móvil, con su geometría y JD");
+    CHECK(fabs(pm_light_time(1.42) - 0.0082012) < 1e-6, "tiempo de luz de 1.42 UA");
+    PmAlcdefMeta am;
+    memset(&am, 0, sizeof am);
+    am.number = 4179; snprintf(am.name, sizeof am.name, "Toutatis");
+    snprintf(am.contact, sizeof am.contact, "J. Observador"); snprintf(am.contactinfo, sizeof am.contactinfo, "[j@example.org]");
+    snprintf(am.filter, sizeof am.filter, "C"); snprintf(am.magband, sizeof am.magband, "V");
+    am.differ = 1; am.lat = -34.75; am.lon = -56.19; am.phase = 12.5; am.exposure = 20;
+    FILE *f = fopen(tmp("mv.alcdef"), "w");
+    CHECK(pm_alcdef_block(f, &am, cv.jd, cv.y, cv.e, cv.n) == 0, "ALCDEF: bloque escrito");
+    fclose(f);
+    f = fopen(tmp("mv.alcdef"), "r");
+    char line[256];
+    int ndata = 0, okdate = 0, okend = 0, okdiff = 0;
+    while (fgets(line, sizeof line, f)) {
+        if (!strncmp(line, "DATA=", 5)) ndata++;
+        if (!strncmp(line, "SESSIONDATE=2026-12-01", 22)) okdate = 1;
+        if (!strncmp(line, "ENDDATA", 7)) okend = 1;
+        if (!strncmp(line, "DIFFERMAGS=TRUE", 15)) okdiff = 1;
+    }
+    fclose(f);
+    CHECK(ndata == cv.n && okdate && okend && okdiff, "ALCDEF: %d líneas DATA, fecha, diferencial y ENDDATA", ndata);
+    pm_curve_free(&cv);
+    pm_dp_free(&d);
+    pm_series_free(&s);
+    rng = rng0;
+}
+
 int main(void)
 {
     snprintf(tmpdir, sizeof tmpdir, "/tmp/pm_test_%ld", (long)getpid());
@@ -1330,6 +1440,7 @@ int main(void)
     test_growth();
     test_series();
     test_diffphot();
+    test_moving();
     test_period();
     test_limmag();
     test_stdcal();

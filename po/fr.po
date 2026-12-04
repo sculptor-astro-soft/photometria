@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Photometria\n"
 "Report-Msgid-Bugs-To: https://github.com/sculptor-astro-soft/photometria/issues\n"
-"POT-Creation-Date: 2026-12-03 22:14-0300\n"
+"POT-Creation-Date: 2026-12-04 01:09-0300\n"
 "PO-Revision-Date: 2026-12-01\n"
 "Last-Translator: Sculptor Astro Soft\n"
 "Language-Team: French\n"
@@ -228,62 +228,62 @@ msgstr "l'image est trop grande"
 msgid "sin memoria (%zu MB)"
 msgstr "mémoire insuffisante (%zu Mo)"
 
-#: core/diffphot.c:182
+#: core/diffphot.c:286
 #, c-format
 msgid "no hay estrellas marcadas"
 msgstr "aucune étoile marquée"
 
-#: core/diffphot.c:188
+#: core/diffphot.c:303
 #, c-format
 msgid "cancelado"
 msgstr "annulé"
 
-#: core/diffphot.c:196
+#: core/diffphot.c:311
 #, c-format
 msgid "%d cuadros no se pudieron leer"
 msgstr "%d images n’ont pas pu être lues"
 
-#: core/diffphot.c:346
+#: core/diffphot.c:461
 #, c-format
 msgid "no hay comparaciones"
 msgstr "aucune étoile de comparaison"
 
-#: core/diffphot.c:348
+#: core/diffphot.c:463
 #, c-format
 msgid "el formato de la AAVSO pide la magnitud de catálogo de cada comparación del ensamble (o una sola comparación, como DIF)"
 msgstr "le format AAVSO exige la magnitude de catalogue de chaque comparaison de l’ensemble (ou une seule comparaison, en DIF)"
 
-#: core/diffphot.c:358 core/diffphot.c:475 core/diffphot.c:495
+#: core/diffphot.c:473 core/diffphot.c:601 core/diffphot.c:624
 #, c-format
 msgid "no se pudo escribir «%s»"
 msgstr "impossible d’écrire « %s »"
 
-#: core/diffphot.c:390
+#: core/diffphot.c:505
 #, c-format
 msgid "%d observaciones"
 msgstr "%d observations"
 
-#: core/diffphot.c:413 core/diffphot.c:510
+#: core/diffphot.c:532 core/diffphot.c:639
 #, c-format
 msgid "no se pudo abrir «%s»"
 msgstr "impossible d’ouvrir « %s »"
 
-#: core/diffphot.c:455
+#: core/diffphot.c:581
 #, c-format
 msgid "%d estrellas"
 msgstr "%d étoiles"
 
-#: core/diffphot.c:496
+#: core/diffphot.c:625
 #, c-format
 msgid "%d puntos"
 msgstr "%d points"
 
-#: core/diffphot.c:544
+#: core/diffphot.c:679
 #, c-format
 msgid "«%s» no tiene puntos"
 msgstr "« %s » n’a aucun point"
 
-#: core/diffphot.c:546
+#: core/diffphot.c:681
 #, c-format
 msgid "%s: %d puntos de %s"
 msgstr "%s : %d points de %s"
@@ -777,144 +777,179 @@ msgstr "la réduction n'a pas convergé (%d étoiles de référence)"
 msgid "orden %d, %d de %d estrellas de referencia, rms %.2f\" en AR y %.2f\" en Dec"
 msgstr "ordre %d, %d étoiles de référence sur %d, rms %.2f\" en AD et %.2f\" en Déc"
 
-#: ui/app.c:260
+#: ui/about.c:67
+#, c-format
+msgid "Acerca de %s"
+msgstr "À propos de %s"
+
+#: ui/about.c:83
+#, c-format
+msgid "versión %s"
+msgstr "version %s"
+
+#: ui/about.c:98
+msgid "Desarrollo"
+msgstr "Développement"
+
+#: ui/about.c:101
+msgid "Código fuente"
+msgstr "Code source"
+
+#: ui/about.c:105
+msgid "Apoyá el desarrollo"
+msgstr "Soutenir le développement"
+
+#: ui/about.c:107
+msgid "Es software libre (GPL v3 o posterior): gratis, y lo seguirá siendo. Si te resulta útil, podés apoyar su desarrollo con una contribución voluntaria."
+msgstr "C'est un logiciel libre (GPL v3 ou ultérieure) : gratuit, et il le restera. S'il vous est utile, vous pouvez soutenir son développement par une contribution volontaire."
+
+#: ui/about.c:109
+msgid "Contribuir con PayPal"
+msgstr "Contribuer avec PayPal"
+
+#: ui/about.c:115
+#, c-format
+msgid "Los programas de %s"
+msgstr "Les programmes de %s"
+
+#: ui/app.c:261
 #, c-format
 msgid "Una de las %d imágenes tiene cambios sin guardar."
 msgstr "Une des %d images a des modifications non enregistrées."
 
-#: ui/app.c:260
+#: ui/app.c:261
 #, c-format
 msgid "%d de las %d imágenes tienen cambios sin guardar."
 msgstr "%d des %d images ont des modifications non enregistrées."
 
-#: ui/app.c:263
+#: ui/app.c:264
 msgid "Si las cerrás, se descargan y los cambios se pierden. Para conservarlas: clic derecho → Guardar las modificadas en una carpeta."
 msgstr "Si vous les fermez, elles sont déchargées et les modifications sont perdues. Pour les garder : clic droit → Enregistrer les modifiées dans un dossier."
 
-#: ui/app.c:265 ui/app.c:327 ui/app.c:628 ui/app.c:985 ui/calibui.c:730
-#: ui/diffphot.c:2382 ui/i18n.c:124 ui/mdi.c:295 ui/period.c:581
+#: ui/app.c:266 ui/app.c:328 ui/app.c:629 ui/app.c:982 ui/calibui.c:730
+#: ui/diffphot.c:2636 ui/i18n.c:124 ui/mdi.c:295 ui/period.c:581
 #: ui/series.c:761
 msgid "Cancelar"
 msgstr "Annuler"
 
-#: ui/app.c:266
+#: ui/app.c:267
 msgid "Cerrar solo las guardadas"
 msgstr "Fermer seulement les enregistrées"
 
-#: ui/app.c:267
+#: ui/app.c:268
 msgid "Cerrar todas y descartar"
 msgstr "Tout fermer et abandonner"
 
-#: ui/app.c:284
+#: ui/app.c:285
 #, c-format
 msgid "Se cerraron %d imágenes."
 msgstr "%d images ont été fermées."
 
-#: ui/app.c:303
+#: ui/app.c:304
 msgid "No hay cambios sin guardar en esas imágenes."
 msgstr "Il n'y a pas de modifications non enregistrées dans ces images."
 
-#: ui/app.c:304
+#: ui/app.c:305
 msgid "Guardar las imágenes modificadas en la carpeta…"
 msgstr "Enregistrer les images modifiées dans le dossier…"
 
-#: ui/app.c:325
+#: ui/app.c:326
 #, c-format
 msgid "%d de los %d archivos ya existen en esa carpeta."
 msgstr "%d des %d fichiers existent déjà dans ce dossier."
 
-#: ui/app.c:326
+#: ui/app.c:327
 msgid "Photometria no toca los originales salvo que lo confirmes."
 msgstr "Photometria ne touche pas aux originaux sauf si vous le confirmez."
 
-#: ui/app.c:327
+#: ui/app.c:328
 msgid "Reemplazarlos"
 msgstr "Les remplacer"
 
-#: ui/app.c:342
+#: ui/app.c:343
 #, c-format
 msgid "No se pudo guardar %s: %s"
 msgstr "Impossible d'enregistrer %s : %s"
 
-#: ui/app.c:359
+#: ui/app.c:360
 #, c-format
 msgid "Se guardaron %d imágenes; %d no se pudieron guardar (ver el registro)."
 msgstr "%d images enregistrées ; %d n'ont pas pu l'être (voir le journal)."
 
-#: ui/app.c:360
+#: ui/app.c:361
 #, c-format
 msgid "Se guardaron %d imágenes (FITS de 32 bits en punto flotante)."
 msgstr "%d images enregistrées (FITS 32 bits en virgule flottante)."
 
-#: ui/app.c:399
+#: ui/app.c:400
 #, c-format
 msgid "%d imagen%s%s"
 msgid_plural "%d imágenes%s%s"
 msgstr[0] "%d image%s%s"
 msgstr[1] "%d images%s%s"
 
-#: ui/app.c:402
+#: ui/app.c:403
 msgid "_Mostrar"
 msgstr "_Afficher"
 
-#: ui/app.c:403
+#: ui/app.c:404
 msgid "M_inimizar"
 msgstr "M_inimiser"
 
-#: ui/app.c:404
+#: ui/app.c:405
 msgid "Dejar _solo estas a la vista"
 msgstr "Ne laisser _que celles-ci"
 
-#: ui/app.c:407
+#: ui/app.c:408
 msgid "Combinar en master _bias"
 msgstr "Combiner en master _bias"
 
-#: ui/app.c:407
+#: ui/app.c:408
 msgid "Combinar en master _dark"
 msgstr "Combiner en master _dark"
 
-#: ui/app.c:407
+#: ui/app.c:408
 msgid "Combinar en master _flat"
 msgstr "Combiner en master _flat"
 
-#: ui/app.c:412
+#: ui/app.c:413
 msgid "_Calibrar…"
 msgstr "_Étalonner…"
 
-#: ui/app.c:413
+#: ui/app.c:414
 msgid "_Alinear…"
 msgstr "_Aligner…"
 
-#: ui/app.c:414 ui/app.c:417
+#: ui/app.c:415 ui/app.c:418
 msgid "C_ombinar (apilar)…"
 msgstr "C_ombiner (empiler)…"
 
-#: ui/app.c:420
+#: ui/app.c:421
 #, c-format
 msgid "_Guardar las modificadas en una carpeta… (%d)"
 msgstr "_Enregistrer les modifiées dans un dossier… (%d)"
 
-#: ui/app.c:422
+#: ui/app.c:423
 #, c-format
 msgid "_Cerrar"
 msgstr "_Fermer"
 
-#: ui/app.c:422
+#: ui/app.c:423
 #, c-format
 msgid "_Cerrar las %d"
 msgstr "_Fermer les %d"
 
-#: ui/app.c:437
+#: ui/app.c:438
 #, c-format
 msgid "Abriendo %s…"
 msgstr "Ouverture de %s…"
 
-#: ui/app.c:441
+#: ui/app.c:442
 #, c-format
 msgid "No se pudo abrir %s: %s"
 msgstr "Impossible d'ouvrir %s : %s"
 
-#: ui/app.c:443
+#: ui/app.c:444
 #, c-format
 msgid ""
 "No se pudo abrir «%s»:\n"
@@ -923,64 +958,64 @@ msgstr ""
 "Impossible d'ouvrir « %s » :\n"
 "%s"
 
-#: ui/app.c:452
+#: ui/app.c:453
 #, c-format
 msgid "Aviso al abrir %s: %s"
 msgstr "Avertissement à l'ouverture de %s : %s"
 
-#: ui/app.c:472
+#: ui/app.c:473
 msgid "Imágenes (FITS, BMP)"
 msgstr "Images (FITS, BMP)"
 
-#: ui/app.c:477
+#: ui/app.c:478
 msgid "Todos los archivos"
 msgstr "Tous les fichiers"
 
-#: ui/app.c:484
+#: ui/app.c:485
 msgid "Abrir imágenes"
 msgstr "Ouvrir des images"
 
-#: ui/app.c:518 ui/app.c:753
+#: ui/app.c:519 ui/app.c:754
 msgid "Guardar como FITS"
 msgstr "Enregistrer en FITS"
 
-#: ui/app.c:532
+#: ui/app.c:533
 msgid "Formato de los datos:"
 msgstr "Format des données :"
 
-#: ui/app.c:534
+#: ui/app.c:535
 msgid "32 bits, punto flotante (BITPIX −32)"
 msgstr "32 bits, virgule flottante (BITPIX −32)"
 
-#: ui/app.c:535
+#: ui/app.c:536
 msgid "16 bits sin signo (BITPIX 16)"
 msgstr "16 bits non signés (BITPIX 16)"
 
-#: ui/app.c:536
+#: ui/app.c:537
 msgid "32 bits, enteros (BITPIX 32)"
 msgstr "32 bits, entiers (BITPIX 32)"
 
-#: ui/app.c:550
+#: ui/app.c:551
 msgid "¿Reemplazar el archivo original?"
 msgstr "Remplacer le fichier original ?"
 
-#: ui/app.c:552
+#: ui/app.c:553
 msgid "Photometria no toca los originales salvo que lo confirmes. Conviene guardar con otro nombre."
 msgstr "Photometria ne touche pas aux originaux sauf si vous le confirmez. Mieux vaut enregistrer sous un autre nom."
 
-#: ui/app.c:554
+#: ui/app.c:555
 msgid "Elegir otro nombre"
 msgstr "Choisir un autre nom"
 
-#: ui/app.c:555
+#: ui/app.c:556
 msgid "Reemplazar el original"
 msgstr "Remplacer l'original"
 
-#: ui/app.c:569
+#: ui/app.c:570
 msgid "Sin memoria para guardar."
 msgstr "Mémoire insuffisante pour enregistrer."
 
-#: ui/app.c:572
+#: ui/app.c:573
 #, c-format
 msgid ""
 "No se pudo guardar «%s»:\n"
@@ -989,20 +1024,20 @@ msgstr ""
 "Impossible d'enregistrer « %s » :\n"
 "%s"
 
-#: ui/app.c:583
+#: ui/app.c:584
 #, c-format
 msgid "Guardado: %s"
 msgstr "Enregistré : %s"
 
-#: ui/app.c:593
+#: ui/app.c:594
 msgid "Exportar imagen (8 bits, como se ve)"
 msgstr "Exporter l'image (8 bits, telle qu'affichée)"
 
-#: ui/app.c:605
+#: ui/app.c:606
 msgid "La extensión elige el formato: .png, .jpg o .bmp"
 msgstr "L'extension choisit le format : .png, .jpg ou .bmp"
 
-#: ui/app.c:612
+#: ui/app.c:613
 #, c-format
 msgid ""
 "No se pudo exportar:\n"
@@ -1011,33 +1046,33 @@ msgstr ""
 "Exportation impossible :\n"
 "%s"
 
-#: ui/app.c:613
+#: ui/app.c:614
 #, c-format
 msgid "Exportado: %s"
 msgstr "Exporté : %s"
 
-#: ui/app.c:627
+#: ui/app.c:628
 msgid "Hay una imagen con cambios sin guardar."
 msgstr "Une image a des modifications non enregistrées."
 
-#: ui/app.c:627
+#: ui/app.c:628
 #, c-format
 msgid "Hay %d imágenes con cambios sin guardar."
 msgstr "%d images ont des modifications non enregistrées."
 
-#: ui/app.c:628
+#: ui/app.c:629
 msgid "Salir sin guardar"
 msgstr "Quitter sans enregistrer"
 
-#: ui/app.c:685
+#: ui/app.c:686
 msgid "Vistas enlazadas: zoom y desplazamiento en todas las ventanas."
 msgstr "Vues liées : zoom et défilement dans toutes les fenêtres."
 
-#: ui/app.c:685
+#: ui/app.c:686
 msgid "Vistas independientes."
 msgstr "Vues indépendantes."
 
-#: ui/app.c:722
+#: ui/app.c:723
 #, c-format
 msgid ""
 "%s\n"
@@ -1048,12 +1083,12 @@ msgstr ""
 "%d × %d, %s, BITPIX %d\n"
 "\n"
 
-#: ui/app.c:727
+#: ui/app.c:728
 #, c-format
 msgid "Canal %s\n"
 msgstr "Canal %s\n"
 
-#: ui/app.c:729
+#: ui/app.c:730
 #, c-format
 msgid ""
 "  píxeles válidos  %zu\n"
@@ -1074,286 +1109,280 @@ msgstr ""
 "  fond (3σ)        %.6g ± %.5g\n"
 "%s\n"
 
-#: ui/app.c:733
+#: ui/app.c:734
 msgid "  (mediana y fondo de una muestra de 1 millón de píxeles)\n"
 msgstr "  (médiane et fond sur un échantillon d'un million de pixels)\n"
 
-#: ui/app.c:736 ui/app.c:775
+#: ui/app.c:737 ui/app.c:776
 msgid "Estadística de la imagen"
 msgstr "Statistiques de l'image"
 
-#: ui/app.c:752
+#: ui/app.c:753
 msgid "Abrir imágenes FITS o BMP"
 msgstr "Ouvrir des images FITS ou BMP"
 
-#: ui/app.c:754
+#: ui/app.c:755
 msgid "Exportar a PNG, JPG o BMP (como se ve)"
 msgstr "Exporter en PNG, JPG ou BMP (tel qu'affiché)"
 
-#: ui/app.c:755
+#: ui/app.c:756
 msgid "Cerrar la ventana activa"
 msgstr "Fermer la fenêtre active"
 
-#: ui/app.c:756
+#: ui/app.c:757
 msgid "Salir"
 msgstr "Quitter"
 
-#: ui/app.c:757
+#: ui/app.c:758
 msgid "Acercar y alejar (también la rueda del mouse)"
 msgstr "Zoomer et dézoomer (aussi la molette)"
 
-#: ui/app.c:758
+#: ui/app.c:759
 msgid "Ajustar la imagen a la ventana"
 msgstr "Ajuster l'image à la fenêtre"
 
-#: ui/app.c:759
+#: ui/app.c:760
 msgid "Zoom 1:1, 2:1, 4:1"
 msgstr "Zoom 1:1, 2:1, 4:1"
 
-#: ui/app.c:760
+#: ui/app.c:761
 msgid "Flechas"
 msgstr "Flèches"
 
-#: ui/app.c:760
+#: ui/app.c:761
 msgid "Desplazar la imagen"
 msgstr "Faire défiler l'image"
 
-#: ui/app.c:761
+#: ui/app.c:762
 msgid "Clic"
 msgstr "Clic"
 
-#: ui/app.c:761
+#: ui/app.c:762
 msgid "Fijar la medición de la mirilla y anotarla en Fotometría"
 msgstr "Fixer la mesure du réticule et la noter dans Photométrie"
 
-#: ui/app.c:762
+#: ui/app.c:763
 msgid "Medir en la mirilla (igual que el clic)"
 msgstr "Mesurer dans le réticule (comme le clic)"
 
-#: ui/app.c:763
+#: ui/app.c:764
 msgid "Achicar y agrandar la apertura"
 msgstr "Réduire et agrandir l'ouverture"
 
-#: ui/app.c:764
+#: ui/app.c:765
 msgid "Achicar y agrandar el gap (separación entre apertura y anillo)"
 msgstr "Réduire et agrandir l'écart (entre ouverture et anneau)"
 
-#: ui/app.c:765
+#: ui/app.c:766
 msgid "Histograma automático"
 msgstr "Histogramme automatique"
 
-#: ui/app.c:766
+#: ui/app.c:767
 msgid "Aplicar el histograma a todas las ventanas"
 msgstr "Appliquer l'histogramme à toutes les fenêtres"
 
-#: ui/app.c:767
+#: ui/app.c:768
 msgid "Espacio  Tab"
 msgstr "Espace  Tab"
 
-#: ui/app.c:767
+#: ui/app.c:768
 msgid "Ventana siguiente (blink a mano); con Mayús, la anterior"
 msgstr "Fenêtre suivante (blink manuel) ; avec Maj, la précédente"
 
-#: ui/app.c:768
+#: ui/app.c:769
 msgid "Blink automático de las imágenes a la vista (Esc para parar)"
 msgstr "Blink automatique des images visibles (Échap pour arrêter)"
 
-#: ui/app.c:769
+#: ui/app.c:770
 msgid "Ventanas en cascada"
 msgstr "Fenêtres en cascade"
 
-#: ui/app.c:770
+#: ui/app.c:771
 msgid "Ventanas en mosaico"
 msgstr "Fenêtres en mosaïque"
 
-#: ui/app.c:771
+#: ui/app.c:772
 msgid "Enlazar vistas (zoom y desplazamiento comunes)"
 msgstr "Lier les vues (zoom et défilement communs)"
 
-#: ui/app.c:772
+#: ui/app.c:773
 msgid "Maximizar o restaurar la ventana activa"
 msgstr "Maximiser ou restaurer la fenêtre active"
 
-#: ui/app.c:773
+#: ui/app.c:774
 msgid "Pestañas Cabecera y Registro"
 msgstr "Onglets En-tête et Journal"
 
-#: ui/app.c:774
+#: ui/app.c:775
 msgid "Tabla de mediciones (calibrar ZP, exportar CSV)"
 msgstr "Table des mesures (étalonner le ZP, exporter en CSV)"
 
-#: ui/app.c:776
+#: ui/app.c:777
 msgid "Perfil radial de la estrella bajo el cursor (Moffat y gauss)"
 msgstr "Profil radial de l'étoile sous le curseur (Moffat et gauss)"
 
-#: ui/app.c:777
+#: ui/app.c:778
 msgid "Isofotas alrededor del cursor (forma, elipticidad y ángulo por nivel)"
 msgstr "Isophotes autour du curseur (forme, ellipticité et angle par niveau)"
 
-#: ui/app.c:778
+#: ui/app.c:779
 msgid "Mayús+O"
 msgstr "Maj+O"
 
-#: ui/app.c:778
+#: ui/app.c:779
 msgid "Isofotas sobre toda la imagen (o quitarlas)"
 msgstr "Isophotes sur toute l'image (ou les retirer)"
 
-#: ui/app.c:779
+#: ui/app.c:780
 msgid "Botón derecho"
 msgstr "Bouton droit"
 
-#: ui/app.c:779
+#: ui/app.c:780
 msgid "Menú: perfil radial, medir, gráfico 3D, corte"
 msgstr "Menu : profil radial, mesurer, graphique 3D, coupe"
 
-#: ui/app.c:780
+#: ui/app.c:781
 msgid "Arrastrar con el botón derecho"
 msgstr "Glisser avec le bouton droit"
 
-#: ui/app.c:780
+#: ui/app.c:781
 msgid "Trazar un corte de intensidad (los extremos se mueven con el izquierdo)"
 msgstr "Tracer une coupe d'intensité (les extrémités se déplacent avec le gauche)"
 
-#: ui/app.c:781
+#: ui/app.c:782
 msgid "Mayús + arrastrar botón derecho"
 msgstr "Maj + glisser bouton droit"
 
-#: ui/app.c:781
+#: ui/app.c:782
 msgid "Gráfico 3D del rectángulo"
 msgstr "Graphique 3D du rectangle"
 
-#: ui/app.c:782
+#: ui/app.c:783
 msgid "Rueda sobre la lupa"
 msgstr "Molette sur la loupe"
 
-#: ui/app.c:782
+#: ui/app.c:783
 msgid "Más o menos píxeles en la lupa"
 msgstr "Plus ou moins de pixels dans la loupe"
 
-#: ui/app.c:783
+#: ui/app.c:784
 msgid "Ctrl+L / Ctrl+K"
 msgstr "Ctrl+L / Ctrl+K"
 
-#: ui/app.c:783
+#: ui/app.c:784
 msgid "Alinear / combinar imágenes"
 msgstr "Aligner / combiner des images"
 
-#: ui/app.c:784
+#: ui/app.c:785
 msgid "Calibración: bias, dark, flat y overscan"
 msgstr "Étalonnage : bias, dark, flat et overscan"
 
-#: ui/app.c:785
+#: ui/app.c:786
 msgid "Medir el seeing con todas las estrellas útiles"
 msgstr "Mesurer le seeing avec toutes les étoiles utiles"
 
-#: ui/app.c:786
+#: ui/app.c:787
 msgid "Curva de crecimiento y corrección de apertura"
 msgstr "Courbe de croissance et correction d'ouverture"
 
-#: ui/app.c:787
+#: ui/app.c:788
 msgid "Análisis de magnitud límite"
 msgstr "Analyse de magnitude limite"
 
-#: ui/app.c:788
+#: ui/app.c:789
 msgid "Resolver placa (agregar WCS)"
 msgstr "Résoudre la plaque (ajouter le WCS)"
 
-#: ui/app.c:789
+#: ui/app.c:790
 msgid "Arrastrar (izq.)"
 msgstr "Glisser (gauche)"
 
-#: ui/app.c:789
+#: ui/app.c:790
 msgid "Región con estadística; un clic la borra"
 msgstr "Région avec statistiques ; un clic l'efface"
 
-#: ui/app.c:790
+#: ui/app.c:791
 msgid "Arrastrar (medio)"
 msgstr "Glisser (milieu)"
 
-#: ui/app.c:790
+#: ui/app.c:791
 msgid "Mover la imagen"
 msgstr "Déplacer l'image"
 
-#: ui/app.c:791
+#: ui/app.c:792
 msgid "Serie de imágenes (cientos de cuadros)"
 msgstr "Série d'images (des centaines d'images)"
 
-#: ui/app.c:792
+#: ui/app.c:793
 msgid "Imagen a pantalla completa"
 msgstr "Image en plein écran"
 
-#: ui/app.c:793
+#: ui/app.c:794
 msgid "Visión nocturna"
 msgstr "Vision de nuit"
 
-#: ui/app.c:794
+#: ui/app.c:795
 msgid "Pantalla completa"
 msgstr "Plein écran"
 
-#: ui/app.c:795
+#: ui/app.c:796
 msgid "Mostrar u ocultar los paneles"
 msgstr "Afficher ou masquer les panneaux"
 
-#: ui/app.c:796
+#: ui/app.c:797
 msgid "Esta lista"
 msgstr "Cette liste"
 
-#: ui/app.c:797
+#: ui/app.c:798
 msgid "Doble clic en el título"
 msgstr "Double clic sur le titre"
 
-#: ui/app.c:797
+#: ui/app.c:798
 msgid "Enrollar la ventana"
 msgstr "Enrouler la fenêtre"
 
-#: ui/app.c:802
+#: ui/app.c:803
 msgid "Teclas — Photometria"
 msgstr "Touches — Photometria"
 
-#: ui/app.c:814
+#: ui/app.c:815
 msgid "Tecla"
 msgstr "Touche"
 
-#: ui/app.c:816
+#: ui/app.c:817
 msgid "Acción"
 msgstr "Action"
 
 #: ui/app.c:833
 msgid ""
-"Procesamiento y fotometría de imágenes astronómicas.\n"
+"Calibración, alineado, apilado y fotometría de imágenes FITS, curvas de luz y filtros digitales.\n"
+"\n"
 "El nombre recuerda la Photometria de J. H. Lambert (1760)."
 msgstr ""
-"Traitement et photométrie d'images astronomiques.\n"
+"Calibration, alignement, empilement et photométrie d'images FITS, courbes de lumière et filtres numériques.\n"
+"\n"
 "Le nom rappelle la Photometria de J. H. Lambert (1760)."
 
-#: ui/app.c:835
-msgid "© 2026 Sculptor Astro Soft"
-msgstr "© 2026 Sculptor Astro Soft"
-
-#: ui/app.c:836
-msgid "GNU General Public License, versión 3 o posterior."
-msgstr "Licence publique générale GNU, version 3 ou ultérieure."
-
-#: ui/app.c:860
+#: ui/app.c:857
 #, c-format
 msgid "Medición %d: centro %.2f, %.2f  flujo %.6g  SNR %.1f  m %.3f ± %.3f   (F: tabla de mediciones)"
 msgstr "Mesure %d : centre %.2f, %.2f  flux %.6g  SNR %.1f  m %.3f ± %.3f   (F : table des mesures)"
 
-#: ui/app.c:938
+#: ui/app.c:935
 #, c-format
 msgid "medición %d"
 msgstr "mesure %d"
 
-#: ui/app.c:947
+#: ui/app.c:944
 msgid "Para calibrar: medí una o más estrellas de magnitud conocida (clic sobre ellas) y escribí su magnitud de catálogo en la columna «Cat.» de la tabla (doble clic en la celda)."
 msgstr "Pour étalonner : mesurez une ou plusieurs étoiles de magnitude connue (clic dessus) et saisissez leur magnitude de catalogue dans la colonne « Cat. » de la table (double clic dans la cellule)."
 
-#: ui/app.c:968
+#: ui/app.c:965
 #, c-format
 msgid " ± %.3f (σ) · error de la media %.3f"
 msgstr " ± %.3f (σ) · erreur de la moyenne %.3f"
 
-#: ui/app.c:969
+#: ui/app.c:966
 #, c-format
 msgid ""
 "\n"
@@ -1372,16 +1401,16 @@ msgstr[1] ""
 "%d étoiles%s\n"
 "\n"
 
-#: ui/app.c:969
+#: ui/app.c:966
 msgid " (se descartaron las marcadas)"
 msgstr " (les marquées ont été écartées)"
 
-#: ui/app.c:971
+#: ui/app.c:968
 #, c-format
 msgid "%-14s  m_cat − m_inst = %7.3f  residuo %+6.3f%s\n"
 msgstr "%-14s  m_cat − m_inst = %7.3f  résidu %+6.3f%s\n"
 
-#: ui/app.c:972
+#: ui/app.c:969
 msgid ""
 "\n"
 "Atención: las mediciones son de filtros distintos."
@@ -1389,7 +1418,7 @@ msgstr ""
 "\n"
 "Attention : les mesures sont de filtres différents."
 
-#: ui/app.c:973
+#: ui/app.c:970
 msgid ""
 "\n"
 "Sin corrección por extinción ni color: vale para imágenes a masa de aire parecida y en el mismo filtro."
@@ -1397,642 +1426,642 @@ msgstr ""
 "\n"
 "Sans correction d'extinction ni de couleur : valable pour des images à masse d'air semblable et dans le même filtre."
 
-#: ui/app.c:975
+#: ui/app.c:972
 #, c-format
 msgid "Calibración del punto cero%s%s"
 msgstr "Étalonnage du point zéro%s%s"
 
-#: ui/app.c:975
+#: ui/app.c:972
 msgid " · filtro "
 msgstr " · filtre "
 
-#: ui/app.c:985
+#: ui/app.c:982
 msgid "Usar este ZP"
 msgstr "Utiliser ce ZP"
 
-#: ui/app.c:1001
+#: ui/app.c:998
 #, c-format
 msgid "Punto cero calibrado: %.3f (%d estrellas, filtro %s). Las magnitudes de la mirilla ya están calibradas."
 msgstr "Point zéro étalonné : %.3f (%d étoiles, filtre %s). Les magnitudes du réticule sont maintenant étalonnées."
 
-#: ui/app.c:1007
+#: ui/app.c:1004
 msgid "Exportar mediciones (CSV)"
 msgstr "Exporter les mesures (CSV)"
 
-#: ui/app.c:1015 ui/diffphot.c:1631 ui/diffphot.c:1693 ui/diffphot.c:1790
-#: ui/growth.c:156 ui/isophote.c:211 ui/limmag.c:323 ui/seeing.c:194
-#: ui/series.c:587 ui/stdcal.c:623
+#: ui/app.c:1012 ui/diffphot.c:1745 ui/diffphot.c:1807 ui/diffphot.c:1907
+#: ui/diffphot.c:2148 ui/growth.c:156 ui/isophote.c:211 ui/limmag.c:323
+#: ui/seeing.c:194 ui/series.c:587 ui/stdcal.c:623
 #, c-format
 msgid "No se pudo escribir «%s»."
 msgstr "Impossible d'écrire « %s »."
 
-#: ui/app.c:1035
+#: ui/app.c:1032
 #, c-format
 msgid "Mediciones exportadas: %s"
 msgstr "Mesures exportées : %s"
 
-#: ui/app.c:1055 ui/series.c:687 ui/stdcal.c:247
+#: ui/app.c:1052 ui/series.c:687 ui/stdcal.c:247
 msgid "Archivo"
 msgstr "Fichier"
 
-#: ui/app.c:1055 ui/mirilla.c:18
+#: ui/app.c:1052 ui/mirilla.c:18
 msgid "Flujo"
 msgstr "Flux"
 
-#: ui/app.c:1055
+#: ui/app.c:1052
 msgid "Mag"
 msgstr "Mag"
 
-#: ui/app.c:1055 ui/diffphot.c:2007 ui/mirilla.c:18 ui/mirilla.c:356
+#: ui/app.c:1052 ui/diffphot.c:2257 ui/mirilla.c:18 ui/mirilla.c:356
 #: ui/series.c:687
 msgid "Fondo"
 msgstr "Fond"
 
-#: ui/app.c:1055 ui/app.c:1070
+#: ui/app.c:1052 ui/app.c:1067
 msgid "Cat."
 msgstr "Cat."
 
-#: ui/app.c:1076
+#: ui/app.c:1073
 msgid "Cat.: magnitud de catálogo (doble clic para escribirla) · FWHM en ″ si hay escala, si no en píxeles"
 msgstr "Cat. : magnitude de catalogue (double clic pour la saisir) · FWHM en ″ s'il y a une échelle, sinon en pixels"
 
-#: ui/app.c:1090 ui/headedit.c:209
+#: ui/app.c:1087 ui/headedit.c:209
 msgid "Borrar"
 msgstr "Supprimer"
 
-#: ui/app.c:1091
+#: ui/app.c:1088
 msgid "Calibrar ZP"
 msgstr "Étalonner le ZP"
 
-#: ui/app.c:1092
+#: ui/app.c:1089
 msgid "Exportar las mediciones a CSV"
 msgstr "Exporter les mesures en CSV"
 
-#: ui/app.c:1093
+#: ui/app.c:1090
 msgid "Calcular el punto cero con las magnitudes de catálogo escritas en la columna Cat."
 msgstr "Calculer le point zéro avec les magnitudes de catalogue saisies dans la colonne Cat."
 
-#: ui/app.c:1125
+#: ui/app.c:1122
 msgid "Mediciones — Photometria"
 msgstr "Mesures — Photometria"
 
-#: ui/app.c:1163
+#: ui/app.c:1160
 msgid "El registro de hoy se guarda en este archivo"
 msgstr "Le journal du jour est enregistré dans ce fichier"
 
-#: ui/app.c:1247
+#: ui/app.c:1244
 msgid "Poné el cursor sobre la estrella o el objeto y apretá O (Mayús+O: isofotas en toda la imagen)."
 msgstr "Placez le curseur sur l'étoile ou l'objet et appuyez sur O (Maj+O : isophotes sur toute l'image)."
 
-#: ui/app.c:1314
+#: ui/app.c:1311
 msgid "Ctrl+O para abrir imágenes FITS o BMP, o arrastrarlas acá"
 msgstr "Ctrl+O pour ouvrir des images FITS ou BMP, ou glissez-les ici"
 
-#: ui/app.c:1350
+#: ui/app.c:1347
 msgid "Poné el cursor sobre una estrella y apretá P (o clic derecho → Perfil radial)."
 msgstr "Placez le curseur sur une étoile et appuyez sur P (ou clic droit → Profil radial)."
 
-#: ui/app.c:1378
+#: ui/app.c:1375
 msgid "Imagen a pantalla completa. F8 o Esc para volver."
 msgstr "Image en plein écran. F8 ou Échap pour revenir."
 
-#: ui/app.c:1385
+#: ui/app.c:1382
 msgid "_Archivo"
 msgstr "_Fichier"
 
-#: ui/app.c:1386
+#: ui/app.c:1383
 msgid "_Ver"
 msgstr "_Affichage"
 
-#: ui/app.c:1387
+#: ui/app.c:1384
 msgid "A_nalizar"
 msgstr "A_nalyser"
 
-#: ui/app.c:1388
+#: ui/app.c:1385
 msgid "Ve_ntana"
 msgstr "Fe_nêtre"
 
-#: ui/app.c:1389
+#: ui/app.c:1386
 msgid "_Procesar"
 msgstr "_Traitement"
 
-#: ui/app.c:1390
+#: ui/app.c:1387
 msgid "_Calibración"
 msgstr "É_talonnage"
 
-#: ui/app.c:1391
+#: ui/app.c:1388
 msgid "_Calibrar imágenes…"
 msgstr "_Étalonner des images…"
 
-#: ui/app.c:1391
+#: ui/app.c:1388
 msgid "Bias, dark, flat y overscan: masters y calibración de las Light (Ctrl+B)"
 msgstr "Bias, dark, flat et overscan : masters et étalonnage des Light (Ctrl+B)"
 
-#: ui/app.c:1392
+#: ui/app.c:1389
 msgid "_Tabla de mediciones"
 msgstr "_Table des mesures"
 
-#: ui/app.c:1392
+#: ui/app.c:1389
 msgid "Las mediciones fijadas con clic; calibrar ZP y exportar CSV (F)"
 msgstr "Les mesures fixées par clic ; étalonner le ZP et exporter en CSV (F)"
 
-#: ui/app.c:1393
+#: ui/app.c:1390
 msgid "_Filtros"
 msgstr "_Filtres"
 
-#: ui/app.c:1394
+#: ui/app.c:1391
 msgid "_Alinear imágenes…"
 msgstr "_Aligner des images…"
 
-#: ui/app.c:1394
+#: ui/app.c:1391
 msgid "Alinear por estrellas, por un punto marcado, siguiendo un objeto o por centro de brillo (Ctrl+L)"
 msgstr "Aligner par les étoiles, par un point marqué, en suivant un objet ou par le centre de lumière (Ctrl+L)"
 
-#: ui/app.c:1395
+#: ui/app.c:1392
 msgid "Medir _seeing…"
 msgstr "Mesurer le _seeing…"
 
-#: ui/app.c:1395
+#: ui/app.c:1392
 msgid "FWHM del perfil promedio de todas las estrellas útiles, en segundos de arco (Ctrl+G)"
 msgstr "FWHM du profil moyen de toutes les étoiles utiles, en secondes d'arc (Ctrl+G)"
 
-#: ui/app.c:1396
+#: ui/app.c:1393
 msgid "Curva de _crecimiento…"
 msgstr "Courbe de _croissance…"
 
-#: ui/app.c:1396
+#: ui/app.c:1393
 msgid "Flujo encerrado según el radio de apertura: pérdida, corrección de apertura y radio de SNR máxima (Ctrl+U)"
 msgstr "Flux contenu selon le rayon d'ouverture : perte, correction d'ouverture et rayon de SNR maximal (Ctrl+U)"
 
-#: ui/app.c:1397
+#: ui/app.c:1394
 msgid "Análisis de _magnitud límite…"
 msgstr "Analyse de _magnitude limite…"
 
-#: ui/app.c:1397
+#: ui/app.c:1394
 msgid "Cuentas de estrellas por magnitud, completitud, SNR y brillo del cielo, calibrado con estrellas del campo (Ctrl+M)"
 msgstr "Comptages d'étoiles par magnitude, complétude, SNR et brillance du ciel, étalonné avec les étoiles du champ (Ctrl+M)"
 
-#: ui/app.c:1398
+#: ui/app.c:1395
 msgid "_Fotometría diferencial…"
 msgstr "Photométrie _différentielle…"
 
-#: ui/app.c:1398
+#: ui/app.c:1395
 msgid "Curva de luz de variables sobre una serie: marcar las estrellas una vez, revisar cuadro a cuadro y medir todo sin cargar las imágenes (Ctrl+D)"
 msgstr "Courbe de lumière de variables sur une série : marquer les étoiles une fois, vérifier image par image et tout mesurer sans charger les images (Ctrl+D)"
 
-#: ui/app.c:1399
+#: ui/app.c:1396
 msgid "_Serie de imágenes…"
 msgstr "_Série d'images…"
 
-#: ui/app.c:1399
+#: ui/app.c:1396
 msgid "Cientos de cuadros sin cargarlos: alineado sin remuestrear, calidad, película y exclusión (Ctrl+R)"
 msgstr "Des centaines d'images sans les charger : alignement sans rééchantillonnage, qualité, film et exclusion (Ctrl+R)"
 
-#: ui/app.c:1400
+#: ui/app.c:1397
 msgid "_Combinar imágenes…"
 msgstr "_Combiner des images…"
 
-#: ui/app.c:1400
+#: ui/app.c:1397
 msgid "Media, mediana, suma o sigma-clip de imágenes alineadas (Ctrl+K)"
 msgstr "Moyenne, médiane, somme ou sigma-clip d'images alignées (Ctrl+K)"
 
-#: ui/app.c:1401
+#: ui/app.c:1398
 msgid "_Gaussiano (paso bajo)…"
 msgstr "_Gaussien (passe-bas)…"
 
-#: ui/app.c:1402
+#: ui/app.c:1399
 msgid "Media _móvil…"
 msgstr "Moyenne _mobile…"
 
-#: ui/app.c:1403
+#: ui/app.c:1400
 msgid "_Mediana…"
 msgstr "Mé_diane…"
 
-#: ui/app.c:1403
+#: ui/app.c:1400
 msgid "Quita píxeles calientes y rayos cósmicos"
 msgstr "Supprime les pixels chauds et les rayons cosmiques"
 
-#: ui/app.c:1404
+#: ui/app.c:1401
 msgid "Mín_imo (erosión)…"
 msgstr "Min_imum (érosion)…"
 
-#: ui/app.c:1405
+#: ui/app.c:1402
 msgid "Má_ximo (dilatación)…"
 msgstr "Ma_ximum (dilatation)…"
 
-#: ui/app.c:1406
+#: ui/app.c:1403
 msgid "_Paso alto…"
 msgstr "Passe-_haut…"
 
-#: ui/app.c:1406
+#: ui/app.c:1403
 msgid "Original menos gaussiano: quita gradientes y fondo"
 msgstr "Original moins gaussien : supprime les gradients et le fond"
 
-#: ui/app.c:1407
+#: ui/app.c:1404
 msgid "Máscara de _enfoque…"
 msgstr "Masque _flou…"
 
-#: ui/app.c:1408
+#: ui/app.c:1405
 msgid "_Laplaciano"
 msgstr "_Laplacien"
 
-#: ui/app.c:1409
+#: ui/app.c:1406
 msgid "_Sobel (bordes)"
 msgstr "_Sobel (contours)"
 
-#: ui/app.c:1410
+#: ui/app.c:1407
 msgid "_Kernel del usuario…"
 msgstr "_Noyau de l'utilisateur…"
 
-#: ui/app.c:1410
+#: ui/app.c:1407
 msgid "Convolución con una matriz escrita a mano"
 msgstr "Convolution avec une matrice saisie à la main"
 
-#: ui/app.c:1411
+#: ui/app.c:1408
 msgid "_Perfil radial en la mirilla"
 msgstr "_Profil radial dans le réticule"
 
-#: ui/app.c:1411
+#: ui/app.c:1408
 msgid "Perfil radial con ajuste de Moffat y gauss (P)"
 msgstr "Profil radial avec ajustement de Moffat et gauss (P)"
 
-#: ui/app.c:1412
+#: ui/app.c:1409
 msgid "_Calibrar el punto cero…"
 msgstr "_Étalonner le point zéro…"
 
-#: ui/app.c:1412
+#: ui/app.c:1409
 msgid "Magnitudes calibradas a partir de estrellas de catálogo"
 msgstr "Magnitudes étalonnées à partir d'étoiles de catalogue"
 
-#: ui/app.c:1413
+#: ui/app.c:1410
 msgid "_Telescopio, cámara y escala…"
 msgstr "_Télescope, caméra et échelle…"
 
-#: ui/app.c:1413
+#: ui/app.c:1410
 msgid "Focal, píxel o escala directa en ″/px; ganancia, ruido de lectura, saturación"
 msgstr "Focale, pixel ou échelle directe en ″/px ; gain, bruit de lecture, saturation"
 
-#: ui/app.c:1414
+#: ui/app.c:1411
 msgid "Ay_uda"
 msgstr "_Aide"
 
-#: ui/app.c:1415
+#: ui/app.c:1412
 msgid "_Abrir…"
 msgstr "_Ouvrir…"
 
-#: ui/app.c:1415
+#: ui/app.c:1412
 msgid "Abrir imágenes FITS o BMP (Ctrl+O)"
 msgstr "Ouvrir des images FITS ou BMP (Ctrl+O)"
 
-#: ui/app.c:1416
+#: ui/app.c:1413
 msgid "_Guardar como FITS…"
 msgstr "_Enregistrer en FITS…"
 
-#: ui/app.c:1416
+#: ui/app.c:1413
 msgid "Guardar la imagen activa como FITS (Ctrl+S)"
 msgstr "Enregistrer l'image active en FITS (Ctrl+S)"
 
-#: ui/app.c:1417
+#: ui/app.c:1414
 msgid "_Exportar imagen…"
 msgstr "_Exporter l'image…"
 
-#: ui/app.c:1417
+#: ui/app.c:1414
 msgid "Exportar a PNG, JPG o BMP tal como se ve (Ctrl+E)"
 msgstr "Exporter en PNG, JPG ou BMP tel qu'affiché (Ctrl+E)"
 
-#: ui/app.c:1418
+#: ui/app.c:1415
 msgid "_Cerrar ventana"
 msgstr "_Fermer la fenêtre"
 
-#: ui/app.c:1418
+#: ui/app.c:1415
 msgid "Cerrar la ventana activa (Ctrl+W)"
 msgstr "Fermer la fenêtre active (Ctrl+W)"
 
-#: ui/app.c:1419
+#: ui/app.c:1416
 msgid "_Salir"
 msgstr "_Quitter"
 
-#: ui/app.c:1420
+#: ui/app.c:1417
 msgid "_Acercar"
 msgstr "_Zoomer"
 
-#: ui/app.c:1420
+#: ui/app.c:1417
 msgid "Acercar (+)"
 msgstr "Zoomer (+)"
 
-#: ui/app.c:1421
+#: ui/app.c:1418
 msgid "A_lejar"
 msgstr "_Dézoomer"
 
-#: ui/app.c:1421
+#: ui/app.c:1418
 msgid "Alejar (−)"
 msgstr "Dézoomer (−)"
 
-#: ui/app.c:1422
+#: ui/app.c:1419
 msgid "Ajustar a la _ventana"
 msgstr "Ajuster à la _fenêtre"
 
-#: ui/app.c:1422
+#: ui/app.c:1419
 msgid "Ajustar a la ventana (0)"
 msgstr "Ajuster à la fenêtre (0)"
 
-#: ui/app.c:1423
+#: ui/app.c:1420
 msgid "Zoom _1:1"
 msgstr "Zoom _1:1"
 
-#: ui/app.c:1423
+#: ui/app.c:1420
 msgid "Zoom 1:1 (1)"
 msgstr "Zoom 1:1 (1)"
 
-#: ui/app.c:1424
+#: ui/app.c:1421
 msgid "_Histograma automático"
 msgstr "_Histogramme automatique"
 
-#: ui/app.c:1424
+#: ui/app.c:1421
 msgid "Histograma automático (H)"
 msgstr "Histogramme automatique (H)"
 
-#: ui/app.c:1425
+#: ui/app.c:1422
 msgid "_Medir en la mirilla"
 msgstr "_Mesurer dans le réticule"
 
-#: ui/app.c:1425
+#: ui/app.c:1422
 msgid "Fijar la medición donde está el cursor (M o clic)"
 msgstr "Fixer la mesure là où est le curseur (M ou clic)"
 
-#: ui/app.c:1426 ui/plots.c:576
+#: ui/app.c:1423 ui/plots.c:576
 msgid "_Estadística de la imagen"
 msgstr "_Statistiques de l'image"
 
-#: ui/app.c:1426
+#: ui/app.c:1423
 msgid "Estadística completa (S)"
 msgstr "Statistiques complètes (S)"
 
-#: ui/app.c:1427
+#: ui/app.c:1424
 msgid "_Cascada"
 msgstr "_Cascade"
 
-#: ui/app.c:1427
+#: ui/app.c:1424
 msgid "Ventanas en cascada (C)"
 msgstr "Fenêtres en cascade (C)"
 
-#: ui/app.c:1428
+#: ui/app.c:1425
 msgid "_Mosaico"
 msgstr "_Mosaïque"
 
-#: ui/app.c:1428
+#: ui/app.c:1425
 msgid "Ventanas en mosaico (T)"
 msgstr "Fenêtres en mosaïque (T)"
 
-#: ui/app.c:1429
+#: ui/app.c:1426
 msgid "Mosaico _horizontal"
 msgstr "Mosaïque _horizontale"
 
-#: ui/app.c:1429
+#: ui/app.c:1426
 msgid "Todas en una fila"
 msgstr "Toutes sur une ligne"
 
-#: ui/app.c:1430
+#: ui/app.c:1427
 msgid "Mosaico _vertical"
 msgstr "Mosaïque _verticale"
 
-#: ui/app.c:1430
+#: ui/app.c:1427
 msgid "Todas en una columna"
 msgstr "Toutes sur une colonne"
 
-#: ui/app.c:1431
+#: ui/app.c:1428
 msgid "Ma_ximizar o restaurar"
 msgstr "Ma_ximiser ou restaurer"
 
-#: ui/app.c:1431
+#: ui/app.c:1428
 msgid "Maximizar en la mesa (X)"
 msgstr "Maximiser sur le bureau (X)"
 
-#: ui/app.c:1432
+#: ui/app.c:1429
 msgid "_Siguiente"
 msgstr "_Suivante"
 
-#: ui/app.c:1432
+#: ui/app.c:1429
 msgid "Ventana siguiente: blink a mano (Espacio o Tab)"
 msgstr "Fenêtre suivante : blink manuel (Espace ou Tab)"
 
-#: ui/app.c:1433
+#: ui/app.c:1430
 msgid "_Velocidad del blink"
 msgstr "_Vitesse du blink"
 
-#: ui/app.c:1434
+#: ui/app.c:1431
 msgid "_Intervalo del blink…"
 msgstr "_Intervalle du blink…"
 
-#: ui/app.c:1434
+#: ui/app.c:1431
 msgid "Cada cuánto cambia la imagen a 1× (por defecto 500 ms)"
 msgstr "Fréquence de changement d’image à 1× (500 ms par défaut)"
 
-#: ui/app.c:1435
+#: ui/app.c:1432
 msgid "_Anterior"
 msgstr "_Précédente"
 
-#: ui/app.c:1435
+#: ui/app.c:1432
 msgid "Ventana anterior (Mayús+Tab)"
 msgstr "Fenêtre précédente (Maj+Tab)"
 
-#: ui/app.c:1436
+#: ui/app.c:1433
 msgid "_Teclas"
 msgstr "_Touches"
 
-#: ui/app.c:1436
+#: ui/app.c:1433
 msgid "Lista de teclas (F1)"
 msgstr "Liste des touches (F1)"
 
-#: ui/app.c:1437
+#: ui/app.c:1434
 msgid "_Referencias y métodos"
 msgstr "_Références et méthodes"
 
-#: ui/app.c:1437
+#: ui/app.c:1434
 msgid "Libros, artículos y nombres de los métodos de cada operación"
 msgstr "Livres, articles et noms des méthodes de chaque opération"
 
-#: ui/app.c:1438
+#: ui/app.c:1435
 msgid "_Isofotas sobre la imagen…"
 msgstr "_Isophotes sur l'image…"
 
-#: ui/app.c:1438
+#: ui/app.c:1435
 msgid "Curvas de nivel en toda la imagen activa (Mayús+O)"
 msgstr "Courbes de niveau sur toute l'image active (Maj+O)"
 
-#: ui/app.c:1439
+#: ui/app.c:1436
 msgid "Isofotas en _bandas…"
 msgstr "Isophotes en _bandes…"
 
-#: ui/app.c:1439
+#: ui/app.c:1436
 msgid "Imagen en escalones de brillo (niveles logarítmicos o lineales)"
 msgstr "Image en paliers de luminosité (niveaux logarithmiques ou linéaires)"
 
-#: ui/app.c:1440
+#: ui/app.c:1437
 msgid "_Larson-Sekanina (gradiente rotacional)…"
 msgstr "_Larson-Sekanina (gradient rotationnel)…"
 
-#: ui/app.c:1440
+#: ui/app.c:1437
 msgid "Chorros y estructura de cometas alrededor del núcleo"
 msgstr "Jets et structure des comètes autour du noyau"
 
-#: ui/app.c:1441
+#: ui/app.c:1438
 msgid "Normalización 1/_ρ…"
 msgstr "Normalisation 1/_ρ…"
 
-#: ui/app.c:1441
+#: ui/app.c:1438
 msgid "Multiplica por la distancia al núcleo (comas)"
 msgstr "Multiplie par la distance au noyau (chevelures)"
 
-#: ui/app.c:1442
+#: ui/app.c:1439
 msgid "División por el perfil _azimutal…"
 msgstr "Division par le profil _azimutal…"
 
-#: ui/app.c:1442
+#: ui/app.c:1439
 msgid "Asimetrías de una coma respecto de su promedio por anillos"
 msgstr "Asymétries d'une chevelure par rapport à sa moyenne par anneaux"
 
-#: ui/app.c:1443
+#: ui/app.c:1440
 msgid "_Deconvolución Richardson-Lucy…"
 msgstr "_Déconvolution Richardson-Lucy…"
 
-#: ui/app.c:1443
+#: ui/app.c:1440
 msgid "Recuperar resolución con una PSF conocida (no para medir)"
 msgstr "Récupérer de la résolution avec une PSF connue (pas pour mesurer)"
 
-#: ui/app.c:1444
+#: ui/app.c:1441
 msgid "Resolver _placa (WCS)…"
 msgstr "Résoudre la _plaque (WCS)…"
 
-#: ui/app.c:1444
+#: ui/app.c:1441
 msgid "Astrometría de la imagen con Gaia DR3 (reducción de Astrographia): agrega el WCS a la cabecera (Ctrl+P)"
 msgstr "Astrométrie de l'image avec Gaia DR3 (réduction d'Astrographia) : ajoute le WCS à l'en-tête (Ctrl+P)"
 
-#: ui/app.c:1445
+#: ui/app.c:1442
 msgid "Calibración fotométrica _estándar…"
 msgstr "Étalonnage photométrique _standard…"
 
-#: ui/app.c:1445
+#: ui/app.c:1442
 msgid "Coeficientes de extinción, transformación y puntos cero con estándares: un campo a varias alturas o varios campos"
 msgstr "Coefficients d'extinction, de transformation et points zéro avec des standards : un champ à plusieurs hauteurs ou plusieurs champs"
 
-#: ui/app.c:1446
+#: ui/app.c:1443
 msgid "_Idioma…"
 msgstr "_Langue…"
 
-#: ui/app.c:1446
+#: ui/app.c:1443
 msgid "El idioma de las aplicaciones de Sculptor Astro Soft"
 msgstr "La langue des applications de Sculptor Astro Soft"
 
-#: ui/app.c:1447
+#: ui/app.c:1444
 msgid "_Acerca de Photometria"
 msgstr "À _propos de Photometria"
 
-#: ui/app.c:1451
+#: ui/app.c:1448
 msgid "Visión _nocturna"
 msgstr "Vision de _nuit"
 
-#: ui/app.c:1451
+#: ui/app.c:1448
 msgid "Rojo sobre negro en toda la aplicación (N o F12)"
 msgstr "Rouge sur noir dans toute l'application (N ou F12)"
 
-#: ui/app.c:1452
+#: ui/app.c:1449
 msgid "Tema _clásico Unix"
 msgstr "Thème Unix _classique"
 
-#: ui/app.c:1452
+#: ui/app.c:1449
 msgid "Aspecto gris tipo Motif / Window Maker"
 msgstr "Aspect gris type Motif / Window Maker"
 
-#: ui/app.c:1453
+#: ui/app.c:1450
 msgid "_Pantalla completa"
 msgstr "_Plein écran"
 
-#: ui/app.c:1454
+#: ui/app.c:1451
 msgid "_Paneles laterales"
 msgstr "_Panneaux latéraux"
 
-#: ui/app.c:1455
+#: ui/app.c:1452
 msgid "_Imagen a pantalla completa"
 msgstr "_Image en plein écran"
 
-#: ui/app.c:1455
+#: ui/app.c:1452
 msgid "Solo la imagen activa, ocupando toda la pantalla (F8; Esc para volver)"
 msgstr "Seulement l'image active, sur tout l'écran (F8 ; Échap pour revenir)"
 
-#: ui/app.c:1456
+#: ui/app.c:1453
 msgid "_Blink"
 msgstr "_Blink"
 
-#: ui/app.c:1456
+#: ui/app.c:1453
 msgid "Recorrer las imágenes a la vista, todas en el mismo lugar (B; Esc para parar)"
 msgstr "Parcourir les images visibles, toutes au même endroit (B ; Échap pour arrêter)"
 
-#: ui/app.c:1457
+#: ui/app.c:1454
 msgid "_Enlazar vistas"
 msgstr "_Lier les vues"
 
-#: ui/app.c:1457
+#: ui/app.c:1454
 msgid "Zoom y desplazamiento comunes a todas las ventanas (L)"
 msgstr "Zoom et défilement communs à toutes les fenêtres (L)"
 
-#: ui/app.c:1461
+#: ui/app.c:1458
 msgid "_1× (normal)"
 msgstr "_1× (normal)"
 
-#: ui/app.c:1461
+#: ui/app.c:1458
 msgid "Una imagen por intervalo"
 msgstr "Une image par intervalle"
 
-#: ui/app.c:1561
+#: ui/app.c:1558
 msgid "Nocturna"
 msgstr "Nuit"
 
-#: ui/app.c:1562
+#: ui/app.c:1559
 msgid "Enlazar"
 msgstr "Lier"
 
-#: ui/app.c:1563
+#: ui/app.c:1560
 msgid "Guardar"
 msgstr "Enregistrer"
 
-#: ui/app.c:1564
+#: ui/app.c:1561
 msgid "Exportar"
 msgstr "Exporter"
 
-#: ui/app.c:1565
+#: ui/app.c:1562
 msgid "Abrir"
 msgstr "Ouvrir"
 
-#: ui/app.c:1566 ui/diffphot.c:2027 ui/period.c:559
+#: ui/app.c:1563 ui/diffphot.c:2277 ui/period.c:559
 msgid "Ajustar"
 msgstr "Ajuster"
 
-#: ui/app.c:1602 ui/calibui.c:506 ui/process.c:311 ui/seeing.c:228
+#: ui/app.c:1599 ui/calibui.c:506 ui/process.c:311 ui/seeing.c:228
 msgid "Imagen"
 msgstr "Image"
 
-#: ui/app.c:1608
+#: ui/app.c:1605
 msgid "Info"
 msgstr "Info"
 
-#: ui/app.c:1619
+#: ui/app.c:1616
 msgid "Sesión"
 msgstr "Séance"
 
-#: ui/app.c:1636
+#: ui/app.c:1633
 msgid "Mirilla"
 msgstr "Réticule"
 
-#: ui/app.c:1637
+#: ui/app.c:1634
 msgid "Histograma"
 msgstr "Histogramme"
 
-#: ui/app.c:1639
+#: ui/app.c:1636
 msgid "Cabecera"
 msgstr "En-tête"
 
-#: ui/app.c:1640
+#: ui/app.c:1637
 msgid "Registro"
 msgstr "Journal"
 
@@ -2054,7 +2083,7 @@ msgstr "Blink %d× : %u images, une toutes les %.2f s (B ou Échap pour arrêter
 msgid "Velocidad del blink: %d× (una imagen cada %.2f s)"
 msgstr "Vitesse du blink : %d× (une image toutes les %.2f s)"
 
-#: ui/blink.c:189 ui/diffphot.c:2251
+#: ui/blink.c:189 ui/diffphot.c:2505
 msgid "Velocidad del blink (1× = el intervalo de Ventana → Intervalo del blink)"
 msgstr "Vitesse du blink (1× = l’intervalle de Fenêtre → Intervalle du blink)"
 
@@ -2182,7 +2211,7 @@ msgstr " (voir les messages)"
 msgid "Exp."
 msgstr "Pose"
 
-#: ui/calibui.c:506 ui/diffphot.c:1652 ui/series.c:687
+#: ui/calibui.c:506 ui/diffphot.c:1766 ui/series.c:687
 msgid "Filtro"
 msgstr "Filtre"
 
@@ -2198,7 +2227,7 @@ msgstr "Ajouter des fichiers…"
 msgid "De la sesión"
 msgstr "De la séance"
 
-#: ui/calibui.c:525 ui/diffphot.c:2302 ui/isophote.c:294 ui/series.c:659
+#: ui/calibui.c:525 ui/diffphot.c:2556 ui/isophote.c:294 ui/series.c:659
 #: ui/stdcal.c:235
 msgid "Quitar"
 msgstr "Retirer"
@@ -2530,49 +2559,49 @@ msgstr "photometria : preset ou courbe inconnus\n"
 msgid "Photometria %s\n"
 msgstr "Photometria %s\n"
 
-#: ui/config.c:90
+#: ui/config.c:97
 msgid " Photometria: configuración (se puede editar a mano)"
 msgstr " Photometria : configuration (modifiable à la main)"
 
-#: ui/config.c:116
+#: ui/config.c:127
 #, c-format
 msgid "No se pudo guardar la configuración en %s"
 msgstr "Impossible d'enregistrer la configuration dans %s"
 
-#: ui/config.c:141 ui/config.c:144
+#: ui/config.c:152 ui/config.c:155
 msgid "WCS de la cabecera"
 msgstr "WCS de l'en-tête"
 
-#: ui/config.c:148
+#: ui/config.c:159
 msgid "FOCALLEN y XPIXSZ de la cabecera"
 msgstr "FOCALLEN et XPIXSZ de l'en-tête"
 
-#: ui/config.c:152
+#: ui/config.c:163
 msgid "PIXSCALE de la cabecera"
 msgstr "PIXSCALE de l'en-tête"
 
-#: ui/config.c:153
+#: ui/config.c:164
 msgid "SECPIX de la cabecera"
 msgstr "SECPIX de l'en-tête"
 
-#: ui/config.c:156
+#: ui/config.c:167
 msgid "escala escrita a mano"
 msgstr "échelle saisie à la main"
 
-#: ui/config.c:162
+#: ui/config.c:173
 msgid "focal y píxel de la configuración"
 msgstr "focale et pixel de la configuration"
 
-#: ui/config.c:228
+#: ui/config.c:239
 msgid "Completá focal y tamaño de píxel, o escribí la escala directamente."
 msgstr "Indiquez la focale et la taille du pixel, ou saisissez l'échelle directement."
 
-#: ui/config.c:230
+#: ui/config.c:241
 #, c-format
 msgid "Escala: %.3f ″/px (escrita a mano)"
 msgstr "Échelle : %.3f ″/px (saisie à la main)"
 
-#: ui/config.c:231 ui/config.c:239
+#: ui/config.c:242 ui/config.c:250
 #, c-format
 msgid ""
 "\n"
@@ -2581,93 +2610,93 @@ msgstr ""
 "\n"
 "%.1f pixels par disque de Rayleigh"
 
-#: ui/config.c:234
+#: ui/config.c:245
 #, c-format
 msgid "Escala: %.3f ″/px"
 msgstr "Échelle : %.3f ″/px"
 
-#: ui/config.c:237
+#: ui/config.c:248
 #, c-format
 msgid "  ·  f/%.1f  ·  Dawes %.2f″, Rayleigh %.2f″"
 msgstr "  ·  f/%.1f  ·  Dawes %.2f″, Rayleigh %.2f″"
 
-#: ui/config.c:248
+#: ui/config.c:259
 msgid "Telescopio, cámara y escala"
 msgstr "Télescope, caméra et échelle"
 
-#: ui/config.c:255
+#: ui/config.c:266
 msgid "Telescopio"
 msgstr "Télescope"
 
-#: ui/config.c:258
+#: ui/config.c:269
 msgid "Distancia focal"
 msgstr "Focale"
 
-#: ui/config.c:258
+#: ui/config.c:269
 msgid "Focal efectiva (con barlow o reductor)"
 msgstr "Focale effective (avec barlow ou réducteur)"
 
-#: ui/config.c:259
+#: ui/config.c:270
 msgid "Abertura"
 msgstr "Ouverture"
 
-#: ui/config.c:259
+#: ui/config.c:270
 msgid "Diámetro del objetivo (para f/ y resolución)"
 msgstr "Diamètre de l'objectif (pour f/ et la résolution)"
 
-#: ui/config.c:263
+#: ui/config.c:274
 msgid "Cámara"
 msgstr "Caméra"
 
-#: ui/config.c:266
+#: ui/config.c:277
 msgid "Tamaño de píxel"
 msgstr "Taille du pixel"
 
-#: ui/config.c:266
+#: ui/config.c:277
 msgid "Sin binning"
 msgstr "Sans binning"
 
-#: ui/config.c:267
+#: ui/config.c:278
 msgid "Binning"
 msgstr "Binning"
 
-#: ui/config.c:267
+#: ui/config.c:278
 msgid "Se usa XBINNING de la cabecera si está"
 msgstr "On utilise XBINNING de l'en-tête s'il existe"
 
-#: ui/config.c:268
+#: ui/config.c:279
 msgid "Ganancia"
 msgstr "Gain"
 
-#: ui/config.c:268
+#: ui/config.c:279
 msgid "0 = desconocida (se usa la de la cabecera o el modelo empírico)"
 msgstr "0 = inconnu (on utilise celui de l'en-tête ou le modèle empirique)"
 
-#: ui/config.c:269
+#: ui/config.c:280
 msgid "Ruido de lectura"
 msgstr "Bruit de lecture"
 
-#: ui/config.c:270 ui/diffphot.c:2329 ui/mirilla.c:18
+#: ui/config.c:281 ui/diffphot.c:2583 ui/mirilla.c:18
 msgid "Saturación"
 msgstr "Saturation"
 
-#: ui/config.c:270
+#: ui/config.c:281
 msgid "0 = sin control de saturación"
 msgstr "0 = sans contrôle de saturation"
 
-#: ui/config.c:274
+#: ui/config.c:285
 msgid "Escala de placa"
 msgstr "Échelle de plaque"
 
-#: ui/config.c:278
+#: ui/config.c:289
 msgid "Escala directa"
 msgstr "Échelle directe"
 
-#: ui/config.c:279
+#: ui/config.c:290
 msgid "0 = calcularla con la focal y el píxel. Útil si la medís con una astrometría o con una estrella doble conocida"
 msgstr "0 = la calculer avec la focale et le pixel. Utile si vous la mesurez par astrométrie ou avec une étoile double connue"
 
-#: ui/config.c:282
+#: ui/config.c:293
 msgid ""
 "<small>Orden en que se busca la escala de cada imagen:\n"
 "1. WCS de la cabecera (CD o CDELT, de una astrometría)\n"
@@ -2683,947 +2712,1105 @@ msgstr ""
 "4. Focale × pixel × binning d'ici\n"
 "(1 et 2 seulement avec « utiliser les valeurs de l'en-tête » coché)</small>"
 
-#: ui/config.c:293
+#: ui/config.c:304
 msgid "Usar los valores de la cabecera FITS cuando estén (FOCALLEN, XPIXSZ, EGAIN, RDNOISE, SATURATE)"
 msgstr "Utiliser les valeurs de l'en-tête FITS quand elles existent (FOCALLEN, XPIXSZ, EGAIN, RDNOISE, SATURATE)"
 
-#: ui/diffphot.c:83
+#: ui/diffphot.c:85
 msgid "Variable"
 msgstr "Variable"
 
 #
-#: ui/diffphot.c:83
+#: ui/diffphot.c:85
 msgid "Comparación"
 msgstr "Comparaison"
 
-#: ui/diffphot.c:83 ui/diffphot.c:2007
+#: ui/diffphot.c:85 ui/diffphot.c:2257
 msgid "Chequeo"
 msgstr "Contrôle"
 
 #
-#: ui/diffphot.c:89
+#: ui/diffphot.c:91
 msgid "perdida "
 msgstr "perdue "
 
 #
-#: ui/diffphot.c:90
+#: ui/diffphot.c:92
 msgid "saturada "
 msgstr "saturée "
 
 #
-#: ui/diffphot.c:91
+#: ui/diffphot.c:93
 msgid "borde "
 msgstr "bord "
 
 #
-#: ui/diffphot.c:92
+#: ui/diffphot.c:94
 msgid "a mano "
 msgstr "manuelle "
 
-#: ui/diffphot.c:151
+#: ui/diffphot.c:95
+msgid "mezclada "
+msgstr "mélangée "
+
+#: ui/diffphot.c:154
 msgid "Cambiaron las aperturas: las mediciones se borraron; medí de nuevo."
 msgstr "Les ouvertures ont changé : les mesures ont été effacées ; mesurez à nouveau."
 
-#: ui/diffphot.c:280
+#: ui/diffphot.c:283
 msgid "Agregá las imágenes con «Imágenes…» y alinealas con «Alinear»."
 msgstr "Ajoutez les images avec « Images… » et alignez-les avec « Aligner »."
 
 #
-#: ui/diffphot.c:357
+#: ui/diffphot.c:386
 msgid "   · referencia"
 msgstr "   · référence"
 
-#: ui/diffphot.c:357
+#: ui/diffphot.c:386
 msgid "   · EXCLUIDO"
 msgstr "   · EXCLUE"
 
-#: ui/diffphot.c:371
+#: ui/diffphot.c:400
 msgid "sin alinear: usá «Alinear»"
 msgstr "non alignée : utilisez « Aligner »"
 
 #
-#: ui/diffphot.c:389
+#: ui/diffphot.c:418
 msgid "referencia"
 msgstr "référence"
 
 #
-#: ui/diffphot.c:389
+#: ui/diffphot.c:418
 msgid "alineado"
 msgstr "alignée"
 
 #
-#: ui/diffphot.c:389
+#: ui/diffphot.c:418
 msgid "falla"
 msgstr "échec"
 
-#: ui/diffphot.c:389
+#: ui/diffphot.c:418
 msgid "pendiente"
 msgstr "en attente"
 
-#: ui/diffphot.c:480
+#
+#: ui/diffphot.c:486
+msgid "Móvil"
+msgstr "Mobile"
+
+#: ui/diffphot.c:486
+msgid "Móvil (falta 2.º punto)"
+msgstr "Mobile (2ᵉ point manquant)"
+
+#: ui/diffphot.c:509
 #, c-format
 msgid "%d cuadros · %d alineados · %d excluidos · %d medidos   |   %d variables, %d comparaciones, %d chequeo%s"
 msgstr "%d images · %d alignées · %d exclues · %d mesurées   |   %d variables, %d comparaisons, %d contrôle%s"
 
-#: ui/diffphot.c:481
+#: ui/diffphot.c:510
 msgid "   — marcá al menos una comparación"
 msgstr "   — marquez au moins une comparaison"
 
-#: ui/diffphot.c:601
+#: ui/diffphot.c:676
 msgid "esta serie"
 msgstr "cette série"
 
-#: ui/diffphot.c:660
+#: ui/diffphot.c:735
 #, c-format
 msgid "%s (esta serie)"
 msgstr "%s (cette série)"
 
-#: ui/diffphot.c:706
+#: ui/diffphot.c:782
 msgid "fase"
 msgstr "phase"
 
+#: ui/diffphot.c:783 ui/diffphot.c:785
+msgid "JD − tiempo de luz"
+msgstr "JD − temps de lumière"
+
 #
-#: ui/diffphot.c:708
+#: ui/diffphot.c:784
 msgid "cuadro"
 msgstr "image"
 
-#: ui/diffphot.c:711 ui/seeing.c:177 ui/series.c:124
+#: ui/diffphot.c:787 ui/seeing.c:177 ui/series.c:124
 msgid "hora UT (h)"
 msgstr "heure TU (h)"
 
-#: ui/diffphot.c:777
+#: ui/diffphot.c:853
 #, c-format
 msgid "%s con avisos"
 msgstr "%s avec avertissements"
 
-#: ui/diffphot.c:795
+#: ui/diffphot.c:871
 #, c-format
 msgid "%s: %d puntos · %.2f h · amplitud (2–98 %%) %.3f mag · error típico %.4f"
 msgstr "%s : %d points · %.2f h · amplitude (2–98 %%) %.3f mag · erreur typique %.4f"
 
 #
-#: ui/diffphot.c:801
+#: ui/diffphot.c:877
 msgid "magnitud (catálogo)"
 msgstr "magnitude (catalogue)"
 
-#: ui/diffphot.c:801
+#: ui/diffphot.c:877
 msgid "Δm respecto del ensamble"
 msgstr "Δm par rapport à l’ensemble"
 
-#: ui/diffphot.c:803
+#: ui/diffphot.c:878
+msgid ", reducida"
+msgstr ", réduite"
+
+#: ui/diffphot.c:880
 msgid "Curva de luz"
 msgstr "Courbe de lumière"
 
-#: ui/diffphot.c:831
+#: ui/diffphot.c:908
 #, c-format
 msgid "%d noches · %d puntos · %.2f d%s"
 msgstr "%d nuits · %d points · %.2f j%s"
 
-#: ui/diffphot.c:832
+#: ui/diffphot.c:909
 msgid " · ceros ajustados"
 msgstr " · zéros ajustés"
 
-#: ui/diffphot.c:832
+#: ui/diffphot.c:909
 msgid " · ceros en 0 (falta un período)"
 msgstr " · zéros à 0 (pas encore de période)"
 
-#: ui/diffphot.c:882
+#: ui/diffphot.c:959
 #, c-format
 msgid "Fourier %d · A %.3f"
 msgstr "Fourier %d · A %.3f"
 
-#: ui/diffphot.c:886
+#: ui/diffphot.c:963
 #, c-format
 msgid " · P %.6f d · rms del ajuste %.4f"
 msgstr " · P %.6f j · rms de l’ajustement %.4f"
 
-#: ui/diffphot.c:891
+#: ui/diffphot.c:968
 #, c-format
 msgid "Curva de luz en fase, P = %.6f d"
 msgstr "Courbe de lumière en phase, P = %.6f j"
 
-#: ui/diffphot.c:951
+#: ui/diffphot.c:1028
 msgid "chequeo − mediana"
 msgstr "contrôle − médiane"
 
-#: ui/diffphot.c:951
+#: ui/diffphot.c:1028
 msgid "comparaciones contra las demás"
 msgstr "comparaisons contre les autres"
 
 #
-#: ui/diffphot.c:952
+#: ui/diffphot.c:1029
 msgid "no hay estrella de chequeo (K)"
 msgstr "pas d’étoile de contrôle (K)"
 
 #
-#: ui/diffphot.c:952
+#: ui/diffphot.c:1029
 msgid "hacen falta dos comparaciones o más"
 msgstr "il faut au moins deux comparaisons"
 
-#: ui/diffphot.c:958
+#: ui/diffphot.c:1035
 #, c-format
 msgid "   · la más dispersa: %s"
 msgstr "   · la plus dispersée : %s"
 
 #
-#: ui/diffphot.c:987
+#: ui/diffphot.c:1064
 msgid "residuos del ajuste de Fourier"
 msgstr "résidus de l’ajustement de Fourier"
 
-#: ui/diffphot.c:988
+#: ui/diffphot.c:1065
 msgid "poné un período (o usá el periodograma) y un orden de Fourier mayor que 0"
 msgstr "indiquez une période (ou utilisez le périodogramme) et un ordre de Fourier supérieur à 0"
 
-#: ui/diffphot.c:998 ui/series.c:118 ui/stdcal.c:519 ui/stdcal.c:799
+#: ui/diffphot.c:1075 ui/series.c:118 ui/stdcal.c:519 ui/stdcal.c:799
 msgid "masa de aire"
 msgstr "masse d'air"
 
-#: ui/diffphot.c:998 ui/filters2.c:240 ui/seeing.c:177 ui/series.c:120
+#: ui/diffphot.c:1075 ui/filters2.c:240 ui/seeing.c:177 ui/series.c:120
 msgid "FWHM (px)"
 msgstr "FWHM (px)"
 
-#: ui/diffphot.c:998 ui/series.c:118
+#: ui/diffphot.c:1075 ui/series.c:118
 msgid "fondo (ADU)"
 msgstr "fond (ADU)"
 
-#: ui/diffphot.c:998 ui/series.c:118
+#: ui/diffphot.c:1075 ui/series.c:118
 msgid "transparencia relativa"
 msgstr "transparence relative"
 
-#: ui/diffphot.c:1001
+#: ui/diffphot.c:1078
 msgid "sin masa de aire: poné el sitio en la ventana principal"
 msgstr "pas de masse d’air : indiquez le site dans la fenêtre principale"
 
-#: ui/diffphot.c:1001
+#: ui/diffphot.c:1078
 msgid "sin datos: alineá la serie"
 msgstr "pas de données : alignez la série"
 
-#: ui/diffphot.c:1007
+#: ui/diffphot.c:1084
 msgid "Δm, desplazadas"
 msgstr "Δm, décalées"
 
-#: ui/diffphot.c:1010 ui/period.c:144
+#: ui/diffphot.c:1087 ui/period.c:144
 msgid "Δm"
 msgstr "Δm"
 
-#: ui/diffphot.c:1020
+#: ui/diffphot.c:1097
 msgid "Todavía no hay mediciones: marcá las estrellas y «Medir todo»."
 msgstr "Pas encore de mesures : marquez les étoiles et « Tout mesurer »."
 
-#: ui/diffphot.c:1127
+#: ui/diffphot.c:1204
 msgid "— (poné el sitio)"
 msgstr "— (indiquez le site)"
 
-#: ui/diffphot.c:1128
+#: ui/diffphot.c:1205
 #, c-format
 msgid "FWHM %.2f px · fondo %.0f · X %s%s"
 msgstr "FWHM %.2f px · fond %.0f · X %s%s"
 
 #
-#: ui/diffphot.c:1128
+#: ui/diffphot.c:1205
 msgid " · no se pudo leer"
 msgstr " · illisible"
 
-#: ui/diffphot.c:1260
+#: ui/diffphot.c:1337
 msgid "Este cuadro no está alineado: alineá la serie primero."
 msgstr "Cette image n’est pas alignée : alignez d’abord la série."
 
-#: ui/diffphot.c:1268
+#: ui/diffphot.c:1345
 msgid "Elegí en la lista la estrella a corregir."
 msgstr "Choisissez dans la liste l’étoile à corriger."
 
-#: ui/diffphot.c:1274
+#: ui/diffphot.c:1351
 #, c-format
 msgid "%s puesta a mano en este cuadro (%.1f, %.1f)."
 msgstr "%s placée à la main sur cette image (%.1f, %.1f)."
 
-#: ui/diffphot.c:1280
-msgid "No hay una estrella ahí (o está saturada sin pico claro)."
-msgstr "Pas d’étoile ici (ou saturée sans pic net)."
+#: ui/diffphot.c:1367
+#, c-format
+msgid "%s: %.2f px/h. Recorré los cuadros para ver si lo sigue; si se desvía, marcá el segundo punto de nuevo (Quitar y volver a marcar) o corregilo a mano en ese cuadro."
+msgstr "%s : %.2f px/h. Parcourez les images pour vérifier qu’il est suivi ; s’il dévie, marquez à nouveau le second point (Retirer et remarquer) ou corrigez-le à la main sur cette image."
 
-#: ui/diffphot.c:1284
+#
+#: ui/diffphot.c:1375
+msgid "No hay un objeto ahí (o está saturado sin pico claro)."
+msgstr "Pas d’objet ici (ou saturé sans pic net)."
+
+#: ui/diffphot.c:1379 ui/diffphot.c:1391
 #, c-format
 msgid "Se pueden marcar hasta %d estrellas."
 msgstr "On peut marquer jusqu’à %d étoiles."
 
+#: ui/diffphot.c:1381
+#, c-format
+msgid "%s marcado. Ahora andá a otro cuadro lejano (End: el último) y hacé clic sobre el mismo objeto."
+msgstr "%s marqué. Allez maintenant à une image éloignée (Fin : la dernière) et cliquez sur le même objet."
+
+#: ui/diffphot.c:1387
+msgid "No hay una estrella ahí (o está saturada sin pico claro)."
+msgstr "Pas d’étoile ici (ou saturée sans pic net)."
+
 #
-#: ui/diffphot.c:1460
+#: ui/diffphot.c:1568
 msgid "Alineando"
 msgstr "Alignement"
 
-#: ui/diffphot.c:1474
+#: ui/diffphot.c:1582
 #, c-format
 msgid "Alineados %d de %d cuadros en %.0f s%s%s"
 msgstr "%d images sur %d alignées en %.0f s%s%s"
 
-#: ui/diffphot.c:1489
+#: ui/diffphot.c:1597
 msgid "Marcá con clics al menos una variable (V) y una comparación (C) sobre la imagen. Conviene agregar una estrella de chequeo (K)."
 msgstr "Cliquez sur l’image pour marquer au moins une variable (V) et une comparaison (C). Il est conseillé d’ajouter une étoile de contrôle (K)."
 
-#: ui/diffphot.c:1502
+#: ui/diffphot.c:1603
+#, c-format
+msgid "%s tiene un solo punto: andá a otro cuadro lejano (End: el último) y, con «Móvil (A)», hacé clic sobre el mismo objeto."
+msgstr "%s n’a qu’un point : allez à une image éloignée (Fin : la dernière) et, avec « Mobile (A) », cliquez sur le même objet."
+
+#: ui/diffphot.c:1616
 msgid "Midiendo"
 msgstr "Mesure"
 
 #
-#: ui/diffphot.c:1519
+#: ui/diffphot.c:1633
 msgid "Medición cancelada."
 msgstr "Mesure annulée."
 
-#: ui/diffphot.c:1520
+#: ui/diffphot.c:1634
 #, c-format
 msgid "Medidos %d cuadros en %.0f s%s%s"
 msgstr "%d images mesurées en %.0f s%s%s"
 
-#: ui/diffphot.c:1521
+#: ui/diffphot.c:1635
 msgid " · revisá los cuadros en naranja (estrellas perdidas, saturadas o en el borde)"
 msgstr " · vérifiez les images en orange (étoiles perdues, saturées ou au bord)"
 
-#: ui/diffphot.c:1545
+#: ui/diffphot.c:1659
 #, c-format
 msgid "%d imágenes en la lista (se agregaron %d). Ahora «Alinear»."
 msgstr "%d images dans la liste (%d ajoutées). Maintenant « Aligner »."
 
-#: ui/diffphot.c:1563
+#: ui/diffphot.c:1677
 msgid "Las estrellas están marcadas sobre la referencia actual. Si cambiás la referencia hay que volver a marcarlas. ¿Seguir?"
 msgstr "Les étoiles sont marquées sur la référence actuelle. Si vous changez de référence, il faudra les marquer à nouveau. Continuer ?"
 
-#: ui/diffphot.c:1572
+#: ui/diffphot.c:1686
 #, c-format
 msgid "Referencia: %s. Alineá de nuevo."
 msgstr "Référence : %s. Alignez à nouveau."
 
-#: ui/diffphot.c:1589
+#: ui/diffphot.c:1703
 msgid "Para calibrar al vuelo, armá los masters en Calibración (Ctrl+B) o con clic derecho en los grupos Bias, Dark y Flat de la sesión."
 msgstr "Pour calibrer à la volée, construisez les masters dans Calibration (Ctrl+B) ou par clic droit sur les groupes Bias, Dark et Flat de la session."
 
 #
-#: ui/diffphot.c:1627
+#: ui/diffphot.c:1741
 msgid "Exportar la fotometría (CSV)"
 msgstr "Exporter la photométrie (CSV)"
 
-#: ui/diffphot.c:1632
+#: ui/diffphot.c:1746
 #, c-format
 msgid "Fotometría exportada: %s"
 msgstr "Photométrie exportée : %s"
 
-#: ui/diffphot.c:1640
+#: ui/diffphot.c:1754
 msgid "Exportar para la AAVSO (formato extendido)"
 msgstr "Exporter pour l’AAVSO (format étendu)"
 
-#: ui/diffphot.c:1651
+#: ui/diffphot.c:1765
 msgid "Código de filtro de la AAVSO: V, B, R, I… o CV / CR para sin filtro con cero en V o en R"
 msgstr "Code de filtre AAVSO : V, B, R, I… ou CV / CR pour sans filtre avec zéro en V ou en R"
 
-#: ui/diffphot.c:1652
+#: ui/diffphot.c:1766
 msgid "Código de observador"
 msgstr "Code d’observateur"
 
-#: ui/diffphot.c:1652
+#: ui/diffphot.c:1766
 msgid "Nombre de la variable (AAVSO)"
 msgstr "Nom de la variable (AAVSO)"
 
-#: ui/diffphot.c:1661
+#: ui/diffphot.c:1775
 msgid "Fecha en HJD con el centro nominal del campo. Con varias comparaciones hace falta la magnitud de catálogo de cada una (columna «Catálogo»)."
 msgstr "Date en HJD avec le centre nominal du champ. Avec plusieurs comparaisons, il faut la magnitude de catalogue de chacune (colonne « Catalogue »)."
 
 #
-#: ui/diffphot.c:1673
+#: ui/diffphot.c:1787
 msgid "Guardar el informe AAVSO"
 msgstr "Enregistrer le rapport AAVSO"
 
-#: ui/diffphot.c:1679
+#: ui/diffphot.c:1793
 #, c-format
 msgid "Informe AAVSO: %s (%s)"
 msgstr "Rapport AAVSO : %s (%s)"
 
 #
-#: ui/diffphot.c:1690
+#: ui/diffphot.c:1804
 msgid "Guardar las estrellas marcadas"
 msgstr "Enregistrer les étoiles marquées"
 
-#: ui/diffphot.c:1694
+#: ui/diffphot.c:1808
 #, c-format
 msgid "Estrellas guardadas: %s"
 msgstr "Étoiles enregistrées : %s"
 
-#: ui/diffphot.c:1706
+#: ui/diffphot.c:1820
 #, c-format
 msgid "Estrellas: %s (%s). Se marcan sobre la referencia de la serie."
 msgstr "Étoiles : %s (%s). Elles sont placées sur la référence de la série."
 
 #
-#: ui/diffphot.c:1711
+#: ui/diffphot.c:1825
 msgid "Abrir estrellas marcadas"
 msgstr "Ouvrir des étoiles marquées"
 
 #
-#: ui/diffphot.c:1714
+#: ui/diffphot.c:1828
 msgid "Estrellas de Photometria (.pmdiff)"
 msgstr "Étoiles de Photometria (.pmdiff)"
 
 #
-#: ui/diffphot.c:1779
+#: ui/diffphot.c:1896
 msgid "Guardar la curva de luz (PNG)"
 msgstr "Enregistrer la courbe de lumière (PNG)"
 
-#: ui/diffphot.c:1791
+#: ui/diffphot.c:1908
 #, c-format
 msgid "Curva de luz guardada: %s"
 msgstr "Courbe de lumière enregistrée : %s"
 
 #
-#: ui/diffphot.c:1837
+#: ui/diffphot.c:1954
 msgid "Hacen falta al menos 6 puntos medidos de la variable (en esta serie o en otras noches)."
 msgstr "Il faut au moins 6 points mesurés de la variable (dans cette série ou d’autres nuits)."
 
-#: ui/diffphot.c:1861
+#: ui/diffphot.c:1978
 msgid "Los ceros se ajustan solos: desmarcá «Ajustar los ceros» para ponerlos a mano."
 msgstr "Les zéros s’ajustent seuls : décochez « Ajuster les zéros » pour les saisir à la main."
 
-#: ui/diffphot.c:1870
+#: ui/diffphot.c:1987
 msgid "Agregar noches (curvas .pmcurve)"
 msgstr "Ajouter des nuits (courbes .pmcurve)"
 
 #
 #
 #
-#: ui/diffphot.c:1874
+#: ui/diffphot.c:1991
 msgid "Curvas de luz de Photometria (.pmcurve)"
 msgstr "Courbes de lumière de Photometria (.pmcurve)"
 
-#: ui/diffphot.c:1884
+#: ui/diffphot.c:2001
 #, c-format
 msgid "Se pueden combinar hasta %d noches."
 msgstr "On peut combiner jusqu’à %d nuits."
 
-#: ui/diffphot.c:1899
+#: ui/diffphot.c:2016
 #, c-format
 msgid "%d noches agregadas. Con un período y «Ajustar los ceros», cada noche queda con su cero."
 msgstr "%d nuits ajoutées. Avec une période et « Ajuster les zéros », chaque nuit reçoit son zéro."
 
-#: ui/diffphot.c:1905
+#: ui/diffphot.c:2022
 msgid "Primero marcá una variable y medí la serie."
 msgstr "Marquez d’abord une variable et mesurez la série."
 
 #
 #
-#: ui/diffphot.c:1909
+#: ui/diffphot.c:2026
 msgid "Guardar la curva de esta noche"
 msgstr "Enregistrer la courbe de cette nuit"
 
-#: ui/diffphot.c:1913
+#: ui/diffphot.c:2032
 #, c-format
 msgid "Curva de la noche guardada: %s (%s)"
 msgstr "Courbe de la nuit enregistrée : %s (%s)"
 
-#: ui/diffphot.c:1924
+#: ui/diffphot.c:2043
 msgid "Esta serie no se quita: se puede ocultar con su casilla."
 msgstr "Cette série ne se retire pas : masquez-la avec sa case."
 
-#: ui/diffphot.c:1945
+#: ui/diffphot.c:2064
 msgid "Noche"
 msgstr "Nuit"
 
-#: ui/diffphot.c:1952
+#: ui/diffphot.c:2071
 msgid "Cero"
 msgstr "Zéro"
 
-#: ui/diffphot.c:1953
+#: ui/diffphot.c:2072
 msgid "Casilla: mostrar u ocultar la noche. Cero: lo que se le resta a esa noche para llevarla a la escala de la primera; se ajusta solo con un período, o se escribe a mano"
 msgstr "Case : afficher ou masquer la nuit. Zéro : ce qu’on retranche à cette nuit pour la ramener à l’échelle de la première ; ajusté avec une période, ou saisi à la main"
 
-#: ui/diffphot.c:1961
+#: ui/diffphot.c:2080
 msgid "Ajustar los ceros (con el período)"
 msgstr "Ajuster les zéros (avec la période)"
 
-#: ui/diffphot.c:1963
+#: ui/diffphot.c:2082
 msgid "Un cero por noche ajustado junto con la serie de Fourier (Harris et al. 1989). Hace falta un período y un orden de Fourier; sin catálogo, cada noche tiene su propio cero"
 msgstr "Un zéro par nuit ajusté avec la série de Fourier (Harris et al. 1989). Il faut une période et un ordre de Fourier ; sans catalogue, chaque nuit a son propre zéro"
 
 #
-#: ui/diffphot.c:1967
+#: ui/diffphot.c:2086
 msgid "Agregar noches…"
 msgstr "Ajouter des nuits…"
 
-#: ui/diffphot.c:1967
+#: ui/diffphot.c:2086
 msgid "Curvas de otras noches del mismo campo (.pmcurve, guardadas con el botón de abajo)"
 msgstr "Courbes d’autres nuits du même champ (.pmcurve, enregistrées avec le bouton ci-dessous)"
 
 #
-#: ui/diffphot.c:1969
+#: ui/diffphot.c:2088
 msgid "Guardar esta noche…"
 msgstr "Enregistrer cette nuit…"
 
-#: ui/diffphot.c:1969
+#: ui/diffphot.c:2088
 msgid "La curva de esta serie (variables y chequeo, en HJD) para combinarla después con otras noches"
 msgstr "La courbe de cette série (variables et contrôle, en HJD) pour la combiner plus tard avec d’autres nuits"
 
 #
-#: ui/diffphot.c:1971
+#: ui/diffphot.c:2090
 msgid "Quitar noche"
 msgstr "Retirer la nuit"
 
 #
-#: ui/diffphot.c:1971
+#: ui/diffphot.c:2090
 msgid "Quitar la noche elegida en la lista"
 msgstr "Retirer la nuit choisie dans la liste"
 
+#: ui/diffphot.c:2098
+msgid "ALCDEF es para asteroides: marcá el objeto como «Móvil (A)» o agregá noches de un móvil."
+msgstr "ALCDEF est pour les astéroïdes : marquez l’objet comme « Mobile (A) » ou ajoutez des nuits d’un objet mobile."
+
+#: ui/diffphot.c:2099
+msgid "Exportar a ALCDEF (curvas de luz de asteroides)"
+msgstr "Exporter en ALCDEF (courbes de lumière d’astéroïdes)"
+
+#: ui/diffphot.c:2108
+msgid "Número (0 si no tiene)"
+msgstr "Numéro (0 s’il n’en a pas)"
+
+#: ui/diffphot.c:2108 ui/diffphot.c:2535
+msgid "Nombre"
+msgstr "Nom"
+
+#: ui/diffphot.c:2108
+msgid "Designación MPC (opcional)"
+msgstr "Désignation MPC (facultative)"
+
+#: ui/diffphot.c:2108
+msgid "Observador (CONTACTNAME)"
+msgstr "Observateur (CONTACTNAME)"
+
+#: ui/diffphot.c:2109
+msgid "Contacto (correo, dirección)"
+msgstr "Contact (courriel, adresse)"
+
+#
+#: ui/diffphot.c:2109
+msgid "Código MPC del observatorio"
+msgstr "Code MPC de l’observatoire"
+
+#: ui/diffphot.c:2109
+msgid "Filtro (C = sin filtro)"
+msgstr "Filtre (C = sans filtre)"
+
+#
+#: ui/diffphot.c:2109
+msgid "Banda de las magnitudes"
+msgstr "Bande des magnitudes"
+
+#: ui/diffphot.c:2121
+msgid "Un bloque por noche, con JD a mitad de exposición sin corregir por tiempo de luz y magnitudes sin reducir, como pide el estándar (v2.3). Diferenciales si las comparaciones no tienen catálogo."
+msgstr "Un bloc par nuit, avec le JD au milieu de la pose sans correction du temps de lumière et des magnitudes non réduites, comme le demande le standard (v2.3). Différentielles si les comparaisons n’ont pas de catalogue."
+
 #
 #
-#: ui/diffphot.c:1978
+#: ui/diffphot.c:2145
+msgid "Guardar el archivo ALCDEF"
+msgstr "Enregistrer le fichier ALCDEF"
+
+#: ui/diffphot.c:2185
+#, c-format
+msgid "No se escribió ninguna noche en «%s»."
+msgstr "Aucune nuit n’a été écrite dans « %s »."
+
+#: ui/diffphot.c:2186
+#, c-format
+msgid "ALCDEF: %d noches, %d puntos en %s"
+msgstr "ALCDEF : %d nuits, %d points dans %s"
+
+#
+#: ui/diffphot.c:2196
+msgid "Asteroide:"
+msgstr "Astéroïde :"
+
+#: ui/diffphot.c:2197
+msgid "UA   Δ"
+msgstr "UA   Δ"
+
+#: ui/diffphot.c:2197
+msgid "UA   α"
+msgstr "UA   α"
+
+#: ui/diffphot.c:2199
+msgid "Distancia al Sol de esta noche (UA), de una efeméride (JPL Horizons, MPC)"
+msgstr "Distance au Soleil cette nuit (UA), d’après une éphéméride (JPL Horizons, MPC)"
+
+#: ui/diffphot.c:2200
+msgid "Distancia a la Tierra de esta noche (UA): da el tiempo de luz y la magnitud reducida"
+msgstr "Distance à la Terre cette nuit (UA) : donne le temps de lumière et la magnitude réduite"
+
+#: ui/diffphot.c:2201
+msgid "Ángulo de fase de esta noche (grados); va al ALCDEF"
+msgstr "Angle de phase cette nuit (degrés) ; va dans l’ALCDEF"
+
+#: ui/diffphot.c:2212
+msgid "Tiempo de luz"
+msgstr "Temps de lumière"
+
+#: ui/diffphot.c:2213
+msgid "Restar Δ/c a los tiempos (cada noche con su Δ): necesario para juntar noches con distancias distintas"
+msgstr "Retrancher Δ/c aux temps (chaque nuit avec son Δ) : nécessaire pour combiner des nuits à des distances différentes"
+
+#
+#: ui/diffphot.c:2216
+msgid "Magnitudes reducidas"
+msgstr "Magnitudes réduites"
+
+#: ui/diffphot.c:2217
+msgid "Restar 5·log10(r·Δ) (cada noche con su r y Δ). La variación por el ángulo de fase queda en el cero de cada noche"
+msgstr "Retrancher 5·log10(r·Δ) (chaque nuit avec ses r et Δ). La variation due à l’angle de phase reste dans le zéro de chaque nuit"
+
+#: ui/diffphot.c:2220
+msgid "ALCDEF…"
+msgstr "ALCDEF…"
+
+#: ui/diffphot.c:2220
+msgid "Exportar las noches del asteroide al formato ALCDEF (curvas de luz de asteroides)"
+msgstr "Exporter les nuits de l’astéroïde au format ALCDEF (courbes de lumière d’astéroïdes)"
+
+#
+#
+#: ui/diffphot.c:2228
 msgid "Curva de luz — Sculptor Photometria"
 msgstr "Courbe de lumière — Sculptor Photometria"
 
-#: ui/diffphot.c:1993
+#: ui/diffphot.c:2243
 msgid "Eje x"
 msgstr "Axe x"
 
-#: ui/diffphot.c:1995 ui/diffphot.c:2214 ui/seeing.c:228 ui/series.c:687
+#: ui/diffphot.c:2245 ui/diffphot.c:2468 ui/seeing.c:228 ui/series.c:687
 #: ui/stdcal.c:247
 msgid "Hora UT"
 msgstr "Heure TU"
 
 #
 #
-#: ui/diffphot.c:1998
+#: ui/diffphot.c:2248
 msgid "Cuadro"
 msgstr "Image"
 
-#: ui/diffphot.c:1999
+#: ui/diffphot.c:2249
 msgid "Fase"
 msgstr "Phase"
 
-#: ui/diffphot.c:2001
+#: ui/diffphot.c:2251
 msgid "«Fase» pliega la curva con el período y la época de abajo (HJD)"
 msgstr "« Phase » replie la courbe avec la période et l’époque ci-dessous (HJD)"
 
-#: ui/diffphot.c:2005
+#: ui/diffphot.c:2255
 msgid "Abajo"
 msgstr "En bas"
 
 #
 #
-#: ui/diffphot.c:2007
+#: ui/diffphot.c:2257
 msgid "Comparaciones"
 msgstr "Comparaisons"
 
-#: ui/diffphot.c:2007 ui/series.c:744 ui/stdcal.c:247
+#: ui/diffphot.c:2257 ui/series.c:744 ui/stdcal.c:247
 msgid "Masa de aire"
 msgstr "Masse d'air"
 
 #
-#: ui/diffphot.c:2007
+#: ui/diffphot.c:2257
 msgid "FWHM"
 msgstr "FWHM"
 
 #
-#: ui/diffphot.c:2007
+#: ui/diffphot.c:2257
 msgid "Transparencia"
 msgstr "Transparence"
 
 #
-#: ui/diffphot.c:2007
+#: ui/diffphot.c:2257
 msgid "Residuos del ajuste"
 msgstr "Résidus de l’ajustement"
 
-#: ui/diffphot.c:2010
+#: ui/diffphot.c:2260
 msgid "Qué mostrar debajo de la curva para controlarla: la estrella de chequeo, cada comparación contra las demás, o las condiciones de cada cuadro"
 msgstr "Ce qu’on affiche sous la courbe pour la contrôler : l’étoile de contrôle, chaque comparaison contre les autres, ou les conditions de chaque image"
 
-#: ui/diffphot.c:2014
+#: ui/diffphot.c:2264
 msgid "Barras de error"
 msgstr "Barres d’erreur"
 
-#: ui/diffphot.c:2017
+#: ui/diffphot.c:2267
 msgid "Separar cuadros con avisos"
 msgstr "Séparer les images avec avertissements"
 
 #
-#: ui/diffphot.c:2019
+#: ui/diffphot.c:2269
 msgid "Mostrar en cruces naranjas los cuadros donde alguna estrella quedó perdida, saturada o en el borde"
 msgstr "Afficher en croix orange les images où une étoile est perdue, saturée ou au bord"
 
 #
-#: ui/diffphot.c:2022
+#: ui/diffphot.c:2272
 msgid "Cerrar"
 msgstr "Fermer"
 
-#: ui/diffphot.c:2022
+#: ui/diffphot.c:2272
 msgid "Cerrar esta ventana (Esc); la curva no se pierde"
 msgstr "Fermer cette fenêtre (Échap) ; la courbe est conservée"
 
 #
 #
-#: ui/diffphot.c:2023
+#: ui/diffphot.c:2273
 msgid "AAVSO…"
 msgstr "AAVSO…"
 
-#: ui/diffphot.c:2023 ui/diffphot.c:2364
+#: ui/diffphot.c:2273 ui/diffphot.c:2618
 msgid "Formato extendido de la AAVSO para la primera variable"
 msgstr "Format étendu AAVSO pour la première variable"
 
-#: ui/diffphot.c:2024
+#: ui/diffphot.c:2274
 msgid "Datos CSV…"
 msgstr "Données CSV…"
 
-#: ui/diffphot.c:2024 ui/diffphot.c:2362
+#: ui/diffphot.c:2274 ui/diffphot.c:2616
 msgid "Todos los cuadros: tiempos (JD, HJD), Δm, errores, posiciones, flujos, cielo, picos y avisos"
 msgstr "Toutes les images : temps (JD, HJD), Δm, erreurs, positions, flux, ciel, pics et avertissements"
 
-#: ui/diffphot.c:2026 ui/isophote.c:260
+#: ui/diffphot.c:2276 ui/isophote.c:260
 msgid "PNG…"
 msgstr "PNG…"
 
-#: ui/diffphot.c:2026
+#: ui/diffphot.c:2276
 msgid "Guardar los dos gráficos como se ven, en una imagen"
 msgstr "Enregistrer les deux graphiques tels qu’affichés, en une image"
 
-#: ui/diffphot.c:2027
+#: ui/diffphot.c:2277
 msgid "Volver a ver todos los puntos (0 o doble clic en el gráfico)"
 msgstr "Revoir tous les points (0 ou double clic sur le graphique)"
 
-#: ui/diffphot.c:2032 ui/period.c:512
+#: ui/diffphot.c:2282 ui/period.c:512
 msgid "Período"
 msgstr "Période"
 
-#: ui/diffphot.c:2035
+#: ui/diffphot.c:2285
 msgid "Período en días (Enter para aplicar). Se puede traer del periodograma con clic derecho"
 msgstr "Période en jours (Entrée pour appliquer). On peut la reprendre du périodogramme par clic droit"
 
-#: ui/diffphot.c:2041
+#: ui/diffphot.c:2291
 msgid "Época T0 (HJD)"
 msgstr "Époque T0 (HJD)"
 
-#: ui/diffphot.c:2044
+#: ui/diffphot.c:2294
 msgid "Fase 0. Desde el periodograma: el máximo de brillo del ajuste. Para una eclipsante, poné el mínimo primario"
 msgstr "Phase 0. Depuis le périodogramme : le maximum d’éclat de l’ajustement. Pour une binaire à éclipses, indiquez le minimum primaire"
 
-#: ui/diffphot.c:2048
+#: ui/diffphot.c:2298
 msgid "Dos ciclos"
 msgstr "Deux cycles"
 
-#: ui/diffphot.c:2052
+#: ui/diffphot.c:2302
 msgid "Fourier"
 msgstr "Fourier"
 
-#: ui/diffphot.c:2055
+#: ui/diffphot.c:2305
 msgid "Orden de la serie de Fourier que se ajusta con el período (0 = sin ajuste). Amplitud y residuos salen de este ajuste"
 msgstr "Ordre de la série de Fourier ajustée avec la période (0 = sans ajustement). Amplitude et résidus viennent de cet ajustement"
 
-#: ui/diffphot.c:2059
+#: ui/diffphot.c:2309
 msgid "Periodograma…"
 msgstr "Périodogramme…"
 
-#: ui/diffphot.c:2059
+#: ui/diffphot.c:2309
 msgid "Buscar el período: Lomb-Scargle, PDM o Fourier, en otra ventana (P)"
 msgstr "Chercher la période : Lomb-Scargle, PDM ou Fourier, dans une autre fenêtre (P)"
 
-#: ui/diffphot.c:2080
+#: ui/diffphot.c:2332
 msgid "Noches"
 msgstr "Nuits"
 
-#: ui/diffphot.c:2086
+#: ui/diffphot.c:2338
 msgid "Clic en un punto: muestra ese cuadro en la ventana principal · arrastrar: zoom de caja · doble clic o 0: ajustar · ← →: cuadro anterior y siguiente · X: excluir"
 msgstr "Clic sur un point : affiche cette image dans la fenêtre principale · glisser : zoom de zone · double clic ou 0 : ajuster · ← → : image précédente et suivante · X : exclure"
 
 #
-#: ui/diffphot.c:2146
+#: ui/diffphot.c:2398
 msgid "Fotometría diferencial — Sculptor Photometria"
 msgstr "Photométrie différentielle — Sculptor Photometria"
 
 #
-#: ui/diffphot.c:2162
+#: ui/diffphot.c:2414
 msgid "1. Imágenes…"
 msgstr "1. Images…"
 
 #
-#: ui/diffphot.c:2162
+#: ui/diffphot.c:2414
 msgid "Agregar archivos FITS a la lista (solo se leen las cabeceras); es la misma lista de la ventana Serie"
 msgstr "Ajouter des fichiers FITS à la liste (seuls les en-têtes sont lus) ; c’est la même liste que la fenêtre Série"
 
-#: ui/diffphot.c:2164 ui/series.c:668
+#: ui/diffphot.c:2416 ui/series.c:668
 msgid "Calibrar al vuelo"
 msgstr "Étalonner à la volée"
 
 #
-#: ui/diffphot.c:2165
+#: ui/diffphot.c:2417
 msgid "Aplicar los masters de Calibración al leer cada cuadro (no se escribe nada a disco)"
 msgstr "Appliquer les masters de Calibration à la lecture de chaque image (rien n’est écrit sur le disque)"
 
 #
-#: ui/diffphot.c:2173
+#: ui/diffphot.c:2425
 msgid "2. Alinear"
 msgstr "2. Aligner"
 
-#: ui/diffphot.c:2173
+#: ui/diffphot.c:2425
 msgid "Leer cada cuadro una vez y calcular su transformación a la referencia (sin remuestrear)"
 msgstr "Lire chaque image une fois et calculer sa transformation vers la référence (sans rééchantillonner)"
 
-#: ui/diffphot.c:2175 ui/process.c:382 ui/series.c:664
+#: ui/diffphot.c:2427 ui/process.c:382 ui/series.c:664
 msgid "Referencia"
 msgstr "Référence"
 
 #
-#: ui/diffphot.c:2175
+#: ui/diffphot.c:2427
 msgid "Usar el cuadro mostrado como referencia"
 msgstr "Utiliser l’image affichée comme référence"
 
-#: ui/diffphot.c:2177
+#: ui/diffphot.c:2429
 msgid "3. Marcar:"
 msgstr "3. Marquer :"
 
-#: ui/diffphot.c:2178
+#: ui/diffphot.c:2430
 msgid "Variable (V)"
 msgstr "Variable (V)"
 
 #
-#: ui/diffphot.c:2178
+#: ui/diffphot.c:2430
 msgid "Comparación (C)"
 msgstr "Comparaison (C)"
 
-#: ui/diffphot.c:2178
+#: ui/diffphot.c:2430
 msgid "Chequeo (K)"
 msgstr "Contrôle (K)"
 
-#: ui/diffphot.c:2184
+#: ui/diffphot.c:2430
+msgid "Móvil (A)"
+msgstr "Mobile (A)"
+
+#: ui/diffphot.c:2436
+msgid "Asteroide o cometa: un clic en un cuadro y otro clic en otro cuadro lejano (el último, por ejemplo); en los demás se interpola por la hora"
+msgstr "Astéroïde ou comète : un clic sur une image et un autre sur une image éloignée (la dernière, par exemple) ; les autres sont interpolées selon l’heure"
+
+#: ui/diffphot.c:2438
 msgid "Un clic sobre una estrella de la imagen la agrega con este papel (al centroide)"
 msgstr "Un clic sur une étoile de l’image l’ajoute avec ce rôle (au centroïde)"
 
-#: ui/diffphot.c:2187
-msgid "Corregir a mano (M)"
-msgstr "Corriger à la main (M)"
+#
+#: ui/diffphot.c:2441
+msgid "A mano (M)"
+msgstr "À la main (M)"
 
-#: ui/diffphot.c:2188
+#: ui/diffphot.c:2442
 msgid "Con esto apretado, un clic pone la estrella elegida en la lista en ese lugar, solo en este cuadro (para estrellas perdidas). Se vuelve a medir el cuadro"
 msgstr "Enfoncé, un clic place l’étoile choisie dans la liste à cet endroit, sur cette image seulement (pour les étoiles perdues). L’image est mesurée à nouveau"
 
-#: ui/diffphot.c:2192
+#: ui/diffphot.c:2446
 msgid "4. Medir todo"
 msgstr "4. Tout mesurer"
 
-#: ui/diffphot.c:2192
+#: ui/diffphot.c:2446
 msgid "Leer cada cuadro alineado y no excluido una vez y medir todas las estrellas"
 msgstr "Lire une fois chaque image alignée et non exclue et mesurer toutes les étoiles"
 
 #
-#: ui/diffphot.c:2194
+#: ui/diffphot.c:2448
 msgid "Medir pendientes"
 msgstr "Mesurer en attente"
 
 #
-#: ui/diffphot.c:2194
+#: ui/diffphot.c:2448
 msgid "Solo los cuadros que todavía no se midieron"
 msgstr "Seulement les images pas encore mesurées"
 
-#: ui/diffphot.c:2196
+#: ui/diffphot.c:2450
 msgid "5. Curva de luz…"
 msgstr "5. Courbe de lumière…"
 
-#: ui/diffphot.c:2196
+#: ui/diffphot.c:2450
 msgid "Abrir la ventana de la curva de luz (G); se abre sola al terminar de medir"
 msgstr "Ouvrir la fenêtre de la courbe de lumière (G) ; elle s’ouvre seule après la mesure"
 
 #
-#: ui/diffphot.c:2198
+#: ui/diffphot.c:2452
 msgid "Serie…"
 msgstr "Série…"
 
-#: ui/diffphot.c:2198
+#: ui/diffphot.c:2452
 msgid "Abrir la ventana Serie: calidad, transparencia, FWHM y exclusión automática"
 msgstr "Ouvrir la fenêtre Série : qualité, transparence, FWHM et exclusion automatique"
 
-#: ui/diffphot.c:2213 ui/series.c:685
+#: ui/diffphot.c:2467 ui/series.c:685
 msgid "Excl."
 msgstr "Excl."
 
-#: ui/diffphot.c:2214 ui/series.c:687
+#: ui/diffphot.c:2468 ui/series.c:687
 msgid "Estado"
 msgstr "État"
 
-#: ui/diffphot.c:2214
+#: ui/diffphot.c:2468
 msgid "Avisos"
 msgstr "Avertissements"
 
 #
-#: ui/diffphot.c:2243
+#: ui/diffphot.c:2497
 msgid "▶ Blink"
 msgstr "▶ Blink"
 
-#: ui/diffphot.c:2244
+#: ui/diffphot.c:2498
 msgid "Pasar los cuadros alineados y no excluidos de a uno (Espacio o B; Esc para). Solo hay un cuadro en memoria a la vez"
 msgstr "Faire défiler une à une les images alignées et non exclues (Espace ou B ; Échap arrête). Une seule image en mémoire à la fois"
 
 #
-#: ui/diffphot.c:2259
+#: ui/diffphot.c:2513
 msgid "Alineada"
 msgstr "Alignée"
 
 #
-#: ui/diffphot.c:2261
+#: ui/diffphot.c:2515
 msgid "Mostrar cada cuadro llevado a la referencia (solo para mirar: se mide sobre los píxeles originales)"
 msgstr "Afficher chaque image ramenée à la référence (affichage seulement : on mesure sur les pixels d’origine)"
 
-#: ui/diffphot.c:2264
+#: ui/diffphot.c:2518
 msgid "Contraste"
 msgstr "Contraste"
 
-#: ui/diffphot.c:2267
+#: ui/diffphot.c:2521
 msgid "Blanco en fondo + N·σ"
 msgstr "Blanc au fond + N·σ"
 
-#: ui/diffphot.c:2281
+#: ui/diffphot.c:2535
 msgid "Papel"
 msgstr "Rôle"
 
-#: ui/diffphot.c:2281
-msgid "Nombre"
-msgstr "Nom"
-
-#: ui/diffphot.c:2281 ui/solve.c:248 ui/stdcal.c:813
+#: ui/diffphot.c:2535 ui/solve.c:248 ui/stdcal.c:813
 msgid "Catálogo"
 msgstr "Catalogue"
 
-#: ui/diffphot.c:2281
+#: ui/diffphot.c:2535
 msgid "En este cuadro"
 msgstr "Sur cette image"
 
-#: ui/diffphot.c:2291
+#: ui/diffphot.c:2545
 msgid "Nombre y magnitud de catálogo se editan con un clic. Con catálogo en todas las comparaciones la curva queda en esa escala"
 msgstr "Le nom et la magnitude de catalogue se modifient d’un clic. Avec le catalogue pour toutes les comparaisons, la courbe est sur cette échelle"
 
 #
-#: ui/diffphot.c:2302
+#: ui/diffphot.c:2556
 msgid "Quitar la estrella elegida (Supr)"
 msgstr "Retirer l’étoile choisie (Suppr)"
 
-#: ui/diffphot.c:2303
+#: ui/diffphot.c:2557
 msgid "Quitar la corrección"
 msgstr "Retirer la correction"
 
-#: ui/diffphot.c:2303
+#: ui/diffphot.c:2557
 msgid "Volver a la posición automática en este cuadro"
 msgstr "Revenir à la position automatique sur cette image"
 
 #
-#: ui/diffphot.c:2304
+#: ui/diffphot.c:2558
 msgid "Medir este cuadro"
 msgstr "Mesurer cette image"
 
-#: ui/diffphot.c:2304
+#: ui/diffphot.c:2558
 msgid "Medir solo el cuadro mostrado"
 msgstr "Mesurer seulement l’image affichée"
 
 #
-#: ui/diffphot.c:2307
+#: ui/diffphot.c:2561
 msgid "Guardar…"
 msgstr "Enregistrer…"
 
-#: ui/diffphot.c:2307
+#: ui/diffphot.c:2561
 msgid "Guardar estrellas, nombres, catálogo y aperturas (.pmdiff) para otra noche del mismo campo"
 msgstr "Enregistrer étoiles, noms, catalogue et ouvertures (.pmdiff) pour une autre nuit sur le même champ"
 
 #
-#: ui/diffphot.c:2309
+#: ui/diffphot.c:2563
 msgid "Abrir…"
 msgstr "Ouvrir…"
 
 #
-#: ui/diffphot.c:2309
+#: ui/diffphot.c:2563
 msgid "Abrir estrellas guardadas (.pmdiff)"
 msgstr "Ouvrir des étoiles enregistrées (.pmdiff)"
 
-#: ui/diffphot.c:2311 ui/seeing.c:228 ui/series.c:687
+#: ui/diffphot.c:2565 ui/seeing.c:228 ui/series.c:687
 msgid "Estrellas"
 msgstr "Étoiles"
 
-#: ui/diffphot.c:2317
+#: ui/diffphot.c:2571
 msgid "× FWHM"
 msgstr "× FWHM"
 
-#: ui/diffphot.c:2320
+#: ui/diffphot.c:2574
 msgid "Radio de la apertura: en múltiplos del FWHM de cada cuadro (sigue al seeing) o fijo en píxeles"
 msgstr "Rayon de l’ouverture : en multiples de la FWHM de chaque image (suit le seeing) ou fixe en pixels"
 
 #
-#: ui/diffphot.c:2321
+#: ui/diffphot.c:2575
 msgid "Separación entre el borde de la apertura y el anillo de cielo, px"
 msgstr "Écart entre le bord de l’ouverture et l’anneau de ciel, px"
 
 #
-#: ui/diffphot.c:2322
+#: ui/diffphot.c:2576
 msgid "Espesor del anillo de cielo, px"
 msgstr "Épaisseur de l’anneau de ciel, px"
 
-#: ui/diffphot.c:2323
+#: ui/diffphot.c:2577
 msgid "Si el centroide se aleja más que esto de lo esperado, la estrella se marca perdida y se mide en la posición prevista"
 msgstr "Si le centroïde s’éloigne davantage de la position attendue, l’étoile est marquée perdue et mesurée à la position prévue"
 
-#: ui/diffphot.c:2324
+#: ui/diffphot.c:2578
 msgid "ADU; las estrellas con algún píxel por encima no se usan (0 = sin control). Conviene un valor algo menor que el de saturación real de la cámara"
 msgstr "ADU ; les étoiles ayant un pixel au-dessus ne sont pas utilisées (0 = sans contrôle). Mieux vaut une valeur un peu inférieure à la saturation réelle de la caméra"
 
-#: ui/diffphot.c:2329 ui/growth.c:239
+#: ui/diffphot.c:2583 ui/growth.c:239
 msgid "Apertura"
 msgstr "Ouverture"
 
-#: ui/diffphot.c:2329 ui/mirilla.c:356
+#: ui/diffphot.c:2583 ui/mirilla.c:356
 msgid "Gap"
 msgstr "Écart"
 
-#: ui/diffphot.c:2329 ui/mirilla.c:356
+#: ui/diffphot.c:2583 ui/mirilla.c:356
 msgid "Anillo"
 msgstr "Anneau"
 
-#: ui/diffphot.c:2329
+#: ui/diffphot.c:2583
 msgid "Búsqueda"
 msgstr "Recherche"
 
 #
-#: ui/diffphot.c:2337
+#: ui/diffphot.c:2591
 msgid "Aperturas"
 msgstr "Ouvertures"
 
-#: ui/diffphot.c:2345
+#: ui/diffphot.c:2599
 msgid "Latitud del sitio, grados (−34.75 o −34 45 00). Se usa para la masa de aire cuando la cabecera no la trae o trae el sitio en 0 (MaxIm DL sin configurar)"
 msgstr "Latitude du site, degrés (−34.75 ou −34 45 00). Sert à la masse d’air quand l’en-tête ne la donne pas ou met le site à 0 (MaxIm DL non configuré)"
 
 #
-#: ui/diffphot.c:2347
+#: ui/diffphot.c:2601
 msgid "Longitud del sitio, grados, este positivo (oeste negativo: −56.19)"
 msgstr "Longitude du site, degrés, est positif (ouest négatif : −56.19)"
 
 #
-#: ui/diffphot.c:2352
+#: ui/diffphot.c:2606
 msgid "Latitud"
 msgstr "Latitude"
 
 #
-#: ui/diffphot.c:2352
+#: ui/diffphot.c:2606
 msgid "Longitud (E+)"
 msgstr "Longitude (E+)"
 
 #
-#: ui/diffphot.c:2360
+#: ui/diffphot.c:2614
 msgid "Sitio (masa de aire)"
 msgstr "Site (masse d’air)"
 
-#: ui/diffphot.c:2362 ui/growth.c:264 ui/limmag.c:565 ui/seeing.c:266
+#: ui/diffphot.c:2616 ui/growth.c:264 ui/limmag.c:565 ui/seeing.c:266
 #: ui/series.c:672
 msgid "Exportar CSV…"
 msgstr "Exporter en CSV…"
 
 #
-#: ui/diffphot.c:2364
+#: ui/diffphot.c:2618
 msgid "Exportar AAVSO…"
 msgstr "Exporter AAVSO…"
 
 #
-#: ui/diffphot.c:2366
+#: ui/diffphot.c:2620
 msgid "Resultados"
 msgstr "Résultats"
 
 #
-#: ui/diffphot.c:2376
+#: ui/diffphot.c:2630
 msgid "← → recorren los cuadros · X excluye el mostrado · rueda: zoom · arrastrar: mover · 0 ajusta"
 msgstr "← → parcourent les images · X exclut celle affichée · molette : zoom · glisser : déplacer · 0 ajuste"
 
@@ -6694,42 +6881,3 @@ msgstr "Étoiles transformées"
 #: ui/view.c:144
 msgid "No se pudo medir ahí."
 msgstr "Impossible de mesurer ici."
-
-#: ui/about.c
-#, c-format
-msgid "Acerca de %s"
-msgstr "À propos de %s"
-
-#: ui/about.c
-#, c-format
-msgid "versión %s"
-msgstr "version %s"
-
-#: ui/about.c
-msgid "Desarrollo"
-msgstr "Développement"
-
-#: ui/about.c
-msgid "Código fuente"
-msgstr "Code source"
-
-#: ui/about.c
-msgid "Apoyá el desarrollo"
-msgstr "Soutenir le développement"
-
-#: ui/about.c
-msgid "Es software libre (GPL v3 o posterior): gratis, y lo seguirá siendo. Si te resulta útil, podés apoyar su desarrollo con una contribución voluntaria."
-msgstr "C'est un logiciel libre (GPL v3 ou ultérieure) : gratuit, et il le restera. S'il vous est utile, vous pouvez soutenir son développement par une contribution volontaire."
-
-#: ui/about.c
-msgid "Contribuir con PayPal"
-msgstr "Contribuer avec PayPal"
-
-#: ui/about.c
-#, c-format
-msgid "Los programas de %s"
-msgstr "Les programmes de %s"
-
-#: ui/about.c
-msgid "Calibración, alineado, apilado y fotometría de imágenes FITS, curvas de luz y filtros digitales.\n\nEl nombre recuerda la Photometria de J. H. Lambert (1760)."
-msgstr "Calibration, alignement, empilement et photométrie d'images FITS, courbes de lumière et filtres numériques.\n\nLe nom rappelle la Photometria de J. H. Lambert (1760)."

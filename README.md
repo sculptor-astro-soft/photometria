@@ -87,6 +87,16 @@ cuadros: en memoria hay **un solo cuadro completo a la vez**.
    Lomb-Scargle y PDM con cada noche centrada). Por línea de comandos, los `.pmcurve` se agregan a la lista:
    `photometria --diferencial --estrellas campo.pmdiff --medir *.fits noches/*.pmcurve`.
 
+9. **Asteroides y cometas (objeto móvil)**: con **Móvil (A)** se marca el objeto en un cuadro y otra vez en un cuadro
+   lejano (End: el último); en los demás su posición se interpola por la hora (la traza se ve punteada sobre la
+   imagen). Cuando pasa por la apertura o el anillo de una estrella marcada, o junto a una estrella del campo
+   detectada en la referencia, esas mediciones se marcan **mezcladas** y no se usan. En la ventana de la curva, la
+   fila **Asteroide** recibe r, Δ y el ángulo de fase de la noche (de una efeméride): **tiempo de luz** (los tiempos
+   del móvil van en JD, sin corrección heliocéntrica) y **magnitudes reducidas** 5·log10(r·Δ), cada noche con su
+   geometría, que se guarda en el `.pmcurve`. Cada noche puede tener un campo y comparaciones distintas: con
+   «Ajustar los ceros», cada una queda con su cero. **ALCDEF…** exporta un bloque por noche al formato estándar de
+   curvas de luz de asteroides (v2.3); los datos del observador quedan guardados en la configuración.
+
 - Apertura en múltiplos del FWHM de cada cuadro (sigue al seeing) o fija en píxeles; gap, anillo, radio de búsqueda
   y saturación.
 - Δm respecto del ensamble (promedio pesado de las comparaciones usables en cada cuadro); con magnitud de catálogo

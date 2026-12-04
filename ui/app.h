@@ -24,6 +24,8 @@ typedef struct {
     int    zp_n;
     char   zp_filter[24];
     double site_lat, site_lon;     /* sitio (grados, longitud este +), NaN si no se sabe */
+    /* Observador (para los informes AAVSO y ALCDEF). */
+    char   obs_name[81], obs_contact[121], obs_aavso[16], obs_mpc[11];
 } PmConfig;
 
 /* Una imagen cargada. Varias ventanas pueden mostrar la misma. */
