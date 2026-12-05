@@ -22,6 +22,7 @@
 #include "../core/comet.h"
 #include "../core/deconv.h"
 #include "../core/ag/wcs.h"
+#include "../core/ag/hdrfix.h"
 #include "../core/filter.h"
 #include "../core/profile.h"
 #include "../core/fits.h"
@@ -1856,6 +1857,71 @@ static void test_activity(void)
     rng = rng0;
 }
 
+/* Saneamiento de cabeceras (núcleo de Astrographia sobre PmHeader) y reescritura de la cabecera sola. */
+static void test_hdrfix(void)
+{
+    PmImage *img = pm_image_new(64, 48, 1);
+    for (int i = 0; i < 64 * 48; i++) img->data[i] = (float)(1000 + (i * 7919) % 30000);
+    pm_header_set_str(img->hdr, "DATE-OBS", "14/12/10", NULL);
+    pm_header_set_str(img->hdr, "TIME-OBS", "07:01:58", NULL);
+    pm_header_set_str(img->hdr, "EXPOSURE", "60", NULL);
+    pm_header_set_str(img->hdr, "OBJCTRA", "09 58 53", NULL);
+    pm_header_set_str(img->hdr, "OBJCTDEC", "+28 21 35", NULL);
+    pm_header_set_str(img->hdr, "SITELAT", "-34 45 20", NULL);
+    pm_header_set_str(img->hdr, "SITELONG", "-56 11 23", NULL);
+    char msg[256];
+    CHECK(pm_fits_write(tmp("h.fits"), img, 16, msg, sizeof msg) == PM_OK, "escribe la imagen de 16 bits: %s", msg);
+    PmHeader *h = NULL; int w, hh, nc;
+    CHECK(pm_fits_read_header(tmp("h.fits"), &h, &w, &hh, &nc, msg, sizeof msg) == PM_OK, "lee la cabecera");
+    HfConfig cf; hf_config_init(&cf);
+    snprintf(cf.software, sizeof cf.software, "Photometria test");
+    HfList L = {0};
+    hf_analyze(h, w, hh, &cf, &L);
+    const HfItem *d = NULL, *x = NULL, *e = NULL;
+    for (int i = 0; i < L.n; i++) {
+        if (L.it[i].kind == HF_FIX && !strcmp(L.it[i].key, "DATE-OBS")) d = &L.it[i];
+        if (L.it[i].kind == HF_ADD && !strcmp(L.it[i].key, "AIRMASS")) x = &L.it[i];
+        if (!strcmp(L.it[i].key, "EXPOSURE") || !strcmp(L.it[i].key, "EXPTIME")) e = &L.it[i];
+    }
+    CHECK(d && !strcmp(d->value, "2010-12-14T07:01:58"), "DATE-OBS DD/MM/AA + TIME-OBS → %s", d ? d->value : "-");
+    CHECK(x && fabs(atof(x->value) - 2.37) < 0.02, "AIRMASS calculada %s", x ? x->value : "-");
+    CHECK(e != NULL, "EXPOSURE '60' entre comillas → número / EXPTIME");
+    const char *keys[64];
+    hf_keys(L.it, L.n, keys, 64);
+    PmHeader *add = pm_header_new();
+    for (int i = 0; i < L.n; i++) {
+        if (L.it[i].kind == HF_NOTE) continue;
+        char card[81]; hf_card(&L.it[i], cf.software, card); pm_header_append_card(add, card);
+    }
+    for (int i = 0; i < L.n; i++) {
+        if (L.it[i].kind == HF_NOTE) continue;
+        char t[200]; hf_history(&L.it[i], cf.software, t, sizeof t); hf_add_history(add, t);
+    }
+    CHECK(pm_fits_update_header(tmp("h.fits"), keys, add, msg, sizeof msg) == PM_OK, "reescribe solo la cabecera: %s", msg);
+    PmImage *r = NULL;
+    CHECK(pm_fits_read(tmp("h.fits"), -1, &r, msg, sizeof msg) == PM_OK, "lee la imagen saneada: %s", msg);
+    if (r) {
+        int same = r->src_bitpix == 16 && r->w == 64 && r->h == 48;
+        for (int i = 0; same && i < 64 * 48; i++) if (r->data[i] != img->data[i]) same = 0;
+        CHECK(same, "píxeles y BITPIX iguales después de sanear");
+        char v[80];
+        CHECK(pm_header_get_str(r->hdr, "DATE-OBS", v, sizeof v) && !strcmp(v, "2010-12-14T07:01:58"), "DATE-OBS escrita: %s", v);
+        struct stat st;
+        CHECK(stat(tmp("h.fits"), &st) == 0 && st.st_size % 2880 == 0, "tamaño múltiplo de 2880");
+        HfList L2 = {0};
+        hf_analyze(r->hdr, r->w, r->h, &cf, &L2);
+        int left = 0;
+        for (int i = 0; i < L2.n; i++) if (L2.it[i].kind != HF_NOTE) left++;
+        CHECK(left == 0, "la segunda pasada no propone nada (%d)", left);
+        hf_list_free(&L2);
+        pm_image_free(r);
+    }
+    hf_list_free(&L);
+    pm_header_free(add);
+    pm_header_free(h);
+    pm_image_free(img);
+}
+
 int main(void)
 {
     snprintf(tmpdir, sizeof tmpdir, "/tmp/pm_test_%ld", (long)getpid());
@@ -1884,6 +1950,7 @@ int main(void)
     test_stdcal();
     test_platesolve();
     test_contour_comet_deconv();
+    test_hdrfix();
     if (getenv("PM_KEEP")) printf("dir %s\n", tmpdir);
     printf("%d comprobaciones, %d fallas\n", checks, fails);
     char cmd[300];

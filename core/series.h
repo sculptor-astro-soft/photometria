@@ -60,6 +60,8 @@ void pm_series_free(PmSeries *s);
 /* Agrega un archivo (solo lee la cabecera). Devuelve 0, o −1 con msg. */
 int  pm_series_add(PmSeries *s, const char *path, char *msg, size_t len);
 void pm_series_remove(PmSeries *s, int i);
+/* Vuelve a leer la cabecera del cuadro i (después de sanearla): hora, exposición, masa de aire, centro, filtro. */
+int  pm_series_reread(PmSeries *s, int i);
 void pm_series_sort(PmSeries *s);           /* por hora; mantiene la referencia */
 
 /* Archivo de serie: texto, un cuadro por línea. */

@@ -16,5 +16,7 @@ static inline int hdr_set_str(Header *h, const char *k, const char *v, const cha
 static inline int hdr_set_double(Header *h, const char *k, double v, const char *c) { pm_header_set_double(h, k, v, c); return 0; }
 static inline int hdr_set_int(Header *h, const char *k, long v, const char *c) { pm_header_set_int(h, k, v, c); return 0; }
 static inline int hdr_add_history(Header *h, const char *t) { pm_header_add_history(h, t); return 0; }
+static inline int hdr_append_raw(Header *h, const char *card80) { pm_header_append_card(h, card80); return 0; }
+#define HDR_CARD(h, i) ((h)->cards[i].card)
 
 #endif

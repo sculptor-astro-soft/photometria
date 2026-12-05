@@ -9,7 +9,7 @@ msgstr ""
 "Project-Id-Version: Photometria\n"
 "Report-Msgid-Bugs-To: https://github.com/sculptor-astro-soft/photometria/"
 "issues\n"
-"POT-Creation-Date: 2026-12-04 13:31-0300\n"
+"POT-Creation-Date: 2026-12-04 14:07-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -441,7 +441,7 @@ msgstr ""
 msgid "la HDU pedida no es una imagen%s"
 msgstr ""
 
-#: core/fits.c:211
+#: core/fits.c:211 core/fits.c:587
 #, c-format
 msgid "el archivo no tiene una imagen de 2 ejes%s"
 msgstr ""
@@ -474,7 +474,7 @@ msgstr ""
 msgid "imagen demasiado grande%s"
 msgstr ""
 
-#: core/fits.c:475
+#: core/fits.c:475 core/fits.c:598 core/fits.c:642
 #, c-format
 msgid "no se pudo escribir: %s"
 msgstr ""
@@ -482,6 +482,11 @@ msgstr ""
 #: core/fits.c:549
 #, c-format
 msgid "error al escribir: %s"
+msgstr ""
+
+#: core/fits.c:591
+#, c-format
+msgid "no se pudo leer: %s"
 msgstr ""
 
 #: core/growth.c:121
@@ -620,42 +625,42 @@ msgid ""
 "baja, %d con vecinas cerca, %d alargadas, %d en el borde)"
 msgstr ""
 
-#: core/series.c:126 core/stdcal.c:72
+#: core/series.c:144 core/stdcal.c:72
 #, c-format
 msgid "no se pudo abrir %s"
 msgstr ""
 
-#: core/series.c:148
+#: core/series.c:166
 #, c-format
 msgid " (%d archivos no se encontraron)"
 msgstr ""
 
-#: core/series.c:242
+#: core/series.c:260
 #, c-format
 msgid "la serie está vacía"
 msgstr ""
 
-#: core/series.c:251
+#: core/series.c:269
 #, c-format
 msgid "referencia %s: %s"
 msgstr ""
 
-#: core/series.c:255
+#: core/series.c:273
 #, c-format
 msgid "en la referencia %s se detectaron solo %d estrellas"
 msgstr ""
 
-#: core/series.c:292
+#: core/series.c:310
 #, c-format
 msgid "solo %d estrellas (¿nubes?)"
 msgstr ""
 
-#: core/series.c:292
+#: core/series.c:310
 #, c-format
 msgid "no se pudo alinear"
 msgstr ""
 
-#: core/series.c:316
+#: core/series.c:334
 #, c-format
 msgid "%d cuadros no se pudieron analizar"
 msgstr ""
@@ -796,6 +801,421 @@ msgstr ""
 #: core/ag/catalog.c:331
 #, c-format
 msgid "VizieR no tiene estrellas en ese campo y rango de magnitudes"
+msgstr ""
+
+#: core/ag/hdrfix.c:427
+#, c-format
+msgid ""
+"%s aparece dos veces con valores distintos («%s» y «%s»); los programas leen "
+"el primero."
+msgstr ""
+
+#: core/ag/hdrfix.c:452
+#, c-format
+msgid ""
+"%s está escrito como texto o con coma decimal («%s»); muchos programas no lo "
+"leen como número."
+msgstr ""
+
+#: core/ag/hdrfix.c:465
+#, c-format
+msgid "Falta EXPTIME, el tiempo de exposición estándar: se toma de %s (%g s)."
+msgstr ""
+
+#: core/ag/hdrfix.c:468
+msgid ""
+"No hay tiempo de exposición (EXPTIME ni EXPOSURE): la hora a mitad de la "
+"exposición no se puede saber."
+msgstr ""
+
+#: core/ag/hdrfix.c:473
+#, c-format
+msgid "EXPTIME (%g s) y EXPOSURE (%g s) no coinciden; se usa EXPTIME."
+msgstr ""
+
+#: core/ag/hdrfix.c:477
+#, c-format
+msgid "%s = %g s es mucho: ¿está en milisegundos?"
+msgstr ""
+
+#: core/ag/hdrfix.c:495
+#, c-format
+msgid "No se entiende la fecha de %s («%s»)."
+msgstr ""
+
+#: core/ag/hdrfix.c:507
+#, c-format
+msgid "%s tiene solo la fecha y no hay hora (TIME-OBS, UT) en la cabecera."
+msgstr ""
+
+#: core/ag/hdrfix.c:516
+#, c-format
+msgid "Falta DATE-OBS; está como %s."
+msgstr ""
+
+#: core/ag/hdrfix.c:517
+#, c-format
+msgid ""
+"DATE-OBS tiene solo la fecha; la norma FITS pide fecha y hora juntas: se le "
+"agrega la hora de %s."
+msgstr ""
+
+#: core/ag/hdrfix.c:518
+msgid "DATE-OBS no está en la forma de la norma FITS (AAAA-MM-DDThh:mm:ss)."
+msgstr ""
+
+#: core/ag/hdrfix.c:528
+#, c-format
+msgid "La hora de DATE-OBS y la de %s difieren en %.0f s; se usa DATE-OBS."
+msgstr ""
+
+#: core/ag/hdrfix.c:546
+#, c-format
+msgid "Falta DATE-OBS, la fecha y hora del comienzo: se calcula de %s."
+msgstr ""
+
+#: core/ag/hdrfix.c:549
+msgid "No hay fecha ni hora de la observación (DATE-OBS, MJD-OBS, JD)."
+msgstr ""
+
+#: core/ag/hdrfix.c:555
+msgid ""
+"En Preferencias DATE-OBS es la mitad de la exposición (la norma FITS dice el "
+"comienzo): lo que se agrega usa el comienzo = DATE-OBS − EXPTIME/2."
+msgstr ""
+
+#: core/ag/hdrfix.c:564
+msgid ""
+"Falta UT, la hora del comienzo (la leen IRAF y otros programas): sale de "
+"DATE-OBS."
+msgstr ""
+
+#: core/ag/hdrfix.c:568
+msgid "Falta JD, la fecha juliana del comienzo."
+msgstr ""
+
+#: core/ag/hdrfix.c:572
+msgid "Falta MJD-OBS, la fecha juliana modificada del comienzo (norma FITS)."
+msgstr ""
+
+#: core/ag/hdrfix.c:577
+msgid ""
+"Falta DATE-AVG, la hora a mitad de la exposición (norma FITS): DATE-OBS + "
+"EXPTIME/2."
+msgstr ""
+
+#: core/ag/hdrfix.c:581
+msgid "Falta TIMESYS: las horas de la cabecera son UTC."
+msgstr ""
+
+#: core/ag/hdrfix.c:587
+msgid ""
+"La fecha es posterior a hoy: ¿el reloj de la computadora de la cámara estaba "
+"mal?"
+msgstr ""
+
+#: core/ag/hdrfix.c:593
+#, c-format
+msgid "La fecha es del año %d: ¿el reloj de la cámara sin configurar?"
+msgstr ""
+
+#: core/ag/hdrfix.c:616
+#, c-format
+msgid ""
+"%s = %s: en algunos observatorios se escribe positiva al oeste y en otros al "
+"este; sin el sitio en Preferencias no se puede saber cuál."
+msgstr ""
+
+#: core/ag/hdrfix.c:628
+#, c-format
+msgid ""
+"Falta SITELAT (latitud del sitio, como la escriben MaxIm y N.I.N.A.): sale "
+"de %s."
+msgstr ""
+
+#: core/ag/hdrfix.c:630
+#, c-format
+msgid "Falta SITELONG (longitud del sitio, positiva al este): sale de %s."
+msgstr ""
+
+#: core/ag/hdrfix.c:633
+#, c-format
+msgid "Falta SITEELEV (altura del sitio): sale de %s."
+msgstr ""
+
+#: core/ag/hdrfix.c:641
+msgid ""
+"SITELAT y SITELONG están en 0 (el sitio no estaba configurado en el programa "
+"de captura): se ponen los de Preferencias."
+msgstr ""
+
+#: core/ag/hdrfix.c:642
+msgid "La cabecera no dice dónde se observó: la latitud sale de Preferencias."
+msgstr ""
+
+#: core/ag/hdrfix.c:645
+msgid "SITELONG en 0: se pone la de Preferencias."
+msgstr ""
+
+#: core/ag/hdrfix.c:646
+msgid "La longitud sale de Preferencias (positiva al este)."
+msgstr ""
+
+#: core/ag/hdrfix.c:650
+msgid "La altura del sitio sale de Preferencias."
+msgstr ""
+
+#: core/ag/hdrfix.c:655
+msgid ""
+"Con el sitio en 0, la masa de aire y la altura que escribió el programa de "
+"captura no sirven."
+msgstr ""
+
+#: core/ag/hdrfix.c:660
+#, c-format
+msgid ""
+"El sitio de la cabecera (%.2f°, %.2f°) no es el de Preferencias (%.2f°, "
+"%.2f°); se usa el de la cabecera."
+msgstr ""
+
+#: core/ag/hdrfix.c:663
+msgid ""
+"No se sabe dónde se observó (ni en la cabecera ni en Preferencias): no se "
+"pueden calcular la altura ni la masa de aire."
+msgstr ""
+
+#: core/ag/hdrfix.c:675
+msgid ""
+"Falta EQUINOX; el equinoccio está en EPOCH, que la norma FITS ya no usa."
+msgstr ""
+
+#: core/ag/hdrfix.c:721
+#, c-format
+msgid "RA = «%s» no dice si está en horas o en grados; se toma en grados."
+msgstr ""
+
+#: core/ag/hdrfix.c:741
+#, c-format
+msgid ""
+"Falta OBJCTRA (ascensión recta del centro, la que leen Astrometrica y "
+"MaxIm): sale de %s."
+msgstr ""
+
+#: core/ag/hdrfix.c:743
+#, c-format
+msgid "Falta OBJCTDEC (declinación del centro): sale de %s."
+msgstr ""
+
+#: core/ag/hdrfix.c:747
+#, c-format
+msgid "Falta RA (en grados, la leen N.I.N.A., Siril y ASTAP): sale de %s."
+msgstr ""
+
+#: core/ag/hdrfix.c:749
+#, c-format
+msgid "Falta DEC (en grados): sale de %s."
+msgstr ""
+
+#: core/ag/hdrfix.c:753
+msgid ""
+"No hay EQUINOX: las coordenadas se toman como J2000 (algunos programas de "
+"captura escriben las del día)."
+msgstr ""
+
+#: core/ag/hdrfix.c:757
+msgid ""
+"No hay coordenadas del centro (OBJCTRA, RA ni WCS): sin ellas no se calculan "
+"la altura ni la masa de aire."
+msgstr ""
+
+#: core/ag/hdrfix.c:770
+#, c-format
+msgid ""
+"Con esta hora, sitio y coordenadas el campo queda %.0f° bajo el horizonte: "
+"revisá si la hora es local y no UT, o el signo de la longitud."
+msgstr ""
+
+#: core/ag/hdrfix.c:775
+#, c-format
+msgid "Falta OBJCTALT, la altura del centro a mitad de la exposición: %.1f°."
+msgstr ""
+
+#: core/ag/hdrfix.c:780
+#, c-format
+msgid "OBJCTALT dice %.1f° y con la hora, el sitio y las coordenadas da %.1f°."
+msgstr ""
+
+#: core/ag/hdrfix.c:786
+#, c-format
+msgid ""
+"Falta OBJCTAZ, el acimut del centro (desde el norte por el este): %.1f°."
+msgstr ""
+
+#: core/ag/hdrfix.c:791
+#, c-format
+msgid "Falta OBJCTHA, el ángulo horario del centro: %+.2f h."
+msgstr ""
+
+#: core/ag/hdrfix.c:798
+#, c-format
+msgid "Falta AIRMASS, la masa de aire a mitad de la exposición: %.3f."
+msgstr ""
+
+#: core/ag/hdrfix.c:802
+#, c-format
+msgid "AIRMASS se calculó con el sitio en 0; con el de Preferencias da %.3f."
+msgstr ""
+
+#: core/ag/hdrfix.c:806
+#, c-format
+msgid ""
+"AIRMASS dice %.3f y a mitad de la exposición da %.3f (¿calculada al "
+"comienzo, o con otro sitio?)."
+msgstr ""
+
+#: core/ag/hdrfix.c:810
+#, c-format
+msgid ""
+"El campo está a %.0f° de altura: la extinción y la refracción diferencial "
+"pesan."
+msgstr ""
+
+#: core/ag/hdrfix.c:817
+msgid "Falta LST, el tiempo sidéreo local a mitad de la exposición."
+msgstr ""
+
+#: core/ag/hdrfix.c:823
+msgid ""
+"Falta JD-HELIO, la fecha juliana heliocéntrica a mitad de la exposición "
+"(para curvas de luz)."
+msgstr ""
+
+#: core/ag/hdrfix.c:836
+#, c-format
+msgid "Falta XBINNING: sale de %s."
+msgstr ""
+
+#: core/ag/hdrfix.c:839
+#, c-format
+msgid "Falta YBINNING: sale de %s."
+msgstr ""
+
+#: core/ag/hdrfix.c:842
+#, c-format
+msgid "Falta XBINNING: sale de CCDSUM («%s»)."
+msgstr ""
+
+#: core/ag/hdrfix.c:843
+#, c-format
+msgid "Falta YBINNING: sale de CCDSUM («%s»)."
+msgstr ""
+
+#: core/ag/hdrfix.c:852
+#, c-format
+msgid "Falta XPIXSZ (ancho del píxel en µm): sale de %s."
+msgstr ""
+
+#: core/ag/hdrfix.c:855
+#, c-format
+msgid "Falta YPIXSZ: sale de %s."
+msgstr ""
+
+#: core/ag/hdrfix.c:858
+#, c-format
+msgid "Falta XPIXSZ: sale de Preferencias (%.2f µm)."
+msgstr ""
+
+#: core/ag/hdrfix.c:859
+msgid "Falta YPIXSZ: sale de Preferencias."
+msgstr ""
+
+#: core/ag/hdrfix.c:865
+#, c-format
+msgid "Falta EGAIN (ganancia en e⁻/ADU): GAIN = %g parece estar en e⁻/ADU."
+msgstr ""
+
+#: core/ag/hdrfix.c:867
+#, c-format
+msgid "Falta EGAIN (ganancia en e⁻/ADU): sale de Preferencias (%.2f)."
+msgstr ""
+
+#: core/ag/hdrfix.c:870
+#, c-format
+msgid ""
+"GAIN = %g es el ajuste de ganancia de la cámara, no e⁻/ADU; la ganancia en "
+"e⁻/ADU va en Preferencias."
+msgstr ""
+
+#: core/ag/hdrfix.c:877
+#, c-format
+msgid "Falta CCD-TEMP (temperatura del sensor): sale de %s."
+msgstr ""
+
+#: core/ag/hdrfix.c:884
+#, c-format
+msgid "Falta FOCALLEN (distancia focal en mm): sale de %s."
+msgstr ""
+
+#: core/ag/hdrfix.c:886
+#, c-format
+msgid "Falta FOCALLEN: sale de Preferencias (%.0f mm)."
+msgstr ""
+
+#: core/ag/hdrfix.c:890
+#, c-format
+msgid ""
+"FOCALLEN = %s parece estar en metros; MaxIm y los demás la esperan en "
+"milímetros."
+msgstr ""
+
+#: core/ag/hdrfix.c:895
+msgid "Falta APTDIA (apertura en mm): sale de APERTURE."
+msgstr ""
+
+#: core/ag/hdrfix.c:897
+#, c-format
+msgid "Falta APTDIA: sale de Preferencias (%.0f mm)."
+msgstr ""
+
+#: core/ag/hdrfix.c:903
+#, c-format
+msgid "Falta INSTRUME (la cámara): sale de %s."
+msgstr ""
+
+#: core/ag/hdrfix.c:907
+#, c-format
+msgid "Falta FILTER: sale de %s («%s»)."
+msgstr ""
+
+#: core/ag/hdrfix.c:910
+msgid "No dice el filtro: se toma como sin filtro (clear)."
+msgstr ""
+
+#: core/ag/hdrfix.c:917
+#, c-format
+msgid "Falta IMAGETYP: %s dice «%s»."
+msgstr ""
+
+#: core/ag/hdrfix.c:926
+msgid "Falta OBSERVER: sale de Preferencias."
+msgstr ""
+
+#: core/ag/hdrfix.c:926
+msgid "OBSERVER está vacío: se completa con Preferencias."
+msgstr ""
+
+#: core/ag/hdrfix.c:932
+msgid "Falta TELESCOP: sale de Preferencias."
+msgstr ""
+
+#: core/ag/hdrfix.c:932
+msgid "TELESCOP está vacío: se completa con Preferencias."
+msgstr ""
+
+#: core/ag/hdrfix.c:936
+msgid ""
+"OBJECT está vacío o falta: no se puede deducir; conviene escribir el nombre "
+"del objeto."
 msgstr ""
 
 #: core/ag/plate.c:250
@@ -1603,7 +2023,7 @@ msgstr ""
 msgid "Tecla"
 msgstr ""
 
-#: ui/app.c:817
+#: ui/app.c:817 ui/hdrfixui.c:154
 msgid "Acción"
 msgstr ""
 
@@ -1730,7 +2150,7 @@ msgid ""
 "escala, si no en píxeles"
 msgstr ""
 
-#: ui/app.c:1087 ui/headedit.c:209
+#: ui/app.c:1087 ui/headedit.c:212
 msgid "Borrar"
 msgstr ""
 
@@ -1776,562 +2196,572 @@ msgstr ""
 msgid "Imagen a pantalla completa. F8 o Esc para volver."
 msgstr ""
 
-#: ui/app.c:1382
+#: ui/app.c:1384
 msgid "_Archivo"
 msgstr ""
 
-#: ui/app.c:1383
+#: ui/app.c:1385
 msgid "_Ver"
 msgstr ""
 
-#: ui/app.c:1384
+#: ui/app.c:1386
 msgid "A_nalizar"
 msgstr ""
 
-#: ui/app.c:1385
+#: ui/app.c:1387
 msgid "Ve_ntana"
 msgstr ""
 
-#: ui/app.c:1386
+#: ui/app.c:1388
 msgid "_Procesar"
 msgstr ""
 
-#: ui/app.c:1387
+#: ui/app.c:1389
 msgid "_Calibración"
 msgstr ""
 
-#: ui/app.c:1388
+#: ui/app.c:1390
 msgid "_Calibrar imágenes…"
 msgstr ""
 
-#: ui/app.c:1388
+#: ui/app.c:1390
 msgid ""
 "Bias, dark, flat y overscan: masters y calibración de las Light (Ctrl+B)"
 msgstr ""
 
-#: ui/app.c:1389
+#: ui/app.c:1391
 msgid "_Tabla de mediciones"
 msgstr ""
 
-#: ui/app.c:1389
+#: ui/app.c:1391
 msgid "Las mediciones fijadas con clic; calibrar ZP y exportar CSV (F)"
 msgstr ""
 
-#: ui/app.c:1390
+#: ui/app.c:1392
 msgid "_Filtros"
 msgstr ""
 
-#: ui/app.c:1391
+#: ui/app.c:1393
 msgid "_Alinear imágenes…"
 msgstr ""
 
-#: ui/app.c:1391
+#: ui/app.c:1393
 msgid ""
 "Alinear por estrellas, por un punto marcado, siguiendo un objeto o por "
 "centro de brillo (Ctrl+L)"
 msgstr ""
 
-#: ui/app.c:1392
+#: ui/app.c:1394
 msgid "Medir _seeing…"
 msgstr ""
 
-#: ui/app.c:1392
+#: ui/app.c:1394
 msgid ""
 "FWHM del perfil promedio de todas las estrellas útiles, en segundos de arco "
 "(Ctrl+G)"
 msgstr ""
 
-#: ui/app.c:1393
+#: ui/app.c:1395
 msgid "Curva de _crecimiento…"
 msgstr ""
 
-#: ui/app.c:1393
+#: ui/app.c:1395
 msgid ""
 "Flujo encerrado según el radio de apertura: pérdida, corrección de apertura "
 "y radio de SNR máxima (Ctrl+U)"
 msgstr ""
 
-#: ui/app.c:1394
+#: ui/app.c:1396
 msgid "Análisis de _magnitud límite…"
 msgstr ""
 
-#: ui/app.c:1394
+#: ui/app.c:1396
 msgid ""
 "Cuentas de estrellas por magnitud, completitud, SNR y brillo del cielo, "
 "calibrado con estrellas del campo (Ctrl+M)"
 msgstr ""
 
-#: ui/app.c:1395
+#: ui/app.c:1397
 msgid "_Fotometría diferencial…"
 msgstr ""
 
-#: ui/app.c:1395
+#: ui/app.c:1397
 msgid ""
 "Curva de luz de variables sobre una serie: marcar las estrellas una vez, "
 "revisar cuadro a cuadro y medir todo sin cargar las imágenes (Ctrl+D)"
 msgstr ""
 
-#: ui/app.c:1396
+#: ui/app.c:1398
 msgid "_Serie de imágenes…"
 msgstr ""
 
-#: ui/app.c:1396
+#: ui/app.c:1398
 msgid ""
 "Cientos de cuadros sin cargarlos: alineado sin remuestrear, calidad, "
 "película y exclusión (Ctrl+R)"
 msgstr ""
 
-#: ui/app.c:1397
+#: ui/app.c:1399
 msgid "_Combinar imágenes…"
 msgstr ""
 
-#: ui/app.c:1397
+#: ui/app.c:1399
 msgid "Media, mediana, suma o sigma-clip de imágenes alineadas (Ctrl+K)"
 msgstr ""
 
-#: ui/app.c:1398
+#: ui/app.c:1400
 msgid "_Gaussiano (paso bajo)…"
 msgstr ""
 
-#: ui/app.c:1399
+#: ui/app.c:1401
 msgid "Media _móvil…"
 msgstr ""
 
-#: ui/app.c:1400
+#: ui/app.c:1402
 msgid "_Mediana…"
 msgstr ""
 
-#: ui/app.c:1400
+#: ui/app.c:1402
 msgid "Quita píxeles calientes y rayos cósmicos"
 msgstr ""
 
-#: ui/app.c:1401
+#: ui/app.c:1403
 msgid "Mín_imo (erosión)…"
 msgstr ""
 
-#: ui/app.c:1402
+#: ui/app.c:1404
 msgid "Má_ximo (dilatación)…"
 msgstr ""
 
-#: ui/app.c:1403
+#: ui/app.c:1405
 msgid "_Paso alto…"
 msgstr ""
 
-#: ui/app.c:1403
+#: ui/app.c:1405
 msgid "Original menos gaussiano: quita gradientes y fondo"
 msgstr ""
 
-#: ui/app.c:1404
+#: ui/app.c:1406
 msgid "Máscara de _enfoque…"
 msgstr ""
 
-#: ui/app.c:1405
+#: ui/app.c:1407
 msgid "_Laplaciano"
 msgstr ""
 
-#: ui/app.c:1406
+#: ui/app.c:1408
 msgid "_Sobel (bordes)"
 msgstr ""
 
-#: ui/app.c:1407
+#: ui/app.c:1409
 msgid "_Kernel del usuario…"
 msgstr ""
 
-#: ui/app.c:1407
+#: ui/app.c:1409
 msgid "Convolución con una matriz escrita a mano"
 msgstr ""
 
-#: ui/app.c:1408
+#: ui/app.c:1410
 msgid "_Perfil radial en la mirilla"
 msgstr ""
 
-#: ui/app.c:1408
+#: ui/app.c:1410
 msgid "Perfil radial con ajuste de Moffat y gauss (P)"
 msgstr ""
 
-#: ui/app.c:1409
+#: ui/app.c:1411
 msgid "_Calibrar el punto cero…"
 msgstr ""
 
-#: ui/app.c:1409
+#: ui/app.c:1411
 msgid "Magnitudes calibradas a partir de estrellas de catálogo"
 msgstr ""
 
-#: ui/app.c:1410
+#: ui/app.c:1412
+msgid "Sanear las _cabeceras FITS…"
+msgstr ""
+
+#: ui/app.c:1412
+msgid ""
+"Completar y corregir las palabras clave de las imágenes abiertas y de la "
+"serie: fecha, hora, masa de aire, sitio, cámara…"
+msgstr ""
+
+#: ui/app.c:1413
 msgid "_Telescopio, cámara y escala…"
 msgstr ""
 
-#: ui/app.c:1410
+#: ui/app.c:1413
 msgid ""
 "Focal, píxel o escala directa en ″/px; ganancia, ruido de lectura, saturación"
 msgstr ""
 
-#: ui/app.c:1411
+#: ui/app.c:1414
 msgid "Ay_uda"
 msgstr ""
 
-#: ui/app.c:1412
+#: ui/app.c:1415
 msgid "_Abrir…"
 msgstr ""
 
-#: ui/app.c:1412
+#: ui/app.c:1415
 msgid "Abrir imágenes FITS o BMP (Ctrl+O)"
 msgstr ""
 
-#: ui/app.c:1413
+#: ui/app.c:1416
 msgid "_Guardar como FITS…"
 msgstr ""
 
-#: ui/app.c:1413
+#: ui/app.c:1416
 msgid "Guardar la imagen activa como FITS (Ctrl+S)"
 msgstr ""
 
-#: ui/app.c:1414
+#: ui/app.c:1417
 msgid "_Exportar imagen…"
 msgstr ""
 
-#: ui/app.c:1414
+#: ui/app.c:1417
 msgid "Exportar a PNG, JPG o BMP tal como se ve (Ctrl+E)"
 msgstr ""
 
-#: ui/app.c:1415
+#: ui/app.c:1418
 msgid "_Cerrar ventana"
 msgstr ""
 
-#: ui/app.c:1415
+#: ui/app.c:1418
 msgid "Cerrar la ventana activa (Ctrl+W)"
 msgstr ""
 
-#: ui/app.c:1416
+#: ui/app.c:1419
 msgid "_Salir"
 msgstr ""
 
-#: ui/app.c:1417
+#: ui/app.c:1420
 msgid "_Acercar"
 msgstr ""
 
-#: ui/app.c:1417
+#: ui/app.c:1420
 msgid "Acercar (+)"
 msgstr ""
 
-#: ui/app.c:1418
+#: ui/app.c:1421
 msgid "A_lejar"
 msgstr ""
 
-#: ui/app.c:1418
+#: ui/app.c:1421
 msgid "Alejar (−)"
 msgstr ""
 
-#: ui/app.c:1419
+#: ui/app.c:1422
 msgid "Ajustar a la _ventana"
 msgstr ""
 
-#: ui/app.c:1419
+#: ui/app.c:1422
 msgid "Ajustar a la ventana (0)"
 msgstr ""
 
-#: ui/app.c:1420
+#: ui/app.c:1423
 msgid "Zoom _1:1"
 msgstr ""
 
-#: ui/app.c:1420
+#: ui/app.c:1423
 msgid "Zoom 1:1 (1)"
 msgstr ""
 
-#: ui/app.c:1421
+#: ui/app.c:1424
 msgid "_Histograma automático"
 msgstr ""
 
-#: ui/app.c:1421
+#: ui/app.c:1424
 msgid "Histograma automático (H)"
 msgstr ""
 
-#: ui/app.c:1422
+#: ui/app.c:1425
 msgid "_Medir en la mirilla"
 msgstr ""
 
-#: ui/app.c:1422
+#: ui/app.c:1425
 msgid "Fijar la medición donde está el cursor (M o clic)"
 msgstr ""
 
-#: ui/app.c:1423 ui/plots.c:576
+#: ui/app.c:1426 ui/plots.c:576
 msgid "_Estadística de la imagen"
 msgstr ""
 
-#: ui/app.c:1423
+#: ui/app.c:1426
 msgid "Estadística completa (S)"
 msgstr ""
 
-#: ui/app.c:1424
+#: ui/app.c:1427
 msgid "_Cascada"
 msgstr ""
 
-#: ui/app.c:1424
+#: ui/app.c:1427
 msgid "Ventanas en cascada (C)"
 msgstr ""
 
-#: ui/app.c:1425
+#: ui/app.c:1428
 msgid "_Mosaico"
 msgstr ""
 
-#: ui/app.c:1425
+#: ui/app.c:1428
 msgid "Ventanas en mosaico (T)"
 msgstr ""
 
-#: ui/app.c:1426
+#: ui/app.c:1429
 msgid "Mosaico _horizontal"
 msgstr ""
 
-#: ui/app.c:1426
+#: ui/app.c:1429
 msgid "Todas en una fila"
 msgstr ""
 
-#: ui/app.c:1427
+#: ui/app.c:1430
 msgid "Mosaico _vertical"
 msgstr ""
 
-#: ui/app.c:1427
+#: ui/app.c:1430
 msgid "Todas en una columna"
 msgstr ""
 
-#: ui/app.c:1428
+#: ui/app.c:1431
 msgid "Ma_ximizar o restaurar"
 msgstr ""
 
-#: ui/app.c:1428
+#: ui/app.c:1431
 msgid "Maximizar en la mesa (X)"
 msgstr ""
 
-#: ui/app.c:1429
+#: ui/app.c:1432
 msgid "_Siguiente"
 msgstr ""
 
-#: ui/app.c:1429
+#: ui/app.c:1432
 msgid "Ventana siguiente: blink a mano (Espacio o Tab)"
 msgstr ""
 
-#: ui/app.c:1430
+#: ui/app.c:1433
 msgid "_Velocidad del blink"
 msgstr ""
 
-#: ui/app.c:1431
+#: ui/app.c:1434
 msgid "_Intervalo del blink…"
 msgstr ""
 
-#: ui/app.c:1431
+#: ui/app.c:1434
 msgid "Cada cuánto cambia la imagen a 1× (por defecto 500 ms)"
 msgstr ""
 
-#: ui/app.c:1432
+#: ui/app.c:1435
 msgid "_Anterior"
 msgstr ""
 
-#: ui/app.c:1432
+#: ui/app.c:1435
 msgid "Ventana anterior (Mayús+Tab)"
 msgstr ""
 
-#: ui/app.c:1433
+#: ui/app.c:1436
 msgid "_Teclas"
 msgstr ""
 
-#: ui/app.c:1433
+#: ui/app.c:1436
 msgid "Lista de teclas (F1)"
 msgstr ""
 
-#: ui/app.c:1434
+#: ui/app.c:1437
 msgid "_Referencias y métodos"
 msgstr ""
 
-#: ui/app.c:1434
+#: ui/app.c:1437
 msgid "Libros, artículos y nombres de los métodos de cada operación"
 msgstr ""
 
-#: ui/app.c:1435
+#: ui/app.c:1438
 msgid "_Isofotas sobre la imagen…"
 msgstr ""
 
-#: ui/app.c:1435
+#: ui/app.c:1438
 msgid "Curvas de nivel en toda la imagen activa (Mayús+O)"
 msgstr ""
 
-#: ui/app.c:1436
+#: ui/app.c:1439
 msgid "Isofotas en _bandas…"
 msgstr ""
 
-#: ui/app.c:1436
+#: ui/app.c:1439
 msgid "Imagen en escalones de brillo (niveles logarítmicos o lineales)"
 msgstr ""
 
-#: ui/app.c:1437
+#: ui/app.c:1440
 msgid "_Larson-Sekanina (gradiente rotacional)…"
 msgstr ""
 
-#: ui/app.c:1437
+#: ui/app.c:1440
 msgid "Chorros y estructura de cometas alrededor del núcleo"
 msgstr ""
 
-#: ui/app.c:1438
+#: ui/app.c:1441
 msgid "Normalización 1/_ρ…"
 msgstr ""
 
-#: ui/app.c:1438
+#: ui/app.c:1441
 msgid "Multiplica por la distancia al núcleo (comas)"
 msgstr ""
 
-#: ui/app.c:1439
+#: ui/app.c:1442
 msgid "División por el perfil _azimutal…"
 msgstr ""
 
-#: ui/app.c:1439
+#: ui/app.c:1442
 msgid "Asimetrías de una coma respecto de su promedio por anillos"
 msgstr ""
 
-#: ui/app.c:1440
+#: ui/app.c:1443
 msgid "_Deconvolución Richardson-Lucy…"
 msgstr ""
 
-#: ui/app.c:1440
+#: ui/app.c:1443
 msgid "Recuperar resolución con una PSF conocida (no para medir)"
 msgstr ""
 
-#: ui/app.c:1441
+#: ui/app.c:1444
 msgid "Resolver _placa (WCS)…"
 msgstr ""
 
-#: ui/app.c:1441
+#: ui/app.c:1444
 msgid ""
 "Astrometría de la imagen con Gaia DR3 (reducción de Astrographia): agrega el "
 "WCS a la cabecera (Ctrl+P)"
 msgstr ""
 
-#: ui/app.c:1442
+#: ui/app.c:1445
 msgid "Calibración fotométrica _estándar…"
 msgstr ""
 
-#: ui/app.c:1442
+#: ui/app.c:1445
 msgid ""
 "Coeficientes de extinción, transformación y puntos cero con estándares: un "
 "campo a varias alturas o varios campos"
 msgstr ""
 
-#: ui/app.c:1443
+#: ui/app.c:1446
 msgid "_Idioma…"
 msgstr ""
 
-#: ui/app.c:1443
+#: ui/app.c:1446
 msgid "El idioma de las aplicaciones de Sculptor Astro Soft"
 msgstr ""
 
-#: ui/app.c:1444
+#: ui/app.c:1447
 msgid "_Acerca de Photometria"
 msgstr ""
 
-#: ui/app.c:1448
+#: ui/app.c:1451
 msgid "Visión _nocturna"
 msgstr ""
 
-#: ui/app.c:1448
+#: ui/app.c:1451
 msgid "Rojo sobre negro en toda la aplicación (N o F12)"
 msgstr ""
 
-#: ui/app.c:1449
+#: ui/app.c:1452
 msgid "Tema _clásico Unix"
 msgstr ""
 
-#: ui/app.c:1449
+#: ui/app.c:1452
 msgid "Aspecto gris tipo Motif / Window Maker"
 msgstr ""
 
-#: ui/app.c:1450
+#: ui/app.c:1453
 msgid "_Pantalla completa"
 msgstr ""
 
-#: ui/app.c:1451
+#: ui/app.c:1454
 msgid "_Paneles laterales"
 msgstr ""
 
-#: ui/app.c:1452
+#: ui/app.c:1455
 msgid "_Imagen a pantalla completa"
 msgstr ""
 
-#: ui/app.c:1452
+#: ui/app.c:1455
 msgid "Solo la imagen activa, ocupando toda la pantalla (F8; Esc para volver)"
 msgstr ""
 
-#: ui/app.c:1453
+#: ui/app.c:1456
 msgid "_Blink"
 msgstr ""
 
-#: ui/app.c:1453
+#: ui/app.c:1456
 msgid ""
 "Recorrer las imágenes a la vista, todas en el mismo lugar (B; Esc para parar)"
 msgstr ""
 
-#: ui/app.c:1454
+#: ui/app.c:1457
 msgid "_Enlazar vistas"
 msgstr ""
 
-#: ui/app.c:1454
+#: ui/app.c:1457
 msgid "Zoom y desplazamiento comunes a todas las ventanas (L)"
 msgstr ""
 
-#: ui/app.c:1458
+#: ui/app.c:1461
 msgid "_1× (normal)"
 msgstr ""
 
-#: ui/app.c:1458
+#: ui/app.c:1461
 msgid "Una imagen por intervalo"
 msgstr ""
 
-#: ui/app.c:1558
+#: ui/app.c:1561
 msgid "Nocturna"
 msgstr ""
 
-#: ui/app.c:1559
+#: ui/app.c:1562
 msgid "Enlazar"
 msgstr ""
 
-#: ui/app.c:1560
+#: ui/app.c:1563
 msgid "Guardar"
 msgstr ""
 
-#: ui/app.c:1561
+#: ui/app.c:1564
 msgid "Exportar"
 msgstr ""
 
-#: ui/app.c:1562
+#: ui/app.c:1565
 msgid "Abrir"
 msgstr ""
 
-#: ui/app.c:1563 ui/diffphot.c:2554 ui/period.c:559
+#: ui/app.c:1566 ui/diffphot.c:2554 ui/period.c:559
 msgid "Ajustar"
 msgstr ""
 
-#: ui/app.c:1599 ui/calibui.c:506 ui/process.c:311 ui/seeing.c:228
+#: ui/app.c:1602 ui/calibui.c:506 ui/process.c:311 ui/seeing.c:228
 msgid "Imagen"
 msgstr ""
 
-#: ui/app.c:1605
+#: ui/app.c:1608
 msgid "Info"
 msgstr ""
 
-#: ui/app.c:1616
+#: ui/app.c:1619
 msgid "Sesión"
 msgstr ""
 
-#: ui/app.c:1633
+#: ui/app.c:1636
 msgid "Mirilla"
 msgstr ""
 
-#: ui/app.c:1634
+#: ui/app.c:1637
 msgid "Histograma"
 msgstr ""
 
-#: ui/app.c:1636
+#: ui/app.c:1639
 msgid "Cabecera"
 msgstr ""
 
-#: ui/app.c:1637
+#: ui/app.c:1640
 msgid "Registro"
 msgstr ""
 
@@ -2704,7 +3134,7 @@ msgstr ""
 msgid "Las imágenes traen BIASSEC en la cabecera: se puede usar el overscan."
 msgstr ""
 
-#: ui/cli.c:29
+#: ui/cli.c:33
 #, c-format
 msgid ""
 "Photometria %s — procesamiento y fotometría de imágenes astronómicas\n"
@@ -2725,17 +3155,22 @@ msgid ""
 "elegido\n"
 "  photometria --tofits ENTRADA SALIDA [--bitpix -32|16|32]\n"
 "                                          convierte BMP (o FITS) a FITS\n"
+"  photometria --fix-header [--apply] [--backup] ARCHIVO...\n"
+"                                          lo que se puede completar o "
+"corregir en la cabecera\n"
+"                                          (sitio y equipo de la "
+"configuración); --apply lo escribe\n"
 "\n"
 "Presets: minmax, auto, debil, brillante, planetario, luna. Curvas: lineal, "
 "raiz, log, asinh, ecualizacion.\n"
 msgstr ""
 
-#: ui/cli.c:52
+#: ui/cli.c:59
 #, c-format
 msgid "photometria: %s: aviso: %s\n"
 msgstr ""
 
-#: ui/cli.c:95
+#: ui/cli.c:103
 #, c-format
 msgid ""
 "%s\n"
@@ -2743,84 +3178,101 @@ msgid ""
 "  DATE-OBS %s  JD(mitad) %.6f\n"
 msgstr ""
 
-#: ui/cli.c:102
+#: ui/cli.c:110
 #, c-format
 msgid ""
 "  %s mín %.6g  máx %.6g  media %.6g  mediana %.6g  σ %.5g  fondo %.6g ± "
 "%.5g%s\n"
 msgstr ""
 
-#: ui/cli.c:105
+#: ui/cli.c:113
 msgid "  (mediana y fondo de una muestra)"
 msgstr ""
 
-#: ui/cli.c:124
+#: ui/cli.c:132
 msgid "(BITPIX, NAXIS y demás tarjetas estructurales no se muestran)"
-msgstr ""
-
-#: ui/cli.c:146
-#, c-format
-msgid "photometria: no se pudo medir en %s %s\n"
-msgstr ""
-
-#: ui/cli.c:147
-#, c-format
-msgid "archivo   %s\n"
-msgstr ""
-
-#: ui/cli.c:148
-#, c-format
-msgid "centro    %.3f %.3f%s\n"
-msgstr ""
-
-#: ui/cli.c:148 ui/mirilla.c:211
-msgid "  (sin centrar)"
-msgstr ""
-
-#: ui/cli.c:149
-#, c-format
-msgid "radios    %.2f / %.2f – %.2f px\n"
-msgstr ""
-
-#: ui/cli.c:150
-#, c-format
-msgid "fondo     %.4f ± %.4f ADU/px (%d px)\n"
-msgstr ""
-
-#: ui/cli.c:151
-#, c-format
-msgid "flujo     %.3f ADU (%.4f ADU/s, t = %g s)\n"
-msgstr ""
-
-#: ui/cli.c:152
-msgid "ecuación CCD"
-msgstr ""
-
-#: ui/cli.c:152
-msgid "σ del anillo"
-msgstr ""
-
-#: ui/cli.c:153
-#, c-format
-msgid "magnitud  %.4f ± %.4f (ZP %.2f)\n"
 msgstr ""
 
 #: ui/cli.c:154
 #, c-format
-msgid "FWHM      %.3f px  elipticidad %.3f\n"
+msgid "photometria: no se pudo medir en %s %s\n"
 msgstr ""
 
 #: ui/cli.c:155
 #, c-format
+msgid "archivo   %s\n"
+msgstr ""
+
+#: ui/cli.c:156
+#, c-format
+msgid "centro    %.3f %.3f%s\n"
+msgstr ""
+
+#: ui/cli.c:156 ui/mirilla.c:211
+msgid "  (sin centrar)"
+msgstr ""
+
+#: ui/cli.c:157
+#, c-format
+msgid "radios    %.2f / %.2f – %.2f px\n"
+msgstr ""
+
+#: ui/cli.c:158
+#, c-format
+msgid "fondo     %.4f ± %.4f ADU/px (%d px)\n"
+msgstr ""
+
+#: ui/cli.c:159
+#, c-format
+msgid "flujo     %.3f ADU (%.4f ADU/s, t = %g s)\n"
+msgstr ""
+
+#: ui/cli.c:160
+msgid "ecuación CCD"
+msgstr ""
+
+#: ui/cli.c:160
+msgid "σ del anillo"
+msgstr ""
+
+#: ui/cli.c:161
+#, c-format
+msgid "magnitud  %.4f ± %.4f (ZP %.2f)\n"
+msgstr ""
+
+#: ui/cli.c:162
+#, c-format
+msgid "FWHM      %.3f px  elipticidad %.3f\n"
+msgstr ""
+
+#: ui/cli.c:163
+#, c-format
 msgid "pico      %.3f ADU\n"
 msgstr ""
 
-#: ui/cli.c:182
+#: ui/cli.c:190
 #, c-format
 msgid "photometria: preset o curva desconocidos\n"
 msgstr ""
 
-#: ui/cli.c:220
+#: ui/cli.c:253
+#, c-format
+msgid "  nada que agregar ni corregir\n"
+msgstr ""
+
+#: ui/cli.c:257
+#, c-format
+msgid "  escritos %d cambios\n"
+msgstr ""
+
+#: ui/cli.c:262
+#, c-format
+msgid ""
+"\n"
+"(con --apply se escriben)\n"
+msgstr ""
+
+#: ui/cli.c:271
 #, c-format
 msgid "Photometria %s\n"
 msgstr ""
@@ -4344,7 +4796,7 @@ msgstr ""
 msgid "no se pudo guardar"
 msgstr ""
 
-#: ui/filters2.c:67 ui/headedit.c:211 ui/process.c:138
+#: ui/filters2.c:67 ui/headedit.c:214 ui/process.c:138
 msgid "Aplicar"
 msgstr ""
 
@@ -4676,57 +5128,157 @@ msgstr ""
 msgid "Abrí primero una imagen con estrellas (mejor calibrada)."
 msgstr ""
 
-#: ui/headedit.c:38 ui/headedit.c:183 ui/histo.c:102
+#: ui/hdrfixui.c:35
+#, c-format
+msgid "<b>Nada que agregar ni corregir</b> en %d imágenes."
+msgstr ""
+
+#: ui/hdrfixui.c:36
+#, c-format
+msgid ""
+"<b>%d de %d cambios tildados</b> en %d imágenes; %d avisos para revisar a "
+"mano."
+msgstr ""
+
+#: ui/hdrfixui.c:85 ui/headedit.c:211
+msgid "Agregar"
+msgstr ""
+
+#: ui/hdrfixui.c:85
+msgid "Corregir"
+msgstr ""
+
+#: ui/hdrfixui.c:98
+msgid "Sanear las cabeceras FITS"
+msgstr ""
+
+#: ui/hdrfixui.c:100
+msgid "_Escribir en las imágenes"
+msgstr ""
+
+#: ui/hdrfixui.c:137
+#, c-format
+msgid "era «%s»"
+msgstr ""
+
+#: ui/hdrfixui.c:154
+msgid "Palabra / imagen"
+msgstr ""
+
+#: ui/hdrfixui.c:154 ui/headedit.c:197 ui/mirilla.c:18 ui/period.c:537
+msgid "Valor"
+msgstr ""
+
+#: ui/hdrfixui.c:154 ui/hdrfixui.c:194
+msgid "Imágenes"
+msgstr ""
+
+#: ui/hdrfixui.c:154
+msgid "Por qué"
+msgstr ""
+
+#: ui/hdrfixui.c:165
+msgid "Cambios propuestos (abrí cada uno para ver las imágenes)"
+msgstr ""
+
+#: ui/hdrfixui.c:187
+msgid "todas"
+msgstr ""
+
+#: ui/hdrfixui.c:188
+#, c-format
+msgid "%d imágenes"
+msgstr ""
+
+#: ui/hdrfixui.c:194
+msgid "Palabra"
+msgstr ""
+
+#: ui/hdrfixui.c:194
+msgid "Aviso"
+msgstr ""
+
+#: ui/hdrfixui.c:200
+msgid "Avisos (no se arreglan solos)"
+msgstr ""
+
+#: ui/hdrfixui.c:206
+msgid ""
+"Solo se reescribe la cabecera: los píxeles quedan intactos, byte por byte. "
+"Cada palabra que entra lleva al final del comentario el nombre del programa "
+"y una línea HISTORY que dice de dónde salió, con la fecha; las corregidas "
+"dicen también qué valor tenían."
+msgstr ""
+
+#: ui/hdrfixui.c:213
+msgid "Guardar antes una _copia de cada archivo (.bak)"
+msgstr ""
+
+#: ui/hdrfixui.c:238
+#, c-format
+msgid "%d palabras agregadas y %d corregidas en %d imágenes"
+msgstr ""
+
+#: ui/headedit.c:41 ui/headedit.c:186 ui/histo.c:102
 msgid "Sin imagen"
 msgstr ""
 
-#: ui/headedit.c:43
+#: ui/headedit.c:46
 #, c-format
 msgid "%s · BITPIX %d · %d×%d%s · %d tarjetas"
 msgstr ""
 
-#: ui/headedit.c:133
+#: ui/headedit.c:136
 #, c-format
 msgid ""
 "Renglón %d: «%s» no es una palabra clave FITS válida (hasta 8 caracteres: A-"
 "Z, 0-9, - y _)."
 msgstr ""
 
-#: ui/headedit.c:134
+#: ui/headedit.c:137
 #, c-format
 msgid "Renglón %d: «%s» la escribe el programa al guardar; no se puede editar."
 msgstr ""
 
-#: ui/headedit.c:163
+#: ui/headedit.c:166
 msgid "Cabecera actualizada. Se escribe al guardar (Ctrl+S)."
 msgstr ""
 
-#: ui/headedit.c:193
+#: ui/headedit.c:196
 msgid "Clave"
 msgstr ""
 
-#: ui/headedit.c:194 ui/mirilla.c:18 ui/period.c:537
-msgid "Valor"
-msgstr ""
-
-#: ui/headedit.c:195
+#: ui/headedit.c:198
 msgid "Comentario"
 msgstr ""
 
-#: ui/headedit.c:208
-msgid "Agregar"
-msgstr ""
-
-#: ui/headedit.c:210
+#: ui/headedit.c:213
 msgid "Deshacer"
 msgstr ""
 
-#: ui/headedit.c:212
+#: ui/headedit.c:215
 msgid "Agregar una tarjeta debajo de la seleccionada"
 msgstr ""
 
-#: ui/headedit.c:213
+#: ui/headedit.c:216
 msgid "Validar y pasar los cambios a la imagen (se escriben al guardar)"
+msgstr ""
+
+#: ui/headedit.c:256
+msgid "el archivo es de solo lectura: no se toca"
+msgstr ""
+
+#: ui/headedit.c:310
+msgid ""
+"No hay imágenes abiertas desde un archivo ni una serie: la cabecera se sanea "
+"en el archivo FITS."
+msgstr ""
+
+#: ui/headedit.c:342
+#, c-format
+msgid ""
+"No se pudieron escribir algunas cabeceras:\n"
+"%s"
 msgstr ""
 
 #: ui/help.c:69

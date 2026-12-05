@@ -38,6 +38,39 @@ void pm_series_free(PmSeries *s)
     s->site_lat = la; s->site_lon = lo;
 }
 
+/* Hora, exposición, masa de aire, centro, filtro y fecha, de la cabecera. */
+static void frame_meta(const PmSeries *s, PmFrame *f, const PmHeader *h)
+{
+    f->jd = pm_header_jd_mid(h, 0);
+    f->exptime = NAN;
+    if (!pm_header_get_double(h, "EXPTIME", &f->exptime)) pm_header_get_double(h, "EXPOSURE", &f->exptime);
+    /* AIRMASS de la cabecera salvo que el sitio venga en 0,0 (ver airmass.h). */
+    f->airmass = pm_airmass_for(h, f->jd, s->site_lat, s->site_lon, NULL);
+    f->ra = f->dec = NAN;
+    {
+        char t[80];
+        double v;
+        if (pm_header_get_str(h, "OBJCTRA", t, sizeof t) && pm_parse_angle(t, &v, NULL)) f->ra = v * 15;
+        else if (pm_header_get_double(h, "RA", &v)) f->ra = v;
+        if (pm_header_get_str(h, "OBJCTDEC", t, sizeof t) && pm_parse_angle(t, &v, NULL)) f->dec = v;
+        else if (pm_header_get_double(h, "DEC", &v)) f->dec = v;
+    }
+    pm_header_get_str(h, "FILTER", f->filter, sizeof f->filter);
+    pm_header_get_str(h, "DATE-OBS", f->date, sizeof f->date);
+}
+
+int pm_series_reread(PmSeries *s, int i)
+{
+    if (i < 0 || i >= s->n) return -1;
+    PmHeader *h = NULL;
+    int w, hh, nc;
+    char m[256];
+    if (pm_fits_read_header(s->f[i].path, &h, &w, &hh, &nc, m, sizeof m) != PM_OK) return -1;
+    frame_meta(s, &s->f[i], h);
+    pm_header_free(h);
+    return 0;
+}
+
 int pm_series_add(PmSeries *s, const char *path, char *msg, size_t len)
 {
     for (int i = 0; i < s->n; i++) if (!strcmp(s->f[i].path, path)) return 0;   /* ya está */
@@ -61,22 +94,7 @@ int pm_series_add(PmSeries *s, const char *path, char *msg, size_t len)
     const char *b = strrchr(path, '/');
     f->name = strdup(b ? b + 1 : path);
     f->w = w; f->h = hh; f->nchan = nc;
-    f->jd = pm_header_jd_mid(h, 0);
-    f->exptime = NAN;
-    if (!pm_header_get_double(h, "EXPTIME", &f->exptime)) pm_header_get_double(h, "EXPOSURE", &f->exptime);
-    /* AIRMASS de la cabecera salvo que el sitio venga en 0,0 (ver airmass.h). */
-    f->airmass = pm_airmass_for(h, f->jd, s->site_lat, s->site_lon, NULL);
-    f->ra = f->dec = NAN;
-    {
-        char t[80];
-        double v;
-        if (pm_header_get_str(h, "OBJCTRA", t, sizeof t) && pm_parse_angle(t, &v, NULL)) f->ra = v * 15;
-        else if (pm_header_get_double(h, "RA", &v)) f->ra = v;
-        if (pm_header_get_str(h, "OBJCTDEC", t, sizeof t) && pm_parse_angle(t, &v, NULL)) f->dec = v;
-        else if (pm_header_get_double(h, "DEC", &v)) f->dec = v;
-    }
-    pm_header_get_str(h, "FILTER", f->filter, sizeof f->filter);
-    pm_header_get_str(h, "DATE-OBS", f->date, sizeof f->date);
+    frame_meta(s, f, h);
     f->fwhm = f->bg = f->bg_sigma = f->transp = f->rms = NAN;
     pm_header_free(h);
     s->n++;

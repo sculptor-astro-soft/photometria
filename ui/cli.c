@@ -4,6 +4,10 @@
 #include "../core/fits.h"
 #include "../core/load.h"
 #include "i18n.h"
+#include "hdrfixui.h"
+
+void pm_hdrfix_config(HfConfig *h);
+int  pm_hdrfix_write(const char *path, const HfList *l, const char *software, char *err, size_t errlen);
 
 #include <math.h>
 #include <stdlib.h>
@@ -13,7 +17,7 @@
 int pm_export_image(const PmImage *img, const PmLut *lut, const char *path, char *msg, size_t len);
 
 static const char *const cmds[] = { "--help", "-h", "--version", "--info", "--header",
-                                    "--stats", "--phot", "--export", "--tofits", NULL };
+                                    "--stats", "--phot", "--export", "--tofits", "--fix-header", NULL };
 
 int pm_cli_wants(int argc, char **argv)
 {
@@ -38,7 +42,10 @@ _("Photometria %s — procesamiento y fotometría de imágenes astronómicas\n"
 "  photometria --export ENTRADA SALIDA [--preset NOMBRE] [--curve NOMBRE]\n"
 "                                          PNG, JPG o BMP con el estiramiento elegido\n"
 "  photometria --tofits ENTRADA SALIDA [--bitpix -32|16|32]\n"
-"                                          convierte BMP (o FITS) a FITS\n\n"
+"                                          convierte BMP (o FITS) a FITS\n"
+"  photometria --fix-header [--apply] [--backup] ARCHIVO...\n"
+"                                          lo que se puede completar o corregir en la cabecera\n"
+"                                          (sitio y equipo de la configuración); --apply lo escribe\n\n"
 "Presets: minmax, auto, debil, brillante, planetario, luna. Curvas: lineal, raiz, log, asinh, ecualizacion.\n"),
            PM_VERSION);
 }
@@ -64,7 +71,8 @@ static int is_optarg(int argc, char **argv, int i)
     return i > 1 && argv[i - 1][0] == '-' && argv[i - 1][1] == '-' &&
            strcmp(argv[i - 1], "--info") && strcmp(argv[i - 1], "--stats") &&
            strcmp(argv[i - 1], "--header") && strcmp(argv[i - 1], "--phot") &&
-           strcmp(argv[i - 1], "--export") && strcmp(argv[i - 1], "--tofits");
+           strcmp(argv[i - 1], "--export") && strcmp(argv[i - 1], "--tofits") &&
+           strcmp(argv[i - 1], "--fix-header") && strcmp(argv[i - 1], "--apply") && strcmp(argv[i - 1], "--backup");
 }
 
 /* Argumentos posicionales después del comando. */
@@ -212,6 +220,49 @@ static int cmd_tofits(int argc, char **argv, int from)
     return r ? 1 : 0;
 }
 
+static int cmd_fix_header(int argc, char **argv, int from)
+{
+    char *files[4096];
+    int n = positionals(argc, argv, from, files, 4096), bad = 0, apply = 0, backup = 0;
+    for (int i = from; i < argc; i++) {
+        if (!strcmp(argv[i], "--apply")) apply = 1;
+        if (!strcmp(argv[i], "--backup")) backup = 1;
+    }
+    pm_config_load();
+    HfConfig hc;
+    pm_hdrfix_config(&hc);
+    for (int i = 0; i < n; i++) {
+        PmHeader *h = NULL;
+        int w, hh, nc;
+        char msg[512];
+        if (pm_fits_read_header(files[i], &h, &w, &hh, &nc, msg, sizeof msg) != PM_OK) {
+            fprintf(stderr, "photometria: %s: %s\n", files[i], msg); bad++; continue;
+        }
+        HfList l = {0};
+        hf_analyze(h, w, hh, &hc, &l);
+        int nchg = 0;
+        printf("%s\n", files[i]);
+        for (int j = 0; j < l.n; j++) {
+            const HfItem *it = &l.it[j];
+            if (it->kind == HF_NOTE) { printf("  !  %s\n", it->reason); continue; }
+            char card[81]; hf_card(it, hc.software, card);
+            for (int c = 79; c > 0 && card[c] == ' '; c--) card[c] = 0;
+            printf("  %s  %s\n       %s\n", it->kind == HF_ADD ? "+" : "~", card, it->reason);
+            nchg++;
+        }
+        if (!nchg) printf(_("  nada que agregar ni corregir\n"));
+        else if (apply) {
+            if (backup && hdrfix_backup(files[i], msg, sizeof msg)) { fprintf(stderr, "photometria: %s: %s\n", files[i], msg); bad++; }
+            else if (pm_hdrfix_write(files[i], &l, hc.software, msg, sizeof msg)) { fprintf(stderr, "photometria: %s: %s\n", files[i], msg); bad++; }
+            else printf(_("  escritos %d cambios\n"), nchg);
+        }
+        hf_list_free(&l);
+        pm_header_free(h);
+    }
+    if (!apply) printf(_("\n(con --apply se escriben)\n"));
+    return bad ? 1 : 0;
+}
+
 int pm_cli_run(int argc, char **argv)
 {
     for (int i = 1; i < argc; i++) {
@@ -224,6 +275,7 @@ int pm_cli_run(int argc, char **argv)
         if (!strcmp(a, "--phot")) return cmd_phot(argc, argv, i + 1);
         if (!strcmp(a, "--export")) return cmd_export(argc, argv, i + 1);
         if (!strcmp(a, "--tofits")) return cmd_tofits(argc, argv, i + 1);
+        if (!strcmp(a, "--fix-header")) return cmd_fix_header(argc, argv, i + 1);
     }
     usage();
     return 2;

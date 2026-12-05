@@ -1378,6 +1378,8 @@ static void act_image_only(GtkToggleAction *t, gpointer d)
 
 /* ---------- construcción ---------- */
 
+static void act_hdrfix(GtkAction *a, gpointer d) { (void)a; (void)d; pm_hdrfix_window(); }
+
 static const GtkActionEntry entries[] = {
     { "FileMenu", NULL, N_("_Archivo"), NULL, NULL, NULL },
     { "ViewMenu", NULL, N_("_Ver"), NULL, NULL, NULL },
@@ -1407,6 +1409,7 @@ static const GtkActionEntry entries[] = {
     { "FKernel", NULL, N_("_Kernel del usuario…"), NULL, N_("Convolución con una matriz escrita a mano"), G_CALLBACK(act_f_kernel) },
     { "Radial", NULL, N_("_Perfil radial en la mirilla"), NULL, N_("Perfil radial con ajuste de Moffat y gauss (P)"), G_CALLBACK(act_radial) },
     { "CalZP", NULL, N_("_Calibrar el punto cero…"), NULL, N_("Magnitudes calibradas a partir de estrellas de catálogo"), G_CALLBACK(act_calzp) },
+    { "HdrFix", NULL, N_("Sanear las _cabeceras FITS…"), NULL, N_("Completar y corregir las palabras clave de las imágenes abiertas y de la serie: fecha, hora, masa de aire, sitio, cámara…"), G_CALLBACK(act_hdrfix) },
     { "Camera", NULL, N_("_Telescopio, cámara y escala…"), NULL, N_("Focal, píxel o escala directa en ″/px; ganancia, ruido de lectura, saturación"), G_CALLBACK(act_camera) },
     { "HelpMenu", NULL, N_("Ay_uda"), NULL, NULL, NULL },
     { "Open", GTK_STOCK_OPEN, N_("_Abrir…"), "<control>O", N_("Abrir imágenes FITS o BMP (Ctrl+O)"), G_CALLBACK(act_open) },
@@ -1475,7 +1478,7 @@ static const char *ui_xml =
 "  </menu>"
 "  <menu action='AnalyzeMenu'>"
 "   <menuitem action='Measure'/><menuitem action='PhotTable'/><menuitem action='Radial'/><menuitem action='Stats'/>"
-"   <separator/><menuitem action='Solve'/><separator/><menuitem action='CalZP'/><menuitem action='Camera'/>"
+"   <separator/><menuitem action='Solve'/><separator/><menuitem action='CalZP'/><menuitem action='Camera'/><menuitem action='HdrFix'/>"
 "  </menu>"
 "  <menu action='CalibMenu'>"
 "   <menuitem action='Calib'/><separator/><menuitem action='StdCal'/>"
