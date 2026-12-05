@@ -543,7 +543,10 @@ F1 muestra la lista completa. Las teclas de una letra no actúan mientras se esc
 - Fuentes de la presentación: Marcellus SC y EB Garamond (SIL Open Font License, en `data/fonts`).
 - Módulos comunes de la familia (iguales en todas las apps): `splash` (la presentación), `i18n` (los idiomas),
   `app_icon` (el ícono) y `sculptor_icons` (la barra de herramientas).
-- El núcleo de astrometría (`core/ag`) se comparte con Astrographia.
+- El núcleo de astrometría y de saneamiento de cabeceras (`core/ag`) y la ventana del saneamiento
+  (`ui/hdrfixui.c`) vienen de Astrographia. El saneamiento usa la precesión y el Sol de Meeus (*Astronomical
+  Algorithms*), la masa de aire de Hardie (1962) y de Kasten y Young (1989), y las palabras clave de la norma FITS 4.0,
+  de la convención SBFITSEXT (SBIG, MaxIm DL) y de NOAO/IRAF.
 
 ## Autor
 
