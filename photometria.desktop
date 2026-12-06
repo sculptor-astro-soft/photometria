@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=Sculptor Photometria
+Name=Photometria
 GenericName=Procesamiento y fotometría de imágenes astronómicas
 Comment=Imágenes FITS: histograma, mirilla, fotometría de apertura, cabecera
 Exec=photometria %F
