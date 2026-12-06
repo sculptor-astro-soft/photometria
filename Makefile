@@ -86,6 +86,12 @@ install: $(APP) $(MO)
 	install -m 644 photometria.desktop $(SHARE)/applications/
 	install -m 644 docs/DISENO.md README.md $(SHARE)/doc/photometria/
 	$(MAKE) install-icon
+	install -m 755 uninstall.sh $(SHARE)/photometria/uninstall.sh
+
+# Lo instalado, sin preguntar y sin tocar los archivos del usuario (para eso, ./uninstall.sh).
+# Con un PREFIX en la carpeta personal, deja la carpeta de datos si también tiene archivos del usuario.
+uninstall:
+	sh uninstall.sh --prefix $(DESTDIR)$(PREFIX) --keep-data --yes
 
 # The icon of Photometria: the drawing of its splash medallion (art/icon, made by `make icon`)
 ICON_SIZES = 16 22 24 32 48 64 128 256
@@ -113,7 +119,7 @@ fuzz:
 	    -fno-omit-frame-pointer -o tests/fuzz tests/fuzz.c $(CORE:.o=.c) -lm
 	./tests/fuzz 4000
 
-.PHONY: icon install-icon all test asan fuzz install clean
+.PHONY: icon install-icon all test asan fuzz install clean uninstall
 
 tests/mkfield: tests/mkfield.c $(CORE:.o=.c) core/*.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) -o $@ tests/mkfield.c $(CORE:.o=.c) $(LDLIBS)
