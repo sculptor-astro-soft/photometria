@@ -496,6 +496,25 @@ lenta, seeing variable, una nube que pasa, extinción, una variable y un asteroi
 - un flat;
 - un BMP planetario.
 
+### Desinstalar
+
+```sh
+./uninstall.sh                                   # desde el código fuente
+/usr/local/share/photometria/uninstall.sh    # sin el código: make install deja una copia
+```
+
+Borra **solo Photometria**: el programa, sus datos, las traducciones, la entrada del menú, el ícono y la documentación.
+Después **pregunta si se borran también tus archivos de Photometria** (`~/.local/share/photometria`, `~/.config/photometria`,
+`~/.cache/photometria`); por omisión se conservan. Si hace falta, pide `sudo` solo; los archivos que borra son los del
+usuario que lo llamó.
+
+**Nunca toca lo que comparten todas las apps** (`~/.config/sculptor-astro-soft`: el idioma y el perfil del
+observador). Eso se ofrece borrar solo al desinstalar la suite entera, con `observatorium/uninstall.sh`.
+
+Busca solo dónde está instalada (si no, en `/usr/local`); para otro lugar, `--prefix`. Sin preguntas: `--purge` borra
+también tus archivos y `--keep-data` los conserva; `--dry-run` muestra lo que borraría. `make uninstall` borra solo
+lo instalado.
+
 ## Uso
 
 ### Línea de comandos
