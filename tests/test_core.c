@@ -18,6 +18,16 @@
 #include "../core/airmass.h"
 #include "../core/platesolve.h"
 #include "../core/timescale.h"
+#include "../core/cosmic.h"
+#include "../core/pixmath.h"
+#include "../core/adjust.h"
+#include "../core/rgb.h"
+#include "../core/camchar.h"
+#include "../core/cmd.h"
+#include "../core/phase.h"
+#include "../core/minima.h"
+#include "../core/cometphys.h"
+#include "../core/galaxy.h"
 #include "../core/contour.h"
 #include "../core/comet.h"
 #include "../core/deconv.h"
@@ -483,6 +493,815 @@ static double c_check(const PmImage *o, double *worst)
     return med;
 }
 
+
+/* Franjas (fringing): un patrón curvo aditivo, de amplitud distinta en cada
+ * imagen, sobre un cielo de 1000 ADU, con estrellas corridas entre imágenes. */
+static double fringe_model(int x, int y)
+{
+    double u = (x - 40) * 0.8 + 0.004 * (y - 150) * (y - 150) + 0.0015 * (x - 200) * (x - 200);
+    return sin(2 * M_PI * u / 23.0) * (0.6 + 0.4 * cos(y / 60.0));
+}
+
+static void test_fringe(void)
+{
+    const int W = 400, H = 300, N = 12;
+    uint64_t rng0 = rng;
+    double amp[N];
+    double sx0[25], sy0[25], sf[25];
+    for (int k = 0; k < 25; k++) { sx0[k] = 30 + 340 * urand(); sy0[k] = 30 + 240 * urand(); sf[k] = 5e3 * pow(10, 2 * urand()); }
+    PmCalSrc src[N];
+    PmImage *im[N];
+    for (int i = 0; i < N; i++) {
+        amp[i] = 30 + 25 * sin(i);                        /* el OH cambia durante la noche: 5 a 55 ADU */
+        PmImage *img = pm_image_new(W, H, 1);
+        for (int y = 0; y < H; y++)
+            for (int x = 0; x < W; x++) img->data[(size_t)y * W + x] = (float)(1000 + amp[i] * fringe_model(x, y) + 8 * gauss());
+        double dx = 13.0 * (i % 4) - 20, dy = 11.0 * (i / 4) - 11;   /* dithering */
+        for (int k = 0; k < 25; k++) add_gauss_star(img, sx0[k] + dx, sy0[k] + dy, sf[k], 1.5);
+        pm_header_set_double(img->hdr, "EXPTIME", 60, NULL);
+        pm_header_set_str(img->hdr, "FILTER", "I", NULL);
+        im[i] = img;
+        src[i].path = NULL;
+        src[i].img = img;
+    }
+    PmCalibParams p;
+    pm_calib_defaults(&p);
+    PmMasters m;
+    memset(&m, 0, sizeof m);
+    char msg[2048];
+    int r = pm_make_master(PM_MASTER_FRINGE, src, N, &p, &m, NULL, NULL, msg, sizeof msg);
+    CHECK(r == 0 && m.fringe && m.fringe_used >= 8, "fringing: patrón armado con %d de %d imágenes (%s)", m.fringe_used, N, msg);
+    CHECK(m.nfringe_pairs >= 50, "fringing: %d pares de control", m.nfringe_pairs);
+    /* El patrón se parece al modelo (correlación) */
+    double sab = 0, saa = 0, sbb = 0;
+    for (int y = 10; y < H - 10; y++)
+        for (int x = 10; x < W - 10; x++) {
+            double a = m.fringe->data[(size_t)y * W + x], b = fringe_model(x, y);
+            sab += a * b; saa += a * a; sbb += b * b;
+        }
+    double corr = sab / sqrt(saa * sbb);
+    CHECK(corr > 0.95, "fringing: el patrón sigue al modelo (correlación %.3f)", corr);
+    /* Calibrar: el cielo queda plano, y la estrella igual. */
+    double worst = 0, before = 0;
+    for (int i = 0; i < N; i += 3) {
+        PmImage *out = NULL;
+        r = pm_calibrate(im[i], &p, &m, &out, msg, sizeof msg);
+        CHECK(r == 0 && out && pm_header_find(out->hdr, "FRINGCOR") >= 0, "fringing: imagen %d calibrada (%s)", i, msg);
+        if (!out) continue;
+        /* rms del cielo lejos de las estrellas, antes y después */
+        double s0 = 0, s1 = 0;
+        int k = 0;
+        for (int y = 5; y < H - 5; y += 3)
+            for (int x = 5; x < W - 5; x += 3) {
+                double dx = 13.0 * (i % 4) - 20, dy = 11.0 * (i / 4) - 11;
+                int near = 0;
+                for (int q = 0; q < 25 && !near; q++) if (hypot(x - sx0[q] - dx, y - sy0[q] - dy) < 15) near = 1;
+                if (near) continue;
+                double v0 = im[i]->data[(size_t)y * W + x] - 1000, v1 = out->data[(size_t)y * W + x] - 1000;
+                s0 += v0 * v0; s1 += v1 * v1; k++;
+            }
+        s0 = sqrt(s0 / k); s1 = sqrt(s1 / k);
+        worst = fmax(worst, s1); before = fmax(before, s0);
+        pm_image_free(out);
+    }
+    CHECK(worst < 10, "fringing: rms del cielo %.1f ADU después (ruido 8; antes hasta %.1f)", worst, before);
+    /* Sin dithering: todas en el mismo lugar → se usan todas y se avisa. */
+    PmImage *same[6];
+    PmCalSrc s2[6];
+    for (int i = 0; i < 6; i++) {
+        same[i] = pm_image_copy(im[0]);
+        for (size_t q = 0; q < (size_t)W * H; q++) same[i]->data[q] += (float)(8 * gauss());
+        s2[i].path = NULL; s2[i].img = same[i];
+    }
+    PmMasters m2;
+    memset(&m2, 0, sizeof m2);
+    r = pm_make_master(PM_MASTER_FRINGE, s2, 6, &p, &m2, NULL, NULL, msg, sizeof msg);
+    CHECK(r == 0 && m2.fringe_used == 6 && strstr(msg, "agujeros"), "fringing sin dithering: usa las 6 y avisa (%s)", msg);
+    pm_masters_free(&m2);
+    for (int i = 0; i < 6; i++) pm_image_free(same[i]);
+    /* Guardado como «Master Fringe» y vuelto a preparar: mismos pares. */
+    PmMasters m3;
+    memset(&m3, 0, sizeof m3);
+    m3.fringe = pm_image_copy(m.fringe);
+    pm_fringe_prepare(&m3);
+    CHECK(m3.nfringe_pairs == m.nfringe_pairs, "fringing: los pares se recalculan igual de un patrón cargado");
+    pm_masters_free(&m3);
+    pm_masters_free(&m);
+    for (int i = 0; i < N; i++) pm_image_free(im[i]);
+    rng = rng0;
+}
+
+/* Rayos cósmicos: estrellas de FWHM 2.8 px (bastante submuestreadas) y 40
+ * rayos de 1 a 8 píxeles, sobre 500 ADU de cielo con ruido de Poisson. */
+static void test_cosmic(void)
+{
+    const int W = 300, H = 300, NS = 40, NR = 40;
+    uint64_t rng0 = rng;
+    PmImage *img = pm_image_new(W, H, 1);
+    for (size_t q = 0; q < (size_t)W * H; q++) img->data[q] = (float)(500 + sqrt(500 / 1.5) * gauss());
+    double sx[NS], sy[NS], sf[NS];
+    for (int k = 0; k < NS; k++) {
+        sx[k] = 15 + 270 * urand(); sy[k] = 15 + 270 * urand(); sf[k] = 2e3 * pow(10, 2.3 * urand());
+        add_gauss_star(img, sx[k], sy[k], sf[k], 1.2);
+    }
+    PmImage *clean0 = pm_image_copy(img);     /* sin rayos, para comparar */
+    double rx[NR], ry[NR];
+    for (int k = 0; k < NR; k++) {
+        int x, y, ok;
+        do {
+            x = 5 + (int)(290 * urand()); y = 5 + (int)(290 * urand()); ok = 1;
+            for (int s = 0; s < NS; s++) if (hypot(x - sx[s], y - sy[s]) < 6) ok = 0;
+        } while (!ok);
+        rx[k] = x; ry[k] = y;
+        int len = 1 + k % 8;
+        double amp = 150 + 3000 * urand();
+        int dx = k % 3 == 0 ? 1 : 0, dy = k % 3 == 1 ? 1 : (k % 3 == 2 ? 1 : 0);
+        for (int t = 0; t < len; t++) {
+            int xx = x + t * dx, yy = y + t * dy;
+            if (xx < W && yy < H) img->data[(size_t)yy * W + xx] += (float)(amp * (0.6 + 0.4 * urand()));
+        }
+    }
+    pm_header_set_double(img->hdr, "EGAIN", 1.5, NULL);
+    PmCrParams p;
+    pm_cr_defaults(&p);
+    p.gain = 1.5;
+    p.rdnoise = 5;
+    PmCr *cr;
+    int n, *lab;
+    char msg[256];
+    CHECK(pm_cr_detect(img, &p, &cr, &n, &lab, msg, sizeof msg) == 0, "rayos: detección (%s)", msg);
+    int found = 0, onstar = 0;
+    for (int k = 0; k < NR; k++) {
+        int hit = 0;
+        for (int i = 0; i < n && !hit; i++) if (cr[i].x0 - 1 <= rx[k] && rx[k] <= cr[i].x1 + 1 && cr[i].y0 - 1 <= ry[k] && ry[k] <= cr[i].y1 + 1) hit = 1;
+        found += hit;
+    }
+    for (int i = 0; i < n; i++)
+        for (int s = 0; s < NS; s++) if (hypot(cr[i].x - sx[s], cr[i].y - sy[s]) < 3) { onstar++; break; }
+    CHECK(found >= 36, "rayos: %d de %d encontrados", found, NR);
+    CHECK(onstar <= 1, "rayos: %d detecciones sobre estrellas (de %d), %d en total", onstar, NS, n);
+    CHECK(n > 0 && cr[0].snr >= cr[n - 1].snr && cr[0].npix >= 1, "rayos: ordenados por S/N");
+    /* limpiar: donde había rayos queda el cielo, y las estrellas no cambian */
+    int nc = pm_cr_clean(img, lab, cr, n);
+    double worst = 0;
+    for (int k = 0; k < NR; k++) {
+        int len = 1 + k % 8, dx = k % 3 == 0 ? 1 : 0, dy = k % 3 ? 1 : 0;
+        for (int t = 0; t < len; t++) {
+            int xx = (int)rx[k] + t * dx, yy = (int)ry[k] + t * dy;
+            if (xx >= W || yy >= H) continue;
+            worst = fmax(worst, fabs(img->data[(size_t)yy * W + xx] - clean0->data[(size_t)yy * W + xx]));
+        }
+    }
+    CHECK(nc == n && worst < 120, "rayos: limpieza de %d; diferencia máxima con la imagen sin rayos %.0f ADU (ruido 18)", nc, worst);
+    double dstar = 0;
+    for (int s = 0; s < NS; s++) {
+        double a = 0, b = 0;
+        for (int j = -4; j <= 4; j++) for (int i = -4; i <= 4; i++) {
+            int xx = (int)sx[s] + i, yy = (int)sy[s] + j;
+            a += img->data[(size_t)yy * W + xx]; b += clean0->data[(size_t)yy * W + xx];
+        }
+        dstar = fmax(dstar, fabs(a - b) / (b - 81 * 500));
+    }
+    CHECK(dstar < 0.01, "rayos: el flujo de las estrellas cambia %.4f como máximo", dstar);
+    /* un rayo descartado no se limpia */
+    free(cr); free(lab);
+    pm_image_free(clean0);
+    pm_image_free(img);
+    rng = rng0;
+}
+
+static void test_pixmath(void)
+{
+    PmImage *a = pm_image_new(40, 30, 1), *b = pm_image_new(40, 30, 1), *c = pm_image_new(40, 30, 3);
+    for (int i = 0; i < 40 * 30; i++) {
+        a->data[i] = (float)(100 + i % 40);
+        b->data[i] = (float)(10 + i / 40);
+    }
+    for (int i = 0; i < 40 * 30 * 3; i++) c->data[i] = (float)(i / (40 * 30) + 1);
+    PmImage *im[26] = { 0 };
+    im[0] = a; im[1] = b; im[2] = c;
+    char err[200];
+    PmImage *o = pm_pixmath("(A - B) * 2 + 1", im, err, sizeof err);
+    CHECK(o && o->nchan == 1 && fabs(o->data[0] - ((100 - 10) * 2 + 1)) < 1e-4 && fabs(o->data[40 * 29 + 39] - ((139 - 39) * 2 + 1)) < 1e-4,
+          "pixmath: aritmética básica (%s)", err);
+    pm_image_free(o);
+    o = pm_pixmath("2^3^2 - -1", im, err, sizeof err);
+    CHECK(!o && strstr(err, "ninguna imagen"), "pixmath: sin imágenes da error");
+    o = pm_pixmath("A*0 + 2^3^2 - -1 + x/w", im, err, sizeof err);
+    CHECK(o && fabs(o->data[0] - (513 + 1.0 / 40)) < 1e-3, "pixmath: potencia asociativa a derecha, unario y x/w (%g)", o ? o->data[0] : -1);
+    pm_image_free(o);
+    o = pm_pixmath("norm(A)", im, err, sizeof err);
+    CHECK(o && fabs(o->data[0]) < 1e-6 && fabs(o->data[39] - 1) < 1e-6, "pixmath: norm entre 0 y 1");
+    pm_image_free(o);
+    o = pm_pixmath("A / median(A) + iif(B > 20, 1, 0) + clip(B, 12, 15) + min(A, B) - max(A)", im, err, sizeof err);
+    double want = 100 / 119.5 + 0 + 12 + 10 - 139;
+    CHECK(o && fabs(o->data[0] - want) < 0.02, "pixmath: funciones y reducciones (%g, quería %g; %s)", o ? o->data[0] : -1, want, err);
+    pm_image_free(o);
+    o = pm_pixmath("A + C", im, err, sizeof err);
+    CHECK(o && o->nchan == 3 && fabs(o->data[0] - 101) < 1e-4 && fabs(o->data[2 * 1200] - 103) < 1e-4, "pixmath: mono + color da color");
+    pm_image_free(o);
+    o = pm_pixmath("A / (B - B)", im, err, sizeof err);
+    CHECK(o && isnan(o->data[5]), "pixmath: dividir por cero queda sin dato");
+    pm_image_free(o);
+    o = pm_pixmath("A + (B", im, err, sizeof err);
+    CHECK(!o && strstr(err, "paréntesis"), "pixmath: error de sintaxis (%s)", err);
+    o = pm_pixmath("A + D", im, err, sizeof err);
+    CHECK(!o && strstr(err, "D"), "pixmath: letra sin imagen (%s)", err);
+    o = pm_pixmath("foo(A)", im, err, sizeof err);
+    CHECK(!o && strstr(err, "foo"), "pixmath: función desconocida");
+    PmImage *d = pm_image_new(20, 30, 1);
+    im[3] = d;
+    o = pm_pixmath("A - D", im, err, sizeof err);
+    CHECK(!o && strstr(err, "tamaño"), "pixmath: tamaños distintos");
+    pm_image_free(a); pm_image_free(b); pm_image_free(c); pm_image_free(d);
+}
+
+static void test_adjust(void)
+{
+    CHECK(fabs(pm_scale_eval(PM_SCALE_MTF, 0.2, 0.2) - 0.5) < 1e-12, "ajuste: MTF lleva m a 0.5");
+    CHECK(fabs(pm_scale_eval(PM_SCALE_LOG, 100, 1) - 1) < 1e-12 && pm_scale_eval(PM_SCALE_LOG, 100, 0.1) > 0.5, "ajuste: log levanta lo débil");
+    CHECK(fabs(pm_scale_eval(PM_SCALE_POWER, 2, 0.25) - 0.5) < 1e-12, "ajuste: potencia 2 = raíz");
+    CHECK(pm_scale_eval(PM_SCALE_EXP, 3, 0.5) < 0.5, "ajuste: exponencial baja los medios");
+    PmToneCurve c = { 4, { 0, 0.3, 0.6, 1 }, { 0, 0.1, 0.95, 1 } };
+    int mono = 1;
+    double prev = -1;
+    for (int i = 0; i <= 1000; i++) { double v = pm_tone_eval(&c, 0, i / 1000.0); if (v < prev - 1e-12) mono = 0; prev = v; }
+    CHECK(mono && fabs(pm_tone_eval(&c, 0, 0.3) - 0.1) < 1e-12, "ajuste: curva suave monótona que pasa por los puntos");
+    CHECK(fabs(pm_tone_eval(&c, 1, 0.45) - 0.525) < 1e-12, "ajuste: curva a trazos");
+    PmImage *img = pm_image_new(64, 64, 3);
+    size_t n = 64 * 64;
+    for (size_t i = 0; i < n; i++) {
+        double v = 100 + 900.0 * (i % 64) / 63;
+        img->data[i] = (float)v; img->data[n + i] = (float)(0.5 * v); img->data[2 * n + i] = (float)(0.25 * v);
+    }
+    PmAdjust a;
+    pm_adjust_defaults(&a);
+    a.lo = 0; a.hi = 1000; a.scale = PM_SCALE_ASINH; a.sparam = 10; a.out_units = 1;
+    char msg[100];
+    PmImage *o = pm_adjust_apply(img, &a, msg, sizeof msg);
+    size_t q = 20;
+    double r0 = img->data[q] / img->data[n + q], r1 = o ? o->data[q] / o->data[n + q] : 0;
+    CHECK(o && fabs(r0 - r1) < 1e-4 && o->data[q] > img->data[q] / 1000, "ajuste: asinh conserva el color y levanta (%g %g)", r0, r1);
+    pm_image_free(o);
+    a.preserve_color = 0; a.scale = PM_SCALE_CLAHE; a.sparam = 2.5; a.clahe_tiles = 4;
+    o = pm_adjust_apply(img, &a, msg, sizeof msg);
+    float mn = 1, mx = 0;
+    for (size_t i = 0; o && i < 3 * n; i++) { mn = fminf(mn, o->data[i]); mx = fmaxf(mx, o->data[i]); }
+    CHECK(o && mn >= 0 && mx <= 1 && mx - mn > 0.5, "ajuste: CLAHE queda en 0…1 y estira (%g…%g)", mn, mx);
+    pm_image_free(o);
+    pm_adjust_defaults(&a);
+    a.lo = 0; a.hi = 1000; a.saturation = 0; a.out_units = 2;
+    o = pm_adjust_apply(img, &a, msg, sizeof msg);
+    CHECK(o && fabs(o->data[q] - o->data[n + q]) < 1e-2 && fabs(o->data[q] - o->data[2 * n + q]) < 1e-2, "ajuste: saturación 0 da gris");
+    pm_image_free(o);
+    pm_image_free(img);
+}
+
+static void test_rgb(void)
+{
+    const int W = 200, H = 160;
+    uint64_t rng0 = rng;
+    /* planeta con bandas en G; R y B corridos (dispersión atmosférica) */
+    PmImage *ch[3];
+    double sh[3][2] = { { 2.3, -1.7 }, { 0, 0 }, { -1.1, 0.6 } };
+    for (int c = 0; c < 3; c++) {
+        ch[c] = pm_image_new(W, H, 1);
+        for (int y = 0; y < H; y++)
+            for (int x = 0; x < W; x++) {
+                double X = x + 0.5 - sh[c][0] - 100, Y = y + 0.5 - sh[c][1] - 80, r = hypot(X / 1.07, Y);
+                double v = r < 50 ? 1000 * (0.5 + 0.5 * sqrt(1 - r * r / 2500)) * (1 + 0.2 * sin(Y / 4.0)) : 0;
+                v += 1000 * exp(-((X - 30) * (X - 30) + (Y + 20) * (Y + 20)) / 8.0);
+                ch[c]->data[(size_t)y * W + x] = (float)(v + 5 * gauss());
+            }
+    }
+    PmXform t;
+    double q;
+    char msg[200];
+    int ok = 1;
+    for (int c = 0; c < 3; c += 2) {
+        int r = pm_rgb_estimate(ch[1], 0, ch[c], 0, PM_SHIFT_PHASE, &t, &q, msg, sizeof msg);
+        if (r || fabs(t.c + sh[c][0]) > 0.15 || fabs(t.f + sh[c][1]) > 0.15) {
+            ok = 0;
+            printf("  canal %d: %g %g (quería %g %g) q %g\n", c, t.c, t.f, -sh[c][0], -sh[c][1], q);
+        }
+    }
+    CHECK(ok, "rgb: correlación de fase encuentra el corrimiento con 0.15 px");
+    PmRgbIn in[4] = { { 0 } };
+    for (int k = 1; k <= 3; k++) {
+        in[k].img = ch[k - 1];
+        in[k].weight = 1;
+        pm_rgb_estimate(ch[1], 0, ch[k - 1], 0, PM_SHIFT_PHASE, &in[k].t, &q, msg, sizeof msg);
+    }
+    PmImage *rgb = pm_rgb_combine(in, W, H, 1, msg, sizeof msg);
+    double dmax = 0;
+    for (int y = 40; y < 120; y++)
+        for (int x = 60; x < 140; x++) {
+            size_t i = (size_t)y * W + x;
+            if (hypot(x + 0.5 - 100, y + 0.5 - 80) > 42) continue;   /* el borde del disco está muestreado sin integrar */
+            dmax = fmax(dmax, fabs(rgb->data[i] - rgb->data[W * H + i]));
+        }
+    CHECK(rgb && rgb->nchan == 3 && dmax < 40, "rgb: combinado y alineado (dif. máx R−G %g)", dmax);
+    PmImage *sp[3];
+    CHECK(pm_rgb_split(rgb, sp) == 0 && sp[2]->nchan == 1 && sp[2]->data[5] == rgb->data[2 * W * H + 5], "rgb: separar canales");
+    for (int c = 0; c < 3; c++) pm_image_free(sp[c]);
+    pm_image_free(rgb);
+    for (int c = 0; c < 3; c++) pm_image_free(ch[c]);
+
+    /* campo estelar con estrellas rojizas en promedio: R = 0.5 G, B = 0.8 G */
+    PmImage *f = pm_image_new(300, 300, 3);
+    for (size_t i = 0; i < 3 * 300 * 300; i++) f->data[i] = (float)(100 + 3 * gauss());
+    PmImage *tmp = pm_image_new(300, 300, 1);
+    for (int s = 0; s < 40; s++) {
+        double x = 20 + 260 * urand(), y = 20 + 260 * urand(), fl = 3000 + 20000 * urand();
+        memset(tmp->data, 0, sizeof(float) * 300 * 300);
+        add_gauss_star(tmp, x, y, fl, 1.5);
+        for (size_t i = 0; i < 300 * 300; i++) {
+            f->data[i] += 0.5f * tmp->data[i];
+            f->data[90000 + i] += tmp->data[i];
+            f->data[180000 + i] += 0.8f * tmp->data[i];
+        }
+    }
+    double wt[3];
+    int ns = pm_rgb_star_balance(f, wt);
+    CHECK(ns >= 10 && fabs(wt[0] - 2) < 0.1 && fabs(wt[2] - 1.25) < 0.08, "rgb: balance con %d estrellas: %g %g %g", ns, wt[0], wt[1], wt[2]);
+    pm_image_free(f);
+    pm_image_free(tmp);
+    rng = rng0;
+}
+
+static void test_camchar(void)
+{
+    uint64_t rng0 = rng;
+    const int W = 160, H = 160;
+    const double g = 1.5, rn = 6, bias = 300, fw = 40000, prnu = 0.01;
+    float *pr = malloc(sizeof(float) * W * H);
+    for (int i = 0; i < W * H; i++) pr[i] = (float)(1 + prnu * gauss());   /* patrón fijo del flat */
+    PmImage *fl[16], *bi[2], *dk[6];
+    int nf = 0;
+    double ts[] = { 0.5, 1, 2, 4, 8, 12, 16, 24 };
+    for (int k = 0; k < 8; k++)
+        for (int pair = 0; pair < 2; pair++) {
+            PmImage *im = pm_image_new(W, H, 1);
+            for (int i = 0; i < W * H; i++) {
+                double e = 2500 * ts[k] * pr[i];
+                e = e + sqrt(e) * gauss() + rn * gauss();
+                if (e > fw) e = fw;
+                im->data[i] = (float)(bias + e / g);
+            }
+            pm_header_set_double(im->hdr, "EXPTIME", ts[k], NULL);
+            fl[nf++] = im;
+        }
+    for (int b = 0; b < 2; b++) {
+        bi[b] = pm_image_new(W, H, 1);
+        for (int i = 0; i < W * H; i++) bi[b]->data[i] = (float)(bias + rn / g * gauss() + 0.5 * (i % 7));   /* con patrón fijo */
+    }
+    double dts[3] = { 60, 120, 300 }, temps[2] = { 10, 4 }, rate[2] = { 0.5, 0.25 };   /* e⁻/s: se duplica cada 6 °C */
+    int nd = 0;
+    for (int tt = 0; tt < 2; tt++)
+        for (int k = 0; k < 3; k++) {
+            PmImage *im = pm_image_new(W, H, 1);
+            for (int i = 0; i < W * H; i++) {
+                double e = rate[tt] * dts[k];
+                im->data[i] = (float)(bias + (e + sqrt(e) * gauss() + rn * gauss()) / g + 0.5 * (i % 7));
+            }
+            pm_header_set_double(im->hdr, "EXPTIME", dts[k], NULL);
+            pm_header_set_double(im->hdr, "CCD-TEMP", temps[tt], NULL);
+            dk[nd++] = im;
+        }
+    PmCamResult r;
+    char msg[200];
+    int ok = pm_camchar(fl, nf, bi, 2, dk, nd, &r, msg, sizeof msg) == 0;
+    CHECK(ok && fabs(r.gain - g) / g < 0.03, "cámara: ganancia %.3f e⁻/ADU (verdadera %.2f)", r.gain, g);
+    CHECK(ok && fabs(r.read_noise_e - rn) / rn < 0.06, "cámara: ruido de lectura %.2f e⁻ (verdadero %.1f)", r.read_noise_e, rn);
+    CHECK(ok && fabs(r.full_well_e - fw) / fw < 0.2, "cámara: pozo lleno %.0f e⁻ (verdadero %.0f)", r.full_well_e, fw);
+    CHECK(ok && r.lin_max_dev < 1, "cámara: lineal hasta el 80 %% del pozo (desvío %.2f %%)", r.lin_max_dev);
+    CHECK(ok && fabs(r.dark_rate_e - 0.5) < 0.05 && fabs(r.dark_doubling - 6) < 1.5,
+          "cámara: corriente oscura %.3f e⁻/s, se duplica cada %.1f °C", r.dark_rate_e, r.dark_doubling);
+    for (int i = 0; i < nf; i++) pm_image_free(fl[i]);
+    for (int i = 0; i < nd; i++) pm_image_free(dk[i]);
+    pm_image_free(bi[0]); pm_image_free(bi[1]);
+    free(pr);
+
+    /* estrellas saturadas con derrame: una sola detección, al final */
+    {
+        PmImage *im = pm_image_new(300, 200, 1);
+        for (int i = 0; i < 300 * 200; i++) im->data[i] = (float)(100 + 5 * gauss());
+        for (int s = 0; s < 25; s++) add_gauss_star(im, 20 + 260 * urand(), 20 + 160 * urand(), 3000 + 8000 * urand(), 1.3);
+        for (int y = 60; y < 140; y++)
+            for (int x = 148; x < 153; x++) im->data[(size_t)y * 300 + x] = 50000;   /* meseta y columna derramada */
+        PmStar st[100];
+        int ns = pm_detect_stars(im, 0, 5, st, 100), nsat = 0, first_sat = -1;
+        for (int i = 0; i < ns; i++) if (st[i].peak >= 45000) { nsat++; if (first_sat < 0) first_sat = i; }
+        CHECK(nsat == 0 && ns >= 15, "estrellas: la saturada con derrame no entra si hay estrellas buenas (%d detecciones, %d saturadas)", ns, nsat);
+        pm_image_free(im);
+    }
+
+    /* campo con el sensor inclinado: el FWHM crece hacia +x */
+    PmImage *f = pm_image_new(600, 400, 1);
+    for (int i = 0; i < 600 * 400; i++) f->data[i] = (float)(100 + 4 * gauss());
+    for (int s = 0; s < 220; s++) {
+        double x = 15 + 570 * urand(), y = 15 + 370 * urand(), sig = (2.2 + 1.6 * x / 600) / 2.3548;
+        add_gauss_star(f, x, y, 30000 + 60000 * urand(), sig);
+    }
+    PmFieldMap fm;
+    ok = pm_field_map(f, 0, 5, 4, &fm, msg, sizeof msg) == 0;
+    CHECK(ok && fm.n > 100 && fabs(fm.tilt_dir) < 15 && fm.tilt_pct > 40 && fm.tilt_pct < 75,
+          "campo: inclinación hacia +x (%.0f°, %.0f %% de lado a lado, %d estrellas; %s)", fm.tilt_dir, fm.tilt_pct, fm.n, msg);
+    if (ok) pm_field_map_free(&fm);
+    pm_image_free(f);
+
+    /* viñeteo con el centro óptico corrido */
+    PmImage *v = pm_image_new(400, 300, 1);
+    for (int y = 0; y < 300; y++)
+        for (int x = 0; x < 400; x++) {
+            double r = hypot(x + 0.5 - 220, y + 0.5 - 140) / 300, c4 = pow(cos(atan(r)), 4);
+            v->data[(size_t)y * 400 + x] = (float)(20000 * c4 + 30 * gauss());
+        }
+    PmVignette vg;
+    ok = pm_vignette(v, 0, &vg, msg, sizeof msg) == 0;
+    CHECK(ok && fabs(vg.cx - 220) < 6 && fabs(vg.cy - 140) < 6 && vg.corner[0] < 0.40 && vg.corner[0] > 0.30,
+          "viñeteo: centro óptico (%.1f, %.1f), esquina %.2f, 90 %% a %.0f px", vg.cx, vg.cy, vg.corner[0], vg.r90);
+    if (ok) pm_vignette_free(&vg);
+    pm_image_free(v);
+    rng = rng0;
+}
+
+static int cmp_double(const void *a, const void *b)
+{
+    double x = *(const double *)a, y = *(const double *)b;
+    return x < y ? -1 : x > y;
+}
+
+static void test_phase(void)
+{
+    printf("curva de fase H, G\n");
+    /* Tabla I de Tancredi et al. (2012, MPB 39, 14): 5088 Tancredi, 15 noches. La
+     * columna «R(1,1,α)» es la mediana aparente; la reducida es m − 5 log(rΔ). */
+    static const double d[15][5] = {
+        { 2.655, 1.672, 0.33, 15.71, .004 }, { 2.656, 1.673, 0.60, 15.83, .024 }, { 2.657, 1.674, 1.01, 15.79, .008 },
+        { 2.658, 1.678, 2.34, 15.89, .008 }, { 2.659, 1.680, 2.79, 15.91, .018 }, { 2.660, 1.683, 3.23, 15.90, .006 },
+        { 2.660, 1.686, 3.68, 16.01, .007 }, { 2.664, 1.703, 5.86, 16.06, .081 }, { 2.666, 1.722, 7.54, 16.30, .012 },
+        { 2.667, 1.728, 7.95, 16.29, .010 }, { 2.669, 1.746, 9.15, 16.34, .015 }, { 2.675, 1.796, 11.75, 16.48, .020 },
+        { 2.675, 1.804, 12.10, 16.67, .027 }, { 2.678, 1.829, 13.11, 16.68, .035 }, { 2.686, 1.926, 16.04, 16.99, .027 } };
+    double a[15], h[15], e[15];
+    for (int i = 0; i < 15; i++) { a[i] = d[i][2]; h[i] = pm_reduced_mag(d[i][3], d[i][0], d[i][1]); e[i] = d[i][4]; }
+    CHECK(fabs(h[0] - 12.473) < 0.002, "magnitud reducida de la primera noche %.3f", h[0]);
+    PmPhaseFit f;
+    char msg[256];
+    CHECK(pm_phase_fit(PM_PHASE_HG, a, h, e, 15, 0, &f, msg, sizeof msg) == 0, "ajuste H, G: %s", msg);
+    /* El paper da H = 12.36 [12.30, 12.43], G = 0.058 [−0.036, 0.153] (Matlab, sin pesos). */
+    CHECK(fabs(f.p[0] - 12.36) < 0.01, "H = %.3f (paper 12.36)", f.p[0]);
+    CHECK(fabs(f.p[1] - 0.058) < 0.012, "G = %.3f (paper 0.058)", f.p[1]);
+    CHECK(fabs(f.lo[0] - 12.30) < 0.015 && fabs(f.hi[0] - 12.43) < 0.01, "intervalo de H [%.3f, %.3f]", f.lo[0], f.hi[0]);
+    CHECK(fabs(f.lo[1] + 0.036) < 0.01 && fabs(f.hi[1] - 0.153) < 0.015, "intervalo de G [%.3f, %.3f]", f.lo[1], f.hi[1]);
+    CHECK(fabs(pm_student_t(0.975, 13) - 2.1604) < 1e-3, "t de Student 0.975, 13 gl = %.4f", pm_student_t(0.975, 13));
+
+    /* Datos sintéticos de cada modelo: el ajuste recupera los parámetros. */
+    double aa[24], hh[24];
+    for (int m = 0; m < PM_PHASE_NMODELS; m++) {
+        double p0[3] = { 15.2, m == PM_PHASE_HG ? 0.25 : m == PM_PHASE_HG12 ? 0.4 : 0.55, 0.2 };
+        for (int i = 0; i < 24; i++) {
+            aa[i] = 0.5 + i * 1.4;
+            hh[i] = pm_phase_eval(m, p0, aa[i]) + 0.01 * sin(7.3 * i);
+        }
+        CHECK(pm_phase_fit(m, aa, hh, NULL, 24, 0, &f, msg, sizeof msg) == 0, "%s sintético: %s", pm_phase_model_name(m), msg);
+        int ok = 1;
+        for (int j = 0; j < f.np; j++) if (!(f.lo[j] <= p0[j] && p0[j] <= f.hi[j])) ok = 0;
+        CHECK(ok && fabs(f.p[0] - p0[0]) < 0.03, "%s: H %.3f, %s %.3f dentro del intervalo", pm_phase_model_name(m), f.p[0],
+              pm_phase_param_name(m, 1), f.p[1]);
+    }
+    double b[3];
+    pm_phase_g1g2_basis(7.5, b);
+    CHECK(fabs(b[0] - 0.75) < 1e-6 && fabs(b[1] - 0.925) < 1e-6, "φ1, φ2 continuas en 7.5°");
+    pm_phase_g1g2_basis(30, b);
+    CHECK(fabs(b[2]) < 1e-9, "φ3 se anula en 30°");
+    CHECK(fabs(pm_phase_angle(2.655, 1.672, 0.984) - 0.4) < 1.0, "ángulo de fase desde r, Δ, R");
+
+    /* Noche a partir de puntos. */
+    double mg[10], er[10];
+    for (int i = 0; i < 10; i++) { mg[i] = 15 + 0.1 * i; er[i] = 0.02; }
+    PmPhaseNight nt;
+    pm_phase_night_from(mg, er, 10, &nt);
+    CHECK(fabs(nt.mag - 15.45) < 1e-9 && fabs(nt.err - 0.02 / sqrt(10)) < 1e-9 && fabs(nt.range - 0.72) < 1e-9,
+          "noche: mediana %.3f, error %.4f, amplitud %.3f", nt.mag, nt.err, nt.range);
+
+    /* Tabla de texto ida y vuelta. */
+    PmPhaseNight w[2] = { { "2009-01-15", 2.655, 1.672, 0.33, 15.71, 0.004, NAN, 257, 1 },
+                          { "2009-01-16", 2.656, 1.673, 0.60, 15.83, 0.024, NAN, 34, 1 } };
+    CHECK(pm_phase_save(tmp("fase.csv"), w, 2, NULL, msg, sizeof msg) == 0, "guarda la tabla");
+    PmPhaseNight *rd = NULL;
+    int n = pm_phase_load(tmp("fase.csv"), &rd, msg, sizeof msg);
+    CHECK(n == 2 && rd && !strcmp(rd[1].night, "2009-01-16") && fabs(rd[1].alpha - 0.6) < 1e-9 && fabs(rd[1].err - 0.024) < 1e-9,
+          "lee la tabla (%d noches): %s", n, msg);
+    free(rd);
+
+    /* Tamaño y forma. 1 Ceres: H = 3.34, p = 0.090 → D ≈ 950 km; ida y vuelta con el albedo. */
+    double D = pm_ast_diameter(3.34, 0.090);
+    CHECK(fabs(D - 950) < 15, "diámetro de Ceres %.0f km", D);
+    CHECK(fabs(pm_ast_albedo(3.34, D) - 0.090) < 1e-9, "albedo desde el diámetro");
+    /* 5088 Tancredi: A = 0.31 mag a α ≈ 7°, tipo C → a/b ≥ 1.29. */
+    double a0 = pm_amp_at_zero(0.31, 7, 0.015);
+    CHECK(fabs(a0 - 0.2813) < 1e-3 && fabs(pm_ast_elongation(a0) - 1.296) < 2e-3, "A(0) %.3f, a/b ≥ %.3f", a0, pm_ast_elongation(a0));
+    CHECK(pm_ast_types()[0].name && pm_ast_types()[0].pv > 0, "tabla de tipos");
+    /* Corrección de fase: en una noche sobre la curva da exactamente H. */
+    pm_phase_fit(PM_PHASE_HG, a, h, NULL, 15, 0, &f, msg, sizeof msg);
+    double m5 = pm_phase_eval(PM_PHASE_HG, f.p, 5.0) + 5 * log10(2.66 * 1.7);
+    CHECK(fabs(pm_phase_correct(&f, m5, 2.66, 1.7, 5.0) - f.p[0]) < 1e-9, "corrección a fase 0");
+    double c4[9] = { 12, 0.1, 0, 0.15, 0, 0, 0, 0, 0 };
+    CHECK(fabs(pm_fourier_amplitude(c4, 4) - 0.4) < 0.01, "amplitud de la serie %.3f", pm_fourier_amplitude(c4, 4));
+}
+
+static double gauss_rnd(unsigned *st)
+{
+    double u = 0;
+    for (int i = 0; i < 12; i++) { *st = *st * 1103515245u + 12345u; u += ((*st >> 8) & 0xffff) / 65536.0; }
+    return u - 6;
+}
+
+static void test_minima(void)
+{
+    printf("tiempos de mínimo y O−C\n");
+    /* Eclipse gaussiano de 0.5 mag y σ 0.02 d, cadencia de 2 min, ruido 0.01 mag. */
+    const double Tt = 2459000.5432;
+    unsigned st = 7;
+    double t[400], m[400], est[40], sum = 0, sum2 = 0, esum = 0;
+    int nr = 40, bad = 0;
+    for (int r = 0; r < nr; r++) {
+        int n = 0;
+        double sh = 0.013 * (r % 7) / 7.0;        /* el mínimo no siempre en el centro de la noche */
+        for (double tt = Tt - 0.12 + sh; tt < Tt + 0.10 + sh && n < 400; tt += 2.0 / 1440)
+            { t[n] = tt; m[n] = 12 + 0.5 * exp(-0.5 * pow((tt - Tt) / 0.02, 2)) + 0.01 * gauss_rnd(&st); n++; }
+        double tc, half = 0, T, e;
+        int comp, used;
+        if (pm_find_minimum(t, m, n, &tc, &half, &comp) || !comp) { bad++; continue; }
+        if (pm_kvw(t, m, n, tc, half, &T, &e, &used)) { bad++; continue; }
+        est[r] = T; sum += T - Tt; sum2 += (T - Tt) * (T - Tt); esum += e;
+    }
+    CHECK(bad == 0, "mínimo encontrado y medido en todas las curvas (%d fallaron)", bad);
+    double mean = sum / nr, sd = sqrt(sum2 / nr - mean * mean), em = esum / nr;
+    CHECK(fabs(mean) < 3 * sd / sqrt(nr) + 1e-5, "KvW sin sesgo: %.1f s", mean * 86400);
+    printf("    KvW: error medio %.1f s, dispersión %.1f s, sesgo %.1f s\n", em * 86400, sd * 86400, mean * 86400);
+    CHECK(sd < 25.0 / 86400 && em > sd / 3 && em < sd * 3, "error de KvW %.1f s contra la dispersión %.1f s", em * 86400, sd * 86400);
+    (void)est;
+
+    /* O − C: período que crece, con mínimos primarios y secundarios. */
+    const double T0 = 2450000.3, P = 0.3712345, Q = 2e-10;
+    PmMinimum mn[60];
+    for (int i = 0; i < 60; i++) {
+        double E = i * 300 + (i % 3 == 0 ? 0.5 : 0);
+        mn[i].T = T0 + P * E + Q * E * E + 0.0002 * gauss_rnd(&st);
+        mn[i].err = 0.0002;
+        mn[i].secondary = i % 3 == 0;
+        mn[i].use = 1;
+
+    }
+    CHECK(fabs(pm_epoch(mn[30].T, T0, P, 1) - 9000.5) < 1e-9, "época de un secundario %.1f", pm_epoch(mn[30].T, T0, P, 1));
+    PmEphemFit f;
+    char msg[256];
+    CHECK(pm_ephem_fit(mn, 60, T0, P, 0, &f, msg, sizeof msg) == 0, "efeméride lineal: %s", msg);
+    CHECK(pm_ephem_fit(mn, 60, T0, P + 2e-7, 1, &f, msg, sizeof msg) == 0, "efeméride cuadrática: %s", msg);
+    CHECK(fabs(f.Q - Q) < 3 * f.eQ && fabs(f.P - P) < 3 * f.eP + 1e-9 && fabs(f.T0 - T0) < 3 * f.eT0 + 1e-6,
+          "Q = %.3g ± %.1g (simulado %.1g), P = %.8f", f.Q, f.eQ, Q, f.P);
+    printf("    O−C: Q = %.3g ± %.1g (simulado %.1g), dP/dt = %.3g d/año\n", f.Q, f.eQ, Q, f.dPdt);
+    CHECK(fabs(f.dPdt - 2 * Q / P * 365.25) < 3 * 2 * f.eQ / P * 365.25, "dP/dt %.3g d/año", f.dPdt);
+
+    /* Temperatura y distancia. */
+    CHECK(fabs(pm_teff_bv(0.65) - 5778) < 15, "Teff del Sol por B−V %.0f K", pm_teff_bv(0.65));
+    double mv = pm_pl_mv(PM_PL_CEPHEID, 5.366, 0), d = pm_distance_pc(3.95, mv, 0.075);
+    CHECK(fabs(mv + 3.39) < 0.01 && fabs(d - 264) < 5, "δ Cep: M_V %.2f, %.0f pc (HST: 272)", mv, d);
+    CHECK(fabs(pm_pl_mv(PM_PL_RRLYR, 0.5668, -1.39) - 0.664) < 0.001, "RR Lyrae M_V %.3f", pm_pl_mv(PM_PL_RRLYR, 0.5668, -1.39));
+}
+
+static void test_cometphys(void)
+{
+    printf("cometas: coma, polvo, cola y estallidos\n");
+    double ra, dec, R;
+    pm_sun_radec(2448908.5, &ra, &dec, &R);   /* Meeus, ejemplo 25.a: 198.38083°, −7.78507°, 0.99766 UA (de la fecha) */
+    /* Llevado a J2000 por la precesión de 7.2 años: unos +0.10° en AR y −0.04° en Dec. */
+    CHECK(fabs(ra - 198.38083 - 0.10) < 0.02 && fabs(dec + 7.78507 + 0.04) < 0.02 && fabs(R - 0.99766) < 1e-4, "Sol %.4f %.4f %.5f (J2000)", ra, dec, R);
+    pm_sun_radec(2461381.62535, &ra, &dec, &R);   /* astropy get_sun (GCRS): 253.3186°, −22.5501° */
+    CHECK(fabs(ra - 253.3186) < 0.02 && fabs(dec + 22.5501) < 0.02, "Sol en 2026 %.4f %.4f", ra, dec);
+    CHECK(fabs(pm_position_angle(10, 0, 11, 0) - 90) < 1e-6 && fabs(pm_position_angle(10, 0, 10, 1)) < 1e-6, "ángulo de posición");
+    double pa = pm_antisolar_pa(2448908.5, 198.476, -6.82);
+    CHECK(fmin(pa, 360 - pa) < 1, "cometa al norte del Sol: cola hacia el norte (%.1f°)", pa);
+
+    /* Coma 1/ρ y 1/ρ^1.5 sobre cielo 100 con ruido. */
+    unsigned st = 11;
+    for (int q = 0; q < 2; q++) {
+        double k = q ? 1.5 : 1.0;
+        PmImage *im = pm_image_new(301, 301, 1);
+        for (int j = 0; j < 301; j++)
+            for (int i = 0; i < 301; i++) {
+                double d = hypot(i + 0.5 - 150.5, j + 0.5 - 150.5);
+                im->data[(size_t)j * 301 + i] = (float)(100 + 5000 * pow(fmax(d, 0.5), -k) + 2 * gauss_rnd(&st));
+            }
+        /* Una coma 1/ρ no tiene cielo dentro de la imagen: el anillo de cielo lo sobreestima. Aquí, el real. */
+        double sky0 = pm_coma_sky(im, 0, 150.5, 150.5, 120, 148), sky = 100, r[100], v[100], e[100], sl, er;
+        int n = pm_coma_profile(im, 0, 150.5, 150.5, 0, 100, 2, sky, r, v, e, 100);
+        CHECK(pm_coma_slope(r, v, e, n, 4, 40, &sl, &er, NULL) == 0 && fabs(sl + k) < 0.05 + 3 * er, "pendiente %.3f ± %.3f (simulada −%.1f)", sl, er, k);
+        CHECK(sky0 > 100, "el anillo de cielo queda dentro de la coma: %.1f", sky0);
+        /* Con el cielo del anillo (sobreestimado), el resto libre recupera la pendiente. */
+        n = pm_coma_profile(im, 0, 150.5, 150.5, 0, 100, 2, sky0, r, v, e, 100);
+        double cr;
+        CHECK(pm_coma_slope_sky(r, v, e, n, 4, 80, &sl, &er, NULL, &cr) == 0 && fabs(sl + k) < 0.05 + 3 * er,
+              "con resto de cielo libre: %.3f ± %.3f (resto %.1f, debería ser %.1f)", sl, er, cr, 100 - sky0);
+        pm_image_free(im);
+    }
+    /* 174P/Echeclus (Rousselot 2008): Afρ = 100 m, a = 0.5 µm, 1000 kg/m³, p = 0.05 a 13 UA: unos 86 kg/s. */
+    double Q = pm_dust_production(10000, 0.5e-6, 1000, pm_dust_velocity(13), 0.05);
+    CHECK(fabs(Q - 86) < 1.5, "producción de polvo %.1f kg/s", Q);
+
+    /* Cola hacia el ángulo 30° del plano de la imagen. */
+    PmImage *im = pm_image_new(201, 201, 1);
+    for (int j = 0; j < 201; j++)
+        for (int i = 0; i < 201; i++) {
+            double dx = i + 0.5 - 100.5, dy = j + 0.5 - 100.5, d = hypot(dx, dy), a = atan2(dy, dx) - 30 * M_PI / 180;
+            double along = d * cos(a), across = d * sin(a);
+            im->data[(size_t)j * 201 + i] = (float)(50 + (along > 0 ? 200 * exp(-0.5 * across * across / 16) : 0) + gauss_rnd(&st));
+        }
+    double ang[72], av[72];
+    pm_azimuthal_profile(im, 0, 100.5, 100.5, 30, 60, 72, ang, av);
+    double pk = pm_circular_peak(av, 72) * 5 + 2.5;
+    CHECK(fabs(pk - 30) < 2, "dirección de la cola %.1f°", pk);
+    pm_image_free(im);
+
+    /* Estallido de 0.6 mag en t = 30 d sobre un cometa que se apaga despacio. */
+    double t[80], m[80], er2[80], base[80];
+    for (int i = 0; i < 80; i++) {
+        t[i] = i * 0.5;
+        m[i] = 14 + 0.01 * t[i] + 0.03 * gauss_rnd(&st);
+        if (t[i] >= 30) m[i] -= 0.6 * exp(-(t[i] - 30) / 4);
+        er2[i] = 0.03;
+    }
+    PmOutburst ob[4];
+    int no = pm_find_outbursts(t, m, er2, 80, 10, 0.15, 4, ob, 4, base);
+    CHECK(no == 1 && ob[0].t_onset == 30 && ob[0].t_before == 29.5 && fabs(ob[0].dm_peak - 0.6) < 0.15,
+          "%d estallido(s): entre %.1f y %.1f d, %.2f mag", no, no ? ob[0].t_before : 0, no ? ob[0].t_onset : 0, no ? ob[0].dm_peak : 0);
+}
+
+static PmImage *fake_galaxy(int W, double x0, double y0, double eps, double pa, int bd, unsigned *st)
+{
+    PmImage *im = pm_image_new(W, W, 1);
+    double c = cos(pa * M_PI / 180), s = sin(pa * M_PI / 180), q = 1 - eps;
+    for (int j = 0; j < W; j++)
+        for (int i = 0; i < W; i++) {
+            double dx = i + 0.5 - x0, dy = j + 0.5 - y0, u = dx * c + dy * s, v = (-dx * s + dy * c) / q, r = hypot(u, v);
+            double val = bd ? pm_sersic_eval(r, 300, 6, 4) + 150 * exp(-r / 25) : pm_sersic_eval(r, 200, 25, 2);
+            im->data[(size_t)j * W + i] = (float)(100 + val + 2 * gauss_rnd(st));
+        }
+    return im;
+}
+
+static void test_galaxy(void)
+{
+    printf("galaxias: isofotas, Sérsic y bulbo + disco\n");
+    unsigned st = 21;
+    PmImage *im = fake_galaxy(320, 150.3, 160.7, 0.4, 30, 0, &st);
+    PmIsoParams p;
+    pm_iso_defaults(&p);
+    p.x0 = 152; p.y0 = 159; p.eps = 0.15; p.pa = 0;
+    p.sma0 = 15; p.sma_max = 110; p.sky = 100;
+    PmIsophote iso[200];
+    char msg[256];
+    int n = pm_isophotes(im, 0, &p, iso, 200, msg, sizeof msg);
+    CHECK(n > 20, "%d isofotas: %s", n, msg);
+    int bad = 0;
+    double me = 0, mp = 0, mx = 0, my = 0;
+    int k = 0;
+    for (int i = 0; i < n; i++) {
+        if (iso[i].sma < 4 || iso[i].sma > 80 || iso[i].fixed) continue;
+        if (fabs(iso[i].eps - 0.4) > 0.03 || fabs(iso[i].pa - 30) > 3 || hypot(iso[i].x0 - 150.3, iso[i].y0 - 160.7) > 0.2 + 0.01 * iso[i].sma) { bad++; printf("    fuera: a %.1f ε %.3f PA %.1f (%.2f, %.2f)\n", iso[i].sma, iso[i].eps, iso[i].pa, iso[i].x0, iso[i].y0); }
+        me += iso[i].eps; mp += iso[i].pa; mx += iso[i].x0; my += iso[i].y0; k++;
+    }
+    CHECK(k > 10 && bad == 0, "geometría recuperada en %d isofotas (%d fuera): ε %.3f, PA %.1f°, centro %.2f %.2f", k, bad, me / k, mp / k, mx / k, my / k);
+    PmSersicFit f;
+    CHECK(pm_sersic_fit(iso, n, 3, 100, 0, 0, &f, msg, sizeof msg) == 0, "Sérsic: %s", msg);
+    CHECK(fabs(f.n - 2) < 0.1 && fabs(f.re - 25) < 1, "Sérsic n = %.2f ± %.2f (2), re = %.1f ± %.1f px (25)", f.n, f.en, f.re, f.ere);
+    PmGalPhot g;
+    pm_gal_photometry(iso, n, &g);
+    printf("    r_e %.1f, r_P %.1f, C %.2f, total %.0f\n", g.r_e, g.r_pet, g.conc, g.total);
+    CHECK(fabs(g.r_e - 25) < 2.5, "radio efectivo de la curva de crecimiento %.1f px (25)", g.r_e);
+    PmImage *mod = pm_iso_model(im, iso, n);
+    double rs = 0;
+    long kk = 0;
+    /* Fuera del centro (la cúspide de Sérsic no se muestrea bien con píxeles). */
+    for (int j = 60; j < 260; j++) for (int i = 50; i < 250; i++) {
+        if (hypot(i + 0.5 - 150.3, j + 0.5 - 160.7) < 8) continue;
+        double d = im->data[j * 320 + i] - 100 - mod->data[j * 320 + i]; rs += d * d; kk++;
+    }
+    CHECK(sqrt(rs / kk) < 3, "residuo del modelo %.2f ADU (ruido 2)", sqrt(rs / kk));
+    pm_image_free(mod);
+    pm_image_free(im);
+
+    /* Bulbo de Vaucouleurs (re 6) + disco (h 25). */
+    im = fake_galaxy(320, 160.5, 160.5, 0.3, 120, 1, &st);
+    pm_iso_defaults(&p);
+    p.x0 = 160; p.y0 = 161; p.eps = 0.2; p.pa = 100; p.sma0 = 12; p.sma_max = 130; p.sky = 100;
+    n = pm_isophotes(im, 0, &p, iso, 200, msg, sizeof msg);
+    CHECK(pm_sersic_fit(iso, n, 1.5, 120, 1, 4, &f, msg, sizeof msg) == 0, "bulbo + disco: %s", msg);
+    double lb = pm_sersic_total(300, 6, 4, 1), ld = 2 * M_PI * 25 * 25 * 150;
+    CHECK(fabs(f.re - 6) < 1 && fabs(f.h - 25) < 2 && fabs(f.bt - lb / (lb + ld)) < 0.05,
+          "bulbo re %.2f (6), disco h %.1f (25), B/T %.3f (%.3f)", f.re, f.h, f.bt, lb / (lb + ld));
+    pm_image_free(im);
+}
+
+static void test_cmd(void)
+{
+    uint64_t rng0 = rng;
+    const int W = 500, H = 400, NS = 900;
+    /* cúmulo de King (rc = 40 px) con una secuencia: B − V = 0.3 + 0.12·(V − 12) y unas gigantes rojas */
+    double *X = malloc(sizeof(double) * NS), *Y = malloc(sizeof(double) * NS), *Vm = malloc(sizeof(double) * NS), *BV = malloc(sizeof(double) * NS);
+    int n = 0;
+    while (n < NS) {
+        double x, y;
+        if (n < 700) {
+            double r;
+            /* King con rt muy grande: Σ ∝ 1/(1 + (r/rc)²), rc = 40, hasta 500 px */
+            double u = urand(), X2 = 500.0 / 40;
+            r = 40 * sqrt(exp(u * log(1 + X2 * X2)) - 1);
+            double t = 2 * M_PI * urand();
+            x = 260 + r * cos(t); y = 190 + r * sin(t);
+        } else { x = W * urand(); y = H * urand(); }   /* campo */
+        if (x < 15 || y < 15 || x > W - 15 || y > H - 15) continue;
+        X[n] = x; Y[n] = y;
+        Vm[n] = 11 + 6 * pow(urand(), 0.6);
+        BV[n] = n % 9 == 0 ? 1.1 + 0.1 * urand() : 0.3 + 0.12 * (Vm[n] - 12);
+        n++;
+    }
+    /* sistema instrumental: b = B + 1.2 + 0.08·(B − V), v = V + 0.9 − 0.03·(B − V) */
+    PmImage *im[2];
+    for (int k = 0; k < 2; k++) {
+        im[k] = pm_image_new(W, H, 1);
+        for (int i = 0; i < W * H; i++) im[k]->data[i] = (float)(200 + 6 * gauss());
+        double dx = k ? 0 : 3.3, dy = k ? 0 : -2.1;
+        for (int i = 0; i < NS; i++) {
+            double B = Vm[i] + BV[i], m = k ? Vm[i] + 0.9 - 0.03 * BV[i] : B + 1.2 + 0.08 * BV[i];
+            add_gauss_star(im[k], X[i] + dx, Y[i] + dy, pow(10, -0.4 * (m - 25)), 1.3);
+        }
+        pm_header_set_double(im[k]->hdr, "EXPTIME", 1, NULL);
+    }
+    int band[2] = { 0, 1 };
+    PmCmdParams p;
+    pm_cmd_defaults(&p);
+    PmCmd c;
+    char msg[400];
+    int ok = pm_cmd_measure(im, band, 2, 1, &p, &c, msg, sizeof msg) == 0;
+    CHECK(ok && c.n > 500 && fabs(c.xf[0].c + 3.3) < 0.1 && fabs(c.xf[0].f - 2.1) < 0.1,
+          "cúmulo: %d estrellas medidas, B alineada (%.2f, %.2f) (%s)", c.n, c.xf[0].c, c.xf[0].f, msg);
+    CHECK(ok && fabs(c.cx - 260) < 8 && fabs(c.cy - 190) < 8, "cúmulo: centro (%.1f, %.1f)", c.cx, c.cy);
+    /* catálogo: 120 estrellas sueltas del campo con B y V */
+    PmCmdCat *cat = calloc(150, sizeof *cat);
+    int nc = 0;
+    for (int i = 0; i < NS && nc < 150; i += 3) {
+        cat[nc].x = X[i]; cat[nc].y = Y[i];
+        for (int b = 0; b < PM_CMD_NB; b++) cat[nc].mag[b] = NAN;
+        cat[nc].mag[0] = Vm[i] + BV[i]; cat[nc].mag[1] = Vm[i];
+        nc++;
+    }
+    ok = ok && pm_cmd_calibrate(&c, cat, nc, 0, 1, 1.5, 1, msg, sizeof msg) == 0;
+    if (getenv("PM_DEBUG_CMD"))
+        for (int i = 0; i < c.n; i++) if (c.st[i].cat >= 0 && !c.st[i].crowded) {
+            const PmCmdCat *q = &cat[c.st[i].cat];
+            printf("DBG\t%.1f\t%.1f\t%.3f\t%.3f\t%.3f\t%.3f\n", c.st[i].x, c.st[i].y, q->mag[0] - q->mag[1],
+                   c.st[i].inst[0] - q->mag[0] - 1.2 - 0.08 * (q->mag[0] - q->mag[1]), c.st[i].inst[1] - q->mag[1] - 0.9 + 0.03 * (q->mag[0] - q->mag[1]), q->mag[1]);
+        }
+    CHECK(ok && fabs(c.zp[0] + 0.08 * 0.6 - 1.2 - 0.08 * 0.6) < 0.04 && fabs(c.kcol[0] - 0.08) < 0.06 && fabs(c.zp[1] - 0.9) < 0.04 && fabs(c.kcol[1] + 0.03) < 0.06,
+          "cúmulo: calibración B zp %.3f k %.3f, V zp %.3f k %.3f (%s)", c.zp[0], c.kcol[0], c.zp[1], c.kcol[1], msg);
+    /* color calibrado de una estrella suelta brillante */
+    double dev[400];
+    int nchk = 0;
+    for (int i = 0; ok && i < c.n; i++) {
+        PmCmdStar *s = &c.st[i];
+        if (s->crowded || s->saturated || !isfinite(s->cal[0]) || !isfinite(s->cal[1]) || s->cal[1] > 14) continue;
+        for (int j = 0; j < NS; j++)
+            if (hypot(X[j] - s->x, Y[j] - s->y) < 0.7 && nchk < 400) { dev[nchk++] = fabs(s->cal[0] - s->cal[1] - BV[j]); break; }
+    }
+    qsort(dev, (size_t)nchk, sizeof(double), cmp_double);
+    double medd = nchk ? dev[nchk / 2] : 9;
+    CHECK(nchk > 20 && medd < 0.03, "cúmulo: B − V calibrado de las brillantes (error mediano %.3f en %d)", medd, nchk);
+    PmKing kg;
+    {
+        /* el ajuste solo, con las posiciones verdaderas */
+        PmCmd t;
+        memset(&t, 0, sizeof t);
+        t.st = calloc(NS, sizeof(PmCmdStar));
+        for (int i = 0; i < NS; i++) { t.st[i].x = X[i]; t.st[i].y = Y[i]; for (int b = 0; b < PM_CMD_NB; b++) t.st[i].inst[b] = t.st[i].cal[b] = NAN; t.st[i].inst[1] = Vm[i]; }
+        t.n = NS;
+        pm_cmd_center(&t, W, H);
+        int r0 = pm_cmd_king(&t, W, H, NAN, 1, 16, &kg);
+        if (getenv("PM_DEBUG_CMD")) for (int i = 0; i < kg.nb; i++) printf("KG %.1f %.6f %.6f model %.6f\n", kg.r[i], kg.dens[i], kg.err[i], pm_king_eval(&kg, kg.r[i]));
+        CHECK(r0 == 0 && kg.rc > 30 && kg.rc < 52, "King: con las posiciones verdaderas rc %.1f ± %.1f px (verdadero 40), fondo %.2g", kg.rc, kg.rc_err, kg.bg);
+        free(t.st);
+    }
+    ok = ok && pm_cmd_king(&c, W, H, 15.5, 1, 16, &kg) == 0;
+    /* con las detecciones el centro queda incompleto (estrellas encimadas) y rc sale más grande */
+    CHECK(ok && kg.rc > 30 && kg.rc < 100, "cúmulo: King con las detecciones rc %.1f ± %.1f px (verdadero 40, el centro incompleto lo agranda)", kg.rc, kg.rc_err);
+    pm_cmd_free(&c);
+    free(cat); free(X); free(Y); free(Vm); free(BV);
+    pm_image_free(im[0]); pm_image_free(im[1]);
+    rng = rng0;
+}
+
 static void test_calib(void)
 {
     PmSection s;
@@ -787,6 +1606,67 @@ static void test_diffphot(void)
     pm_dp_free(&d);
     pm_series_free(&s);
     rng = rng0;   /* que las pruebas siguientes vean los mismos números de siempre */
+}
+
+/* Montura altacimutal: el campo gira decenas de grados durante la serie.
+ * Las aperturas se llevan girando las posiciones; las imágenes no se
+ * remuestrean. */
+static void test_field_rotation(void)
+{
+    const int W = 400, H = 300, N = 10;
+    uint64_t rng0 = rng;
+    double xs[50], ys[50], fl[50];
+    for (int k = 0; k < 50; k++) { xs[k] = 20 + (W - 40) * urand(); ys[k] = 20 + (H - 40) * urand(); fl[k] = 3000 * pow(10, urand()); }
+    const double px[4] = { 170.3, 240.6, 150.2, 230.7 }, py[4] = { 120.2, 110.5, 180.8, 190.3 };
+    const double pf[4] = { 200000, 150000, 250000, 180000 };
+    PmSeries s;
+    pm_series_init(&s);
+    char name[64], msg[300];
+    double truth[N];
+    for (int i = 0; i < N; i++) {
+        truth[i] = 0.3 * sin(2 * M_PI * i / N);
+        PmImage *img = pm_image_new(W, H, 1);
+        for (int q = 0; q < W * H; q++) img->data[q] = 50 + 5 * gauss();
+        double th = 6.0 * i * M_PI / 180, c = cos(th), sn = sin(th);   /* hasta 54° */
+#define TX(X, Y) (205 + c * ((X) - 200) - sn * ((Y) - 150))
+#define TY(X, Y) (148 + sn * ((X) - 200) + c * ((Y) - 150))
+        for (int k = 0; k < 50; k++) add_gauss_star(img, TX(xs[k], ys[k]), TY(xs[k], ys[k]), fl[k], 1.4);
+        for (int k = 0; k < 4; k++) add_gauss_star(img, TX(px[k], py[k]), TY(px[k], py[k]), pf[k] * (k == 0 ? pow(10, -0.4 * truth[i]) : 1), 1.4);
+#undef TX
+#undef TY
+        char date[40];
+        snprintf(date, sizeof date, "2026-12-01T03:%02d:00", i * 5);
+        pm_header_set_str(img->hdr, "DATE-OBS", date, NULL);
+        pm_header_set_double(img->hdr, "EXPTIME", 20, NULL);
+        pm_header_set_double(img->hdr, "EGAIN", 2, NULL);
+        snprintf(name, sizeof name, "rot_%02d.fits", i);
+        pm_fits_write(tmp(name), img, -32, msg, sizeof msg);
+        pm_image_free(img);
+        pm_series_add(&s, tmp(name), msg, sizeof msg);
+    }
+    pm_series_sort(&s);
+    s.ref = 0;
+    pm_series_analyze(&s, NULL, NULL, 0, NULL, NULL, msg, sizeof msg);
+    int ok = 1;
+    for (int i = 0; i < N; i++)
+        if (s.f[i].state != PM_FR_OK || fabs(-pm_xform_rotation_deg(&s.f[i].xf) - 6.0 * i) > 0.05) ok = 0;
+    CHECK(ok, "giro de campo: la serie mide el giro de cada cuadro (hasta 54°)");
+    PmDiffPhot d;
+    pm_dp_init(&d);
+    pm_dp_resize(&d, s.n);
+    int v = pm_dp_add_star(&d, PM_DP_VAR, px[0], py[0]);
+    for (int k = 1; k < 4; k++) pm_dp_add_star(&d, PM_DP_COMP, px[k], py[k]);
+    pm_dp_measure_all(&d, &s, NULL, NULL, 0, NULL, NULL, msg, sizeof msg);
+    double mag[N], err[N];
+    pm_dp_curve(&d, &s, v, mag, err, NULL);
+    double off = 0, worst = 0, emax = 0;
+    for (int i = 0; i < N; i++) off += (mag[i] - truth[i]) / N;
+    for (int i = 0; i < N; i++) { worst = fmax(worst, isfinite(mag[i]) ? fabs(mag[i] - truth[i] - off) : 9); emax = fmax(emax, err[i]); }
+    /* dentro de 3 veces el error de cada punto (unos 0.004 mag) */
+    CHECK(worst < 3 * emax, "giro de campo: la curva de la variable sin remuestrear (error máximo %.4f mag)", worst);
+    pm_dp_free(&d);
+    pm_series_free(&s);
+    rng = rng0;
 }
 
 static void test_series(void)
@@ -1936,9 +2816,21 @@ int main(void)
     test_psf_fit();
     test_align();
     test_calib();
+    test_fringe();
+    test_cosmic();
+    test_pixmath();
+    test_adjust();
+    test_rgb();
+    test_camchar();
+    test_cmd();
+    test_phase();
+    test_minima();
+    test_cometphys();
+    test_galaxy();
     test_seeing();
     test_growth();
     test_series();
+    test_field_rotation();
     test_diffphot();
     test_moving();
     test_erase();
