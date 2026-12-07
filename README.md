@@ -14,7 +14,7 @@ Soft, que reúne los programas de escritorio. Está escrita en C con GTK2 y Cair
 
 ![Photometria 0.1](docs/captura.png)
 
-## Qué hace (versión 0.11)
+## Qué hace (versión 0.12)
 
 - **Abre FITS** de cualquier BITPIX (8, 16, 32, 64, −32, −64), con BZERO, BSCALE y BLANK. También abre FITS en color
   (NAXIS3 = 3) y **BMP** de 8, 24 y 32 bits, para secuencias planetarias. Un archivo truncado se lee igual: lo que
@@ -52,6 +52,30 @@ Soft, que reúne los programas de escritorio. Está escrita en C con GTK2 y Cair
   `~/.local/share/photometria/logs/AAAA-MM-DD.log`.
 - **Visión nocturna** (N o F12): rojo sobre negro en toda la ventana, incluida la imagen.
 - **Tema clásico Unix**, opcional.
+
+### Corrección de fringing (desde la 0.12)
+
+Las cámaras de iluminación trasera (CCD adelgazados) muestran en R, I y z **franjas de interferencia** curvas sobre el
+cielo: la luz roja se refleja entre las dos caras del silicio y las líneas de emisión del cielo nocturno (OH) dibujan
+el patrón. Es aditivo y su intensidad cambia durante la noche, así que el flat no lo corrige. Photometria lo resta con
+un **patrón de franjas** escalado en cada imagen (Gullixson 1992; Snodgrass y Carry 2013).
+
+- **Pestaña Fringing** en Calibración, junto a Bias, Dark y Flat. Se llena con imágenes de la noche del mismo filtro
+  (**Copiar de Light** usa las mismas de la pestaña Light), mejor con *dithering*.
+- **El patrón** se arma con bias, dark y flat aplicados. A cada imagen se le tapan las estrellas detectadas (un
+  círculo de **Máscara de estrellas** FWHM, más grande para las brillantes), se la pasa a fracción de su cielo y se
+  toma la mediana de cada píxel. Después se quita la variación de gran escala (**Fondo de gran escala**, en px) y lo
+  que quedó sin dato se rellena con los vecinos.
+- **Corrimiento mínimo** (en FWHM): solo entran imágenes cuyas estrellas estén corridas al menos eso respecto de las ya
+  elegidas (por el emparejado de estrellas entre imágenes), así ningún lugar queda tapado por la misma estrella en
+  todas. Con 0 entran todas; si quedan menos de tres, también, y se avisa.
+- **Al calibrar** se resta s·R después del flat. La escala s de cada imagen sale de pares de puntos en máximos y
+  mínimos vecinos del patrón: la mediana de (I_máx − I_mín) / (R_máx − R_mín), sin los pares que caen en una estrella.
+  La cabecera queda con `FRINGCOR` (la escala) y `FRINGERR` (su error), y la escala sigue el brillo del OH durante la
+  noche.
+- **Master Fringe:** el patrón se guarda («Ver masters») y sirve para otras noches con la misma cámara y filtro; al
+  cargarlo, los pares se vuelven a calcular. También se aplica al calibrar al vuelo en la serie y en la fotometría
+  diferencial.
 
 ### Saneamiento de las cabeceras FITS (desde la 0.11)
 
@@ -311,7 +335,8 @@ El diálogo de seeing muestra qué escala se va a usar y de dónde sale.
 
 **Calibración → Calibrar imágenes** (Ctrl+B) abre una ventana con:
 
-- Una pestaña para cada tipo: **Bias, Dark, Flat y Light**. Se llenan con las imágenes abiertas según IMAGETYP o con
+- Una pestaña para cada tipo: **Bias, Dark, Flat, Fringing y Light** (los nombres van siempre en inglés, en todos los
+  idiomas). Se llenan con las imágenes abiertas según IMAGETYP o con
   archivos del disco. Los archivos no se cargan enteros: los masters se combinan por franjas de filas, con 256 MB como
   máximo.
 - **Overscan**, para cámaras sin bias:
@@ -325,7 +350,8 @@ El diálogo de seeing muestra qué escala se va a usar y de dónde sale.
 - **Controles:** antes de calcular se verifica que todas las imágenes tengan el mismo tamaño después del recorte. Hay
   avisos si no coinciden el filtro del flat, el binning o la exposición del dark.
 
-La cuenta es la estándar: **calibrada = (L − B − D·t_L/t_D) / F**. B es el master bias, D el master dark ya sin bias
+La cuenta es la estándar: **calibrada = (L − B − D·t_L/t_D) / F**, menos **s·R** si hay patrón de franjas (ver
+Corrección de fringing). B es el master bias, D el master dark ya sin bias
 (solo corriente oscura, por eso se puede escalar) y F el master flat normalizado a 1. Sin bias ni overscan, el dark
 incluye el bias y se usa **(L − D) / F** con un dark de la misma exposición. La cabecera queda con `OVERSCAN`, `TRIM`,
 `ZEROCOR`, `DARKCOR` y `FLATCOR`, como en IRAF.
@@ -566,6 +592,11 @@ F1 muestra la lista completa. Las teclas de una letra no actúan mientras se esc
   (`ui/hdrfixui.c`) vienen de Astrographia. El saneamiento usa la precesión y el Sol de Meeus (*Astronomical
   Algorithms*), la masa de aire de Hardie (1962) y de Kasten y Young (1989), y las palabras clave de la norma FITS 4.0,
   de la convención SBFITSEXT (SBIG, MaxIm DL) y de NOAO/IRAF.
+- Corrección de fringing: el patrón como mediana de imágenes de la noche (Gullixson 1992, IRAF; la receta de ESO para
+  EFOSC2) y la escala por pares de control de Snodgrass y Carry (2013, *The Messenger* 152, 14). Sobre el fenómeno:
+  Howell (2012, PASP 124, 263).
+- Los métodos y las fuentes de cada parte, con sus referencias, están en [`docs/REFERENCIAS.md`](docs/REFERENCIAS.md)
+  (también en Ayuda → Referencias y métodos, Mayús+F1).
 
 ## Autor
 

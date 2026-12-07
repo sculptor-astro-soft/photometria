@@ -28,6 +28,13 @@ Referencias básicas de cada operación de Photometria: los métodos que se usan
 - **Combinación**: promedio, mediana y sigma-clipping (κσ), como `imcombine` de IRAF.
 - **Mediana rápida**: algoritmo de selección de Wirth, N. 1976, *Algorithms + Data Structures = Programs*, Prentice-Hall.
 
+## Fringing (franjas de interferencia)
+
+- **El fenómeno y los patrones de franjas** en CCD adelgazados con las líneas de OH del cielo nocturno: Howell, S. B. 2012, PASP 124, 263 («Fringe Science: Creating CCD Fringe Frames with Neon Emission Lines»; también las alternativas con lámpara de neón).
+- **Patrón como mediana de imágenes de la noche con distintas posiciones**: Gullixson, C. A. 1992, en *Astronomical CCD Observing and Reduction Techniques*, ed. S. B. Howell, ASP Conf. Ser. 23, 130; la receta de ESO para EFOSC2 (combinar imágenes con distintos apuntados, calibradas con bias y flat, rechazando los valores altos).
+- **Escala por pares de control** (máximos y mínimos vecinos del patrón): Snodgrass, C. & Carry, B. 2013, *The Messenger* 152, 14 («Automatic Removal of Fringes from EFOSC Images»).
+- Otros métodos, no implementados: patrones que varían durante la noche (Prunet, S. et al. 2022, «A low-rank approach to image defringing», arXiv:2109.02562) y wavelets para flats (Rojo, P. & Harrington, J. 2006, ApJ 649, 553).
+
 ## Estadística robusta
 
 - **Desviación absoluta mediana (MAD)** y el factor 1.4826 para pasarla a σ gaussiana: Rousseeuw, P. J. & Croux, C. 1993, J. Am. Stat. Assoc. 88, 1273.
