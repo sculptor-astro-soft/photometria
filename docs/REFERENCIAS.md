@@ -28,6 +28,19 @@ Referencias básicas de cada operación de Photometria: los métodos que se usan
 - **Combinación**: promedio, mediana y sigma-clipping (κσ), como `imcombine` de IRAF.
 - **Mediana rápida**: algoritmo de selección de Wirth, N. 1976, *Algorithms + Data Structures = Programs*, Prentice-Hall.
 
+## Rayos cósmicos
+
+- **L.A.Cosmic**: van Dokkum, P. G. 2001, PASP 113, 1420 («Cosmic-Ray Rejection by Laplacian Edge Detection»): laplaciano de la imagen sobremuestreada 2×, dividido por el ruido esperado (Poisson y lectura, sobre la mediana de 5×5), menos su mediana de 5×5; rayo donde pasa σ_clip y el cociente con la estructura fina (mediana 3×3 − mediana 7×7 de esa) pasa f_lim; vecinos con σ_clip y con σ_frac·σ_clip; varias pasadas.
+- Valores por omisión (σ_clip 4.5, σ_frac 0.3, f_lim 5) como en astroscrappy: McCully, C. et al. 2018, Zenodo, doi:10.5281/zenodo.1482019.
+- Otros métodos, no implementados: Pych, W. 2004, PASP 116, 148 (histograma en una sola imagen); Rhoads, J. E. 2000, PASP 112, 703 (filtrado con la PSF).
+
+## Fringing (franjas de interferencia)
+
+- **El fenómeno y los patrones de franjas** en CCD adelgazados con las líneas de OH del cielo nocturno: Howell, S. B. 2012, PASP 124, 263 («Fringe Science: Creating CCD Fringe Frames with Neon Emission Lines»; también las alternativas con lámpara de neón).
+- **Patrón como mediana de imágenes de la noche con distintas posiciones**: Gullixson, C. A. 1992, en *Astronomical CCD Observing and Reduction Techniques*, ed. S. B. Howell, ASP Conf. Ser. 23, 130; la receta de ESO para EFOSC2 (combinar imágenes con distintos apuntados, calibradas con bias y flat, rechazando los valores altos).
+- **Escala por pares de control** (máximos y mínimos vecinos del patrón): Snodgrass, C. & Carry, B. 2013, *The Messenger* 152, 14 («Automatic Removal of Fringes from EFOSC Images»).
+- Otros métodos, no implementados: patrones que varían durante la noche (Prunet, S. et al. 2022, «A low-rank approach to image defringing», arXiv:2109.02562) y wavelets para flats (Rojo, P. & Harrington, J. 2006, ApJ 649, 553).
+
 ## Estadística robusta
 
 - **Desviación absoluta mediana (MAD)** y el factor 1.4826 para pasarla a σ gaussiana: Rousseeuw, P. J. & Croux, C. 1993, J. Am. Stat. Assoc. 88, 1273.
@@ -72,6 +85,28 @@ Referencias básicas de cada operación de Photometria: los métodos que se usan
 - **Deconvolución de Richardson-Lucy**: Richardson, W. H. 1972, J. Opt. Soc. Am. 62, 55; Lucy, L. B. 1974, AJ 79, 745. Sobre sus límites (ruido, anillos, no conservación local del flujo): Starck & Murtagh 2006; Starck, J.-L., Pantin, E. & Murtagh, F. 2002, PASP 114, 1051.
 - **FFT** radix 2 (Cooley, J. W. & Tukey, J. W. 1965, Math. Comp. 19, 297).
 - **Wavelets à trous** (B3-spline), previstas: Starck & Murtagh 2006.
+
+## Escalas, falso color y ajustes de los datos
+
+- **Escala asinh** que conserva el color: Lupton, R., Gunn, J. E. & Szalay, A. 1999, AJ 118, 1406; Lupton, R. et al. 2004, PASP 116, 133.
+- **Escalas logarítmica, potencia, cuadrática y sinh** de la vista: como las de SAOImage DS9 (Joye, W. A. & Mandel, E. 2003, ASP Conf. Ser. 295, 489).
+- **Función de tonos medios** (MTF): la de la transformación de histograma de PixInsight (Pleiades Astrophoto); lleva el gris m al 0.5.
+- **Ecualización adaptativa limitada (CLAHE)**: Zuiderveld, K. 1994, «Contrast Limited Adaptive Histogram Equalization», *Graphics Gems IV*, 474; Pizer, S. M. et al. 1987, *Computer Vision, Graphics and Image Processing* 39, 355.
+- **Curvas suaves que no oscilan** (cúbica de Hermite monótona): Fritsch, F. N. & Carlson, R. E. 1980, SIAM J. Numer. Anal. 17, 238.
+- **Mapas de color**: Viridis (van der Walt, S. & Smith, N. 2015, matplotlib); Cubehelix (Green, D. A. 2011, Bull. Astr. Soc. India 39, 289), con brillo creciente que también se lee impreso en gris. Divergente de ColorBrewer (Brewer, C. A., RdBu).
+- **Luminancia y saturación**: coeficientes de Rec. ITU-R BT.709.
+
+## Operaciones entre imágenes
+
+- **Lenguaje de la cuenta**: análisis descendente recursivo (Aho, A. V., Lam, M. S., Sethi, R. & Ullman, J. D., *Compilers: Principles, Techniques, and Tools*, 2.ª ed., 2006); la idea de operar con imágenes por letras, como `imexpr` de IRAF y PixelMath de PixInsight.
+
+## Color RGB
+
+- **Correlación de fase** para el corrimiento entre canales: Kuglin, C. D. & Hines, D. C. 1975, Proc. IEEE Int. Conf. on Cybernetics and Society, 163; refinamiento subpíxel iterando el corrimiento (ver Guizar-Sicairos, M., Thurman, S. T. & Fienup, J. R. 2008, Opt. Lett. 33, 156, sobre el sesgo del ajuste del pico).
+- **Ventana de Hann** para evitar el efecto de los bordes en la FFT.
+- **LRGB**: luminancia de alta resolución con color de menor señal (técnica de Kunihiko Okano, 1990s; ver Wodaski, R. 2002, *The New CCD Astronomy*).
+- **Balance de blanco con las estrellas**: las estrellas del campo blancas en promedio (mediana de los cocientes de flujo de apertura). La calibración con el color de catálogo (Gaia) queda para la etapa de astrofotografía.
+- **Dispersión atmosférica** en planetaria: la refracción depende de la longitud de onda y separa los colores cerca del horizonte (Filippenko, A. V. 1982, PASP 94, 715).
 
 ## Series, fotometría diferencial y curvas de luz
 

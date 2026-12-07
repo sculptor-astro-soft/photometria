@@ -8,7 +8,11 @@
 
 int pm_contour_levels(double bg, double sig, double peak, double kmin, int n, int lg, double *out)
 {
-    if (n < 1 || !(sig > 0) || !isfinite(bg) || !isfinite(peak)) return 0;
+    if (n < 1 || !isfinite(bg) || !isfinite(peak)) return 0;
+    /* Fondo sin ruido (planetas y Luna apilados, con el cielo en cero):
+     * el primer nivel queda a una milésima del pico. */
+    if (!(sig > 0)) sig = (peak - bg) / 1000;
+    if (!(sig > 0)) return 0;
     double lo = kmin * sig, hi = (peak - bg) * 0.95;
     if (!(hi > lo)) return 0;
     for (int i = 0; i < n; i++) {
@@ -16,6 +20,73 @@ int pm_contour_levels(double bg, double sig, double peak, double kmin, int n, in
         out[i] = bg + (lg ? lo * pow(hi / lo, t) : lo + (hi - lo) * t);
     }
     return n;
+}
+
+int pm_contour_levels_range(double lo, double hi, int n, int spacing, double *out)
+{
+    if (n < 1 || !isfinite(lo) || !isfinite(hi) || !(hi > lo)) return 0;
+    for (int i = 0; i < n; i++) {
+        double t = n == 1 ? 0.5 : (double)i / (n - 1), f;
+        switch (spacing) {
+        case 1: f = (pow(1000, t) - 1) / 999; break;   /* inversa de la escala log de la vista */
+        case 2: f = t * t; break;                       /* inversa de la raíz */
+        default: f = t; break;
+        }
+        out[i] = lo + (hi - lo) * f;
+    }
+    return n;
+}
+
+static int cmp_d(const void *a, const void *b)
+{
+    double x = *(const double *)a, y = *(const double *)b;
+    return x < y ? -1 : x > y;
+}
+
+int pm_contour_levels_parse(const char *s, double *out, int max)
+{
+    int n = 0;
+    while (s && *s && n < max) {
+        while (*s == ' ' || *s == ',' || *s == ';' || *s == '\t') s++;
+        if (!*s) break;
+        char *e;
+        double v = strtod(s, &e);
+        if (e == s) { s++; continue; }
+        if (isfinite(v)) out[n++] = v;
+        s = e;
+    }
+    qsort(out, (size_t)n, sizeof *out, cmp_d);
+    int m = 0;
+    for (int i = 0; i < n; i++) if (!m || out[i] != out[m - 1]) out[m++] = out[i];
+    return m;
+}
+
+float *pm_contour_bin(const PmImage *img, int c, int x0, int y0, int x1, int y1, int k, int *bw, int *bh)
+{
+    if (k < 1) k = 1;
+    if (x0 < 0) x0 = 0;
+    if (y0 < 0) y0 = 0;
+    if (x1 > img->w) x1 = img->w;
+    if (y1 > img->h) y1 = img->h;
+    int w = (x1 - x0) / k, h = (y1 - y0) / k;
+    if (w < 2 || h < 2) return NULL;
+    float *z = malloc(sizeof(float) * (size_t)w * h);
+    if (!z) return NULL;
+    const float *p = pm_plane(img, c);
+    for (int j = 0; j < h; j++)
+        for (int i = 0; i < w; i++) {
+            double s = 0;
+            int n = 0;
+            for (int y = y0 + j * k; y < y0 + (j + 1) * k; y++)
+                for (int x = x0 + i * k; x < x0 + (i + 1) * k; x++) {
+                    float v = p[(size_t)y * img->w + x];
+                    if (!isnan(v)) { s += v; n++; }
+                }
+            z[(size_t)j * w + i] = n ? (float)(s / n) : NAN;
+        }
+    *bw = w;
+    *bh = h;
+    return z;
 }
 
 static int push(PmContours *c, float x0, float y0, float x1, float y1, int l)
