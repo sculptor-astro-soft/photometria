@@ -119,6 +119,22 @@ niveles logarítmicos desde 3σ sobre el cielo y suavizado de 1.5 px.
 
 Las isofotas ya no fallan con planetas y la Luna sobre cielo negro sin ruido: el primer nivel se toma del objeto.
 
+### Cámara y óptica (desde la 0.13)
+
+**Analizar → Equipo**, para conocer el instrumento con imágenes de calibración:
+
+- **Caracterizar la cámara:** con pares de flats de varias exposiciones, dos o más bias y, si hay, darks. Se mide un
+  recuadro central de la imagen y se arma la **curva de transferencia de fotones** (varianza de la diferencia de cada
+  par contra la señal), que da la **ganancia** (e⁻/ADU), el **ruido de lectura**, la **saturación** (donde la curva
+  se achata), el **rango dinámico** y la **linealidad** (señal contra tiempo). Con darks: **corriente oscura**, cada
+  cuántos grados se duplica (con darks a dos temperaturas) y píxeles calientes. **Usar en la configuración** pasa
+  ganancia, ruido y saturación a Telescopio, cámara y escala, que usa toda la fotometría.
+- **Mapa de FWHM en el campo:** con una imagen llena de estrellas, el FWHM por zonas y la elipticidad y dirección de
+  cada estrella. Dice si el foco cambia de un lado al otro (**sensor inclinado o colimación**) y si las esquinas
+  están peor que el centro (**curvatura de campo**).
+- **Mapa de viñeteo:** con un flat, cuánta luz llega a cada parte, en % y en magnitudes en las esquinas, dónde baja
+  al 90 % y al 80 %, y si el centro óptico está corrido del centro de la imagen.
+
 ### Rayos cósmicos (desde la 0.12)
 
 **Calibración → Rayos cósmicos** (Ctrl+Mayús+C) busca los rayos cósmicos de la imagen activa, uno por uno. Los rayos
@@ -702,6 +718,8 @@ F1 muestra la lista completa. Las teclas de una letra no actúan mientras se esc
   39, 289).
 - Color RGB: correlación de fase de Kuglin y Hines (1975), con la FFT de la deconvolución; el emparejado de estrellas
   de Alinear.
+- Cámara: curva de transferencia de fotones de Janesick (2007, *Photon Transfer*, SPIE) y Howell (2006,
+  *Handbook of CCD Astronomy*).
 - Los métodos y las fuentes de cada parte, con sus referencias, están en [`docs/REFERENCIAS.md`](docs/REFERENCIAS.md)
   (también en Ayuda → Referencias y métodos, Mayús+F1).
 

@@ -280,6 +280,8 @@ photometria --batch calib.apply in=... out=...
 - Mapa de píxeles malos y corrección cosmética de píxeles calientes y fríos por σ.
 - Asignación automática de masters por `IMAGETYP`, filtro, exposición, temperatura y binning, con tolerancias configurables.
 
+- **Equipo (0.13, `core/camchar`, `ui/equipo.c`):** curva de transferencia de fotones con pares de flats emparejados por EXPTIME (el segundo se escala al nivel del primero antes de restar); varianza con recorte a 5σ; ganancia por mínimos cuadrados por el origen de σ² − σ²_lectura contra S, pesado 1/S², con los puntos bajo el 80 % de la meseta; la meseta es la señal más alta cuando la varianza cae más de 15 % después del pico. Corriente oscura por pendiente señal-tiempo en cada temperatura (grupos de 1 °C) y ln(tasa) contra T para la duplicación. Para no tener todo en memoria, la ventana lee cada archivo y se queda con el recuadro central (2L × 2L, L ≤ 512). Mapa de FWHM con el seeing (elipticidad hasta 0.7) más momentos para el ángulo; plano por mínimos cuadrados con rechazo a 3 MAD; curvatura como cociente de las medianas de las esquinas (r > 0.7) y del centro (r < 0.3). Viñeteo: medianas por bloques de ~200 por lado, cuadrática 2D para el centro óptico, normalizado al percentil 99.5.
+
 ### 10.3 Geometría y aritmética
 - Recorte, binning, rotación de 90° y 180°, rotación arbitraria, espejo, desplazamiento subpíxel y remuestreo (bilineal, bicúbico, Lanczos-3).
 - Operaciones con constantes o entre imágenes: + − × ÷, normalizar, pedestal, recorte de valores y combinación de pesos.

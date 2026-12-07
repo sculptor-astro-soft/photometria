@@ -22,6 +22,7 @@
 #include "../core/pixmath.h"
 #include "../core/adjust.h"
 #include "../core/rgb.h"
+#include "../core/camchar.h"
 #include "../core/contour.h"
 #include "../core/comet.h"
 #include "../core/deconv.h"
@@ -820,6 +821,89 @@ static void test_rgb(void)
     CHECK(ns >= 10 && fabs(wt[0] - 2) < 0.1 && fabs(wt[2] - 1.25) < 0.08, "rgb: balance con %d estrellas: %g %g %g", ns, wt[0], wt[1], wt[2]);
     pm_image_free(f);
     pm_image_free(tmp);
+    rng = rng0;
+}
+
+static void test_camchar(void)
+{
+    uint64_t rng0 = rng;
+    const int W = 160, H = 160;
+    const double g = 1.5, rn = 6, bias = 300, fw = 40000, prnu = 0.01;
+    float *pr = malloc(sizeof(float) * W * H);
+    for (int i = 0; i < W * H; i++) pr[i] = (float)(1 + prnu * gauss());   /* patrón fijo del flat */
+    PmImage *fl[16], *bi[2], *dk[6];
+    int nf = 0;
+    double ts[] = { 0.5, 1, 2, 4, 8, 12, 16, 24 };
+    for (int k = 0; k < 8; k++)
+        for (int pair = 0; pair < 2; pair++) {
+            PmImage *im = pm_image_new(W, H, 1);
+            for (int i = 0; i < W * H; i++) {
+                double e = 2500 * ts[k] * pr[i];
+                e = e + sqrt(e) * gauss() + rn * gauss();
+                if (e > fw) e = fw;
+                im->data[i] = (float)(bias + e / g);
+            }
+            pm_header_set_double(im->hdr, "EXPTIME", ts[k], NULL);
+            fl[nf++] = im;
+        }
+    for (int b = 0; b < 2; b++) {
+        bi[b] = pm_image_new(W, H, 1);
+        for (int i = 0; i < W * H; i++) bi[b]->data[i] = (float)(bias + rn / g * gauss() + 0.5 * (i % 7));   /* con patrón fijo */
+    }
+    double dts[3] = { 60, 120, 300 }, temps[2] = { 10, 4 }, rate[2] = { 0.5, 0.25 };   /* e⁻/s: se duplica cada 6 °C */
+    int nd = 0;
+    for (int tt = 0; tt < 2; tt++)
+        for (int k = 0; k < 3; k++) {
+            PmImage *im = pm_image_new(W, H, 1);
+            for (int i = 0; i < W * H; i++) {
+                double e = rate[tt] * dts[k];
+                im->data[i] = (float)(bias + (e + sqrt(e) * gauss() + rn * gauss()) / g + 0.5 * (i % 7));
+            }
+            pm_header_set_double(im->hdr, "EXPTIME", dts[k], NULL);
+            pm_header_set_double(im->hdr, "CCD-TEMP", temps[tt], NULL);
+            dk[nd++] = im;
+        }
+    PmCamResult r;
+    char msg[200];
+    int ok = pm_camchar(fl, nf, bi, 2, dk, nd, &r, msg, sizeof msg) == 0;
+    CHECK(ok && fabs(r.gain - g) / g < 0.03, "cámara: ganancia %.3f e⁻/ADU (verdadera %.2f)", r.gain, g);
+    CHECK(ok && fabs(r.read_noise_e - rn) / rn < 0.06, "cámara: ruido de lectura %.2f e⁻ (verdadero %.1f)", r.read_noise_e, rn);
+    CHECK(ok && fabs(r.full_well_e - fw) / fw < 0.2, "cámara: pozo lleno %.0f e⁻ (verdadero %.0f)", r.full_well_e, fw);
+    CHECK(ok && r.lin_max_dev < 1, "cámara: lineal hasta el 80 %% del pozo (desvío %.2f %%)", r.lin_max_dev);
+    CHECK(ok && fabs(r.dark_rate_e - 0.5) < 0.05 && fabs(r.dark_doubling - 6) < 1.5,
+          "cámara: corriente oscura %.3f e⁻/s, se duplica cada %.1f °C", r.dark_rate_e, r.dark_doubling);
+    for (int i = 0; i < nf; i++) pm_image_free(fl[i]);
+    for (int i = 0; i < nd; i++) pm_image_free(dk[i]);
+    pm_image_free(bi[0]); pm_image_free(bi[1]);
+    free(pr);
+
+    /* campo con el sensor inclinado: el FWHM crece hacia +x */
+    PmImage *f = pm_image_new(600, 400, 1);
+    for (int i = 0; i < 600 * 400; i++) f->data[i] = (float)(100 + 4 * gauss());
+    for (int s = 0; s < 220; s++) {
+        double x = 15 + 570 * urand(), y = 15 + 370 * urand(), sig = (2.2 + 1.6 * x / 600) / 2.3548;
+        add_gauss_star(f, x, y, 30000 + 60000 * urand(), sig);
+    }
+    PmFieldMap fm;
+    ok = pm_field_map(f, 0, 5, 4, &fm, msg, sizeof msg) == 0;
+    CHECK(ok && fm.n > 100 && fabs(fm.tilt_dir) < 15 && fm.tilt_pct > 40 && fm.tilt_pct < 75,
+          "campo: inclinación hacia +x (%.0f°, %.0f %% de lado a lado, %d estrellas; %s)", fm.tilt_dir, fm.tilt_pct, fm.n, msg);
+    if (ok) pm_field_map_free(&fm);
+    pm_image_free(f);
+
+    /* viñeteo con el centro óptico corrido */
+    PmImage *v = pm_image_new(400, 300, 1);
+    for (int y = 0; y < 300; y++)
+        for (int x = 0; x < 400; x++) {
+            double r = hypot(x + 0.5 - 220, y + 0.5 - 140) / 300, c4 = pow(cos(atan(r)), 4);
+            v->data[(size_t)y * 400 + x] = (float)(20000 * c4 + 30 * gauss());
+        }
+    PmVignette vg;
+    ok = pm_vignette(v, 0, &vg, msg, sizeof msg) == 0;
+    CHECK(ok && fabs(vg.cx - 220) < 6 && fabs(vg.cy - 140) < 6 && vg.corner[0] < 0.40 && vg.corner[0] > 0.30,
+          "viñeteo: centro óptico (%.1f, %.1f), esquina %.2f, 90 %% a %.0f px", vg.cx, vg.cy, vg.corner[0], vg.r90);
+    if (ok) pm_vignette_free(&vg);
+    pm_image_free(v);
     rng = rng0;
 }
 
@@ -2342,6 +2426,7 @@ int main(void)
     test_pixmath();
     test_adjust();
     test_rgb();
+    test_camchar();
     test_seeing();
     test_growth();
     test_series();

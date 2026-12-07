@@ -240,7 +240,8 @@ void   pm_contourmap_window(void);
 void   pm_pixmath_window(void);
 void   pm_adjust_window(int page);
 void   pm_rgb_window(int page);        /* 0 combinar, 1 alinear los canales de una color */
-void   pm_rgb_split_active(void);   /* 0 escala, 1 curvas, 2 color y tono */
+void   pm_rgb_split_active(void);
+void   pm_equipo_window(int page);     /* 0 cámara, 1 campo (FWHM), 2 viñeteo */   /* 0 escala, 1 curvas, 2 color y tono */
 void   pm_contourmap_forget(PmWin *w);
 /* cosmic.c: rayos cósmicos de una imagen */
 void   pm_cosmic_window(void);

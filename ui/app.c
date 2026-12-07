@@ -1344,6 +1344,9 @@ static void act_adj_color(GtkAction *a, gpointer d) { pm_adjust_window(2); }
 static void act_rgb(GtkAction *a, gpointer d) { pm_rgb_window(0); }
 static void act_rgbalign(GtkAction *a, gpointer d) { pm_rgb_window(1); }
 static void act_split(GtkAction *a, gpointer d) { pm_rgb_split_active(); }
+static void act_cam(GtkAction *a, gpointer d) { pm_equipo_window(0); }
+static void act_fieldmap(GtkAction *a, gpointer d) { pm_equipo_window(1); }
+static void act_vignette(GtkAction *a, gpointer d) { pm_equipo_window(2); }
 static void act_bands(GtkAction *a, gpointer d) { pm_bands_dialog(); }
 static void act_ls(GtkAction *a, gpointer d) { pm_comet_dialog(0); }
 static void act_rho(GtkAction *a, gpointer d) { pm_comet_dialog(1); }
@@ -1433,6 +1436,10 @@ static const GtkActionEntry entries[] = {
     { "Radial", NULL, N_("_Perfil radial en la mirilla"), NULL, N_("Perfil radial con ajuste de Moffat y gauss (P)"), G_CALLBACK(act_radial) },
     { "CalZP", NULL, N_("_Calibrar el punto cero…"), NULL, N_("Magnitudes calibradas a partir de estrellas de catálogo"), G_CALLBACK(act_calzp) },
     { "HdrFix", NULL, N_("Sanear las _cabeceras FITS…"), NULL, N_("Completar y corregir las palabras clave de las imágenes abiertas y de la serie: fecha, hora, masa de aire, sitio, cámara…"), G_CALLBACK(act_hdrfix) },
+    { "EquipMenu", NULL, N_("_Equipo"), NULL, NULL, NULL },
+    { "CamChar", NULL, N_("Caracterizar la _cámara…"), NULL, N_("Ganancia, ruido de lectura, linealidad, saturación y corriente oscura con flats, bias y darks"), G_CALLBACK(act_cam) },
+    { "FieldMap", NULL, N_("Mapa de _FWHM en el campo…"), NULL, N_("Cómo cambian el FWHM y la elipticidad en el campo: inclinación del sensor, colimación, curvatura"), G_CALLBACK(act_fieldmap) },
+    { "Vignette", NULL, N_("Mapa de _viñeteo…"), NULL, N_("Cuánta luz llega a cada parte del campo, a partir de un flat"), G_CALLBACK(act_vignette) },
     { "Camera", NULL, N_("_Telescopio, cámara y escala…"), NULL, N_("Focal, píxel o escala directa en ″/px; ganancia, ruido de lectura, saturación"), G_CALLBACK(act_camera) },
     { "HelpMenu", NULL, N_("Ay_uda"), NULL, NULL, NULL },
     { "Open", GTK_STOCK_OPEN, N_("_Abrir…"), "<control>O", N_("Abrir imágenes FITS o BMP (Ctrl+O)"), G_CALLBACK(act_open) },
@@ -1503,6 +1510,7 @@ static const char *ui_xml =
 "  <menu action='AnalyzeMenu'>"
 "   <menuitem action='Measure'/><menuitem action='PhotTable'/><menuitem action='Radial'/><menuitem action='Stats'/>"
 "   <separator/><menuitem action='Solve'/><separator/><menuitem action='CalZP'/><menuitem action='Camera'/><menuitem action='HdrFix'/>"
+"   <separator/><menu action='EquipMenu'><menuitem action='CamChar'/><menuitem action='FieldMap'/><menuitem action='Vignette'/></menu>"
 "  </menu>"
 "  <menu action='CalibMenu'>"
 "   <menuitem action='Calib'/><menuitem action='Cosmic'/><separator/><menuitem action='StdCal'/>"

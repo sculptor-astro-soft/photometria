@@ -21,6 +21,14 @@ Referencias básicas de cada operación de Photometria: los métodos que se usan
 - **WCS** (escala de placa desde CD/CDELT): Greisen, E. W. & Calabretta, M. R. 2002, A&A 395, 1061; Calabretta, M. R. & Greisen, E. W. 2002, A&A 395, 1077.
 - Palabras clave de cámara y observatorio (EXPTIME, XPIXSZ, FOCALLEN, SITELAT…): convención de MaxIm DL y ACP, y las de IRAF (BIASSEC, TRIMSEC, ZEROCOR, DARKCOR, FLATCOR).
 
+## Cámara y óptica
+
+- **Curva de transferencia de fotones**: Janesick, J. R. 2007, *Photon Transfer: DN → λ*, SPIE Press; Janesick, J. R. 2001, *Scientific Charge-Coupled Devices*, SPIE. Con dos imágenes iguales, la varianza de su diferencia dividida por 2 no tiene el patrón fijo del flat; varianza = señal / g + ruido de lectura². La ganancia es la inversa de la pendiente; el ruido de lectura, la de la diferencia de dos bias; la saturación, donde la varianza deja de crecer (los píxeles llenos ya no tienen ruido).
+- Ganancia y ruido con flats y bias: Howell, S. B. 2006, *Handbook of CCD Astronomy*, 2.ª ed., Cambridge, cap. 4 (método de dos flats y dos bias).
+- **Corriente oscura** y su duplicación con la temperatura (aproximadamente cada 5 a 7 °C en CCD de silicio): Janesick 2001.
+- **Inclinación y curvatura de campo** a partir de cómo cambia el FWHM en la imagen; elipticidad y ángulo por momentos de segundo orden.
+- **Viñeteo**: la iluminación relativa del flat (mediana por bloques), el centro óptico como máximo de un ajuste cuadrático, y la ley cos⁴ como referencia (Smith, W. J., *Modern Optical Engineering*).
+
 ## Calibración: bias, dark, flat y overscan
 
 - Secuencia (L − B − D·t_L/t_D) / F y overscan por línea o polinomio: Massey 1997; tarea `ccdproc` de IRAF; Craig, M. et al., *ccdproc* (Astropy), y su guía *CCD Data Reduction Guide* (Astropy, 2020).
