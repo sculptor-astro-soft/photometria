@@ -19,6 +19,7 @@
 #include "../core/platesolve.h"
 #include "../core/timescale.h"
 #include "../core/cosmic.h"
+#include "../core/pixmath.h"
 #include "../core/contour.h"
 #include "../core/comet.h"
 #include "../core/deconv.h"
@@ -659,6 +660,52 @@ static void test_cosmic(void)
     pm_image_free(clean0);
     pm_image_free(img);
     rng = rng0;
+}
+
+static void test_pixmath(void)
+{
+    PmImage *a = pm_image_new(40, 30, 1), *b = pm_image_new(40, 30, 1), *c = pm_image_new(40, 30, 3);
+    for (int i = 0; i < 40 * 30; i++) {
+        a->data[i] = (float)(100 + i % 40);
+        b->data[i] = (float)(10 + i / 40);
+    }
+    for (int i = 0; i < 40 * 30 * 3; i++) c->data[i] = (float)(i / (40 * 30) + 1);
+    PmImage *im[26] = { 0 };
+    im[0] = a; im[1] = b; im[2] = c;
+    char err[200];
+    PmImage *o = pm_pixmath("(A - B) * 2 + 1", im, err, sizeof err);
+    CHECK(o && o->nchan == 1 && fabs(o->data[0] - ((100 - 10) * 2 + 1)) < 1e-4 && fabs(o->data[40 * 29 + 39] - ((139 - 39) * 2 + 1)) < 1e-4,
+          "pixmath: aritmética básica (%s)", err);
+    pm_image_free(o);
+    o = pm_pixmath("2^3^2 - -1", im, err, sizeof err);
+    CHECK(!o && strstr(err, "ninguna imagen"), "pixmath: sin imágenes da error");
+    o = pm_pixmath("A*0 + 2^3^2 - -1 + x/w", im, err, sizeof err);
+    CHECK(o && fabs(o->data[0] - (513 + 1.0 / 40)) < 1e-3, "pixmath: potencia asociativa a derecha, unario y x/w (%g)", o ? o->data[0] : -1);
+    pm_image_free(o);
+    o = pm_pixmath("norm(A)", im, err, sizeof err);
+    CHECK(o && fabs(o->data[0]) < 1e-6 && fabs(o->data[39] - 1) < 1e-6, "pixmath: norm entre 0 y 1");
+    pm_image_free(o);
+    o = pm_pixmath("A / median(A) + iif(B > 20, 1, 0) + clip(B, 12, 15) + min(A, B) - max(A)", im, err, sizeof err);
+    double want = 100 / 119.5 + 0 + 12 + 10 - 139;
+    CHECK(o && fabs(o->data[0] - want) < 0.02, "pixmath: funciones y reducciones (%g, quería %g; %s)", o ? o->data[0] : -1, want, err);
+    pm_image_free(o);
+    o = pm_pixmath("A + C", im, err, sizeof err);
+    CHECK(o && o->nchan == 3 && fabs(o->data[0] - 101) < 1e-4 && fabs(o->data[2 * 1200] - 103) < 1e-4, "pixmath: mono + color da color");
+    pm_image_free(o);
+    o = pm_pixmath("A / (B - B)", im, err, sizeof err);
+    CHECK(o && isnan(o->data[5]), "pixmath: dividir por cero queda sin dato");
+    pm_image_free(o);
+    o = pm_pixmath("A + (B", im, err, sizeof err);
+    CHECK(!o && strstr(err, "paréntesis"), "pixmath: error de sintaxis (%s)", err);
+    o = pm_pixmath("A + D", im, err, sizeof err);
+    CHECK(!o && strstr(err, "D"), "pixmath: letra sin imagen (%s)", err);
+    o = pm_pixmath("foo(A)", im, err, sizeof err);
+    CHECK(!o && strstr(err, "foo"), "pixmath: función desconocida");
+    PmImage *d = pm_image_new(20, 30, 1);
+    im[3] = d;
+    o = pm_pixmath("A - D", im, err, sizeof err);
+    CHECK(!o && strstr(err, "tamaño"), "pixmath: tamaños distintos");
+    pm_image_free(a); pm_image_free(b); pm_image_free(c); pm_image_free(d);
 }
 
 static void test_calib(void)
@@ -2116,6 +2163,7 @@ int main(void)
     test_calib();
     test_fringe();
     test_cosmic();
+    test_pixmath();
     test_seeing();
     test_growth();
     test_series();

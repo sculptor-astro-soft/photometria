@@ -1333,6 +1333,7 @@ static void act_stdcal(GtkAction *a, gpointer d) { pm_stdcal_window(); }
 static void act_solve(GtkAction *a, gpointer d) { pm_solve_dialog(); }
 static void act_isov(GtkAction *a, gpointer d) { pm_isophote_overlay_dialog(); }
 static void act_isomap(GtkAction *a, gpointer d) { pm_contourmap_window(); }
+static void act_pixmath(GtkAction *a, gpointer d) { pm_pixmath_window(); }
 static void act_bands(GtkAction *a, gpointer d) { pm_bands_dialog(); }
 static void act_ls(GtkAction *a, gpointer d) { pm_comet_dialog(0); }
 static void act_rho(GtkAction *a, gpointer d) { pm_comet_dialog(1); }
@@ -1394,6 +1395,8 @@ static const GtkActionEntry entries[] = {
     { "Cosmic", NULL, N_("_Rayos cósmicos…"), "<control><shift>C", N_("Detectar los rayos cósmicos de la imagen activa, revisarlos uno por uno y quitarlos (Ctrl+Mayús+C)"), G_CALLBACK(act_cosmic) },
     { "PhotTable", NULL, N_("_Tabla de mediciones"), NULL, N_("Las mediciones fijadas con clic; calibrar ZP y exportar CSV (F)"), G_CALLBACK(act_phot_table) },
     { "FilterMenu", NULL, N_("_Filtros"), NULL, NULL, NULL },
+    { "ImageMenu", NULL, N_("_Imagen"), NULL, NULL, NULL },
+    { "PixMath", NULL, N_("_Operaciones entre imágenes…"), "<control>I", N_("Sumar, restar, multiplicar, dividir, normalizar… con una cuenta escrita entre las imágenes abiertas (Ctrl+I)"), G_CALLBACK(act_pixmath) },
     { "Align", "pm-align", N_("_Alinear imágenes…"), "<control>L", N_("Alinear por estrellas, por un punto marcado, siguiendo un objeto o por centro de brillo (Ctrl+L)"), G_CALLBACK(act_align) },
     { "Seeing", "pm-seeing", N_("Medir _seeing…"), "<control>G", N_("FWHM del perfil promedio de todas las estrellas útiles, en segundos de arco (Ctrl+G)"), G_CALLBACK(act_seeing) },
     { "Growth", NULL, N_("Curva de _crecimiento…"), "<control>U", N_("Flujo encerrado según el radio de apertura: pérdida, corrección de apertura y radio de SNR máxima (Ctrl+U)"), G_CALLBACK(act_growth) },
@@ -1490,6 +1493,9 @@ static const char *ui_xml =
 "  </menu>"
 "  <menu action='ProcessMenu'>"
 "   <menuitem action='Align'/><menuitem action='Combine'/><separator/><menuitem action='Series'/><menuitem action='DiffPhot'/><separator/><menuitem action='Seeing'/><menuitem action='Growth'/><menuitem action='LimMag'/>"
+"  </menu>"
+"  <menu action='ImageMenu'>"
+"   <menuitem action='PixMath'/>"
 "  </menu>"
 "  <menu action='FilterMenu'>"
 "   <menuitem action='FGauss'/><menuitem action='FBox'/><menuitem action='FMedian'/>"

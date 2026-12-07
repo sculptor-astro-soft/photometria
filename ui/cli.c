@@ -1,6 +1,7 @@
 /* Photometria — línea de comandos, sin ventana.
  * Copyright (C) 2026 Sculptor Astro Soft. GPL v3 o posterior. */
 #include "app.h"
+#include "../core/pixmath.h"
 #include "../core/fits.h"
 #include "../core/load.h"
 #include "i18n.h"
@@ -17,7 +18,7 @@ int  pm_hdrfix_write(const char *path, const HfList *l, const char *software, ch
 int pm_export_image(const PmImage *img, const PmLut *lut, const char *path, char *msg, size_t len);
 
 static const char *const cmds[] = { "--help", "-h", "--version", "--info", "--header",
-                                    "--stats", "--phot", "--export", "--tofits", "--fix-header", NULL };
+                                    "--stats", "--phot", "--export", "--tofits", "--fix-header", "--calc", NULL };
 
 int pm_cli_wants(int argc, char **argv)
 {
@@ -45,8 +46,12 @@ _("Photometria %s — procesamiento y fotometría de imágenes astronómicas\n"
 "                                          convierte BMP (o FITS) a FITS\n"
 "  photometria --fix-header [--apply] [--backup] ARCHIVO...\n"
 "                                          lo que se puede completar o corregir en la cabecera\n"
-"                                          (sitio y equipo de la configuración); --apply lo escribe\n\n"
-"Presets: minmax, auto, debil, brillante, planetario, luna. Curvas: lineal, raiz, log, asinh, ecualizacion.\n"),
+"                                          (sitio y equipo de la configuración); --apply lo escribe\n"
+"  photometria --calc CUENTA SALIDA A.fits [B.fits ...]\n"
+"                                          operación entre imágenes: A, B, C… son los archivos\n"
+"                                          en orden; p. ej. --calc \"(A-B)/median(A-B)\" r.fits a.fits b.fits\n\n"
+"Presets: minmax, auto, debil, brillante, planetario, luna. Curvas: lineal, raiz, log, asinh, ecualizacion,\n"
+"cuadratica, potencia, sinh. Color (--cmap): grises, calor, arcoiris, viridis, cubehelix, frio, divergente, bandas.\n"),
            PM_VERSION);
 }
 
@@ -72,7 +77,8 @@ static int is_optarg(int argc, char **argv, int i)
            strcmp(argv[i - 1], "--info") && strcmp(argv[i - 1], "--stats") &&
            strcmp(argv[i - 1], "--header") && strcmp(argv[i - 1], "--phot") &&
            strcmp(argv[i - 1], "--export") && strcmp(argv[i - 1], "--tofits") &&
-           strcmp(argv[i - 1], "--fix-header") && strcmp(argv[i - 1], "--apply") && strcmp(argv[i - 1], "--backup");
+           strcmp(argv[i - 1], "--fix-header") && strcmp(argv[i - 1], "--apply") && strcmp(argv[i - 1], "--backup") &&
+           strcmp(argv[i - 1], "--calc");
 }
 
 /* Argumentos posicionales después del comando. */
@@ -179,6 +185,13 @@ static int parse_curve(const char *s)
     return -1;
 }
 
+static int parse_cmap(const char *s)
+{
+    static const char *const names[] = { "grises", "calor", "arcoiris", "viridis", "cubehelix", "frio", "divergente", "bandas" };
+    for (int i = 0; i < PM_CMAP_COUNT; i++) if (!strcasecmp(s, names[i])) return i;
+    return -1;
+}
+
 static int cmd_export(int argc, char **argv, int from)
 {
     char *pos[2];
@@ -187,10 +200,12 @@ static int cmd_export(int argc, char **argv, int from)
     if (!img) return 1;
     int preset = parse_preset(opt(argc, argv, "--preset", img->src_bitpix == 8 ? "minmax" : "auto"));
     int curve = parse_curve(opt(argc, argv, "--curve", "lineal"));
-    if (preset < 0 || curve < 0) { fprintf(stderr, _("photometria: preset o curva desconocidos\n")); pm_image_free(img); return 2; }
+    int cmap = parse_cmap(opt(argc, argv, "--cmap", "grises"));
+    if (preset < 0 || curve < 0 || cmap < 0) { fprintf(stderr, _("photometria: preset o curva desconocidos\n")); pm_image_free(img); return 2; }
     PmDisplay d;
     pm_display_default(&d);
     d.transfer = (PmTransfer)curve;
+    d.cmap = cmap;
     if (pm_preset_range(img, (PmPreset)preset, &d.black, &d.white) != 0) { d.black = 0; d.white = 1; }
     PmLut lut;
     pm_lut_build(&lut, &d, img);
@@ -263,6 +278,37 @@ static int cmd_fix_header(int argc, char **argv, int from)
     return bad ? 1 : 0;
 }
 
+static int cmd_calc(int argc, char **argv, int from)
+{
+    char *pos[28];
+    int n = positionals(argc, argv, from, pos, 28);
+    if (n < 3) { usage(); return 2; }
+    if (n - 2 > 26) { fprintf(stderr, _("photometria: hasta 26 imágenes (A … Z)\n")); return 2; }
+    PmImage *imgs[26] = { 0 };
+    int bad = 0;
+    for (int i = 2; i < n; i++) if (!(imgs[i - 2] = load_or_die(pos[i]))) bad = 1;
+    PmImage *out = NULL;
+    char err[400];
+    if (!bad) {
+        out = pm_pixmath(pos[0], imgs, err, sizeof err);
+        if (!out) { fprintf(stderr, "photometria: %s\n", err); bad = 1; }
+    }
+    if (out) {
+        char h[600];
+        snprintf(h, sizeof h, "Photometria %s, operacion entre imagenes: %s", PM_VERSION, pos[0]);
+        pm_header_add_history(out->hdr, h);
+        for (int i = 2; i < n; i++) {
+            snprintf(h, sizeof h, "  %c = %s", 'A' + i - 2, pos[i]);
+            pm_header_add_history(out->hdr, h);
+        }
+        if (pm_fits_write(pos[1], out, -32, err, sizeof err) != 0) { fprintf(stderr, "photometria: %s\n", err); bad = 1; }
+        else pm_log("pixmath", "expr=\"%s\" out=%s", pos[0], pos[1]);
+        pm_image_free(out);
+    }
+    for (int i = 0; i < 26; i++) pm_image_free(imgs[i]);
+    return bad ? 1 : 0;
+}
+
 int pm_cli_run(int argc, char **argv)
 {
     for (int i = 1; i < argc; i++) {
@@ -276,6 +322,7 @@ int pm_cli_run(int argc, char **argv)
         if (!strcmp(a, "--export")) return cmd_export(argc, argv, i + 1);
         if (!strcmp(a, "--tofits")) return cmd_tofits(argc, argv, i + 1);
         if (!strcmp(a, "--fix-header")) return cmd_fix_header(argc, argv, i + 1);
+        if (!strcmp(a, "--calc")) return cmd_calc(argc, argv, i + 1);
     }
     usage();
     return 2;

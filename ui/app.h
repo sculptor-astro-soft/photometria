@@ -237,6 +237,7 @@ void   pm_isophote_show(PmWin *w, double x, double y);
 void   pm_isophote_overlay_dialog(void);
 void   pm_isophote_draw(PmWin *w, cairo_t *cr);
 void   pm_contourmap_window(void);
+void   pm_pixmath_window(void);
 void   pm_contourmap_forget(PmWin *w);
 /* cosmic.c: rayos cósmicos de una imagen */
 void   pm_cosmic_window(void);
