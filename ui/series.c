@@ -45,7 +45,8 @@ static void fmt_time(char *o, size_t n, const PmFrame *f)
  * aperturas se llevan girando las posiciones. */
 static double field_rot(const PmFrame *f)
 {
-    return -pm_xform_rotation_deg(&f->xf);
+    double r = -pm_xform_rotation_deg(&f->xf);
+    return fabs(r) < 0.005 ? 0 : r;
 }
 
 static void set_row(GtkTreeIter *it, int i)
