@@ -26,6 +26,7 @@
 #include "../core/cmd.h"
 #include "../core/phase.h"
 #include "../core/minima.h"
+#include "../core/cometphys.h"
 #include "../core/contour.h"
 #include "../core/comet.h"
 #include "../core/deconv.h"
@@ -1068,6 +1069,73 @@ static void test_minima(void)
     double mv = pm_pl_mv(PM_PL_CEPHEID, 5.366, 0), d = pm_distance_pc(3.95, mv, 0.075);
     CHECK(fabs(mv + 3.39) < 0.01 && fabs(d - 264) < 5, "δ Cep: M_V %.2f, %.0f pc (HST: 272)", mv, d);
     CHECK(fabs(pm_pl_mv(PM_PL_RRLYR, 0.5668, -1.39) - 0.664) < 0.001, "RR Lyrae M_V %.3f", pm_pl_mv(PM_PL_RRLYR, 0.5668, -1.39));
+}
+
+static void test_cometphys(void)
+{
+    printf("cometas: coma, polvo, cola y estallidos\n");
+    double ra, dec, R;
+    pm_sun_radec(2448908.5, &ra, &dec, &R);   /* Meeus, ejemplo 25.a: 198.38083°, −7.78507°, 0.99766 UA (de la fecha) */
+    /* Llevado a J2000 por la precesión de 7.2 años: unos +0.10° en AR y −0.04° en Dec. */
+    CHECK(fabs(ra - 198.38083 - 0.10) < 0.02 && fabs(dec + 7.78507 + 0.04) < 0.02 && fabs(R - 0.99766) < 1e-4, "Sol %.4f %.4f %.5f (J2000)", ra, dec, R);
+    pm_sun_radec(2461381.62535, &ra, &dec, &R);   /* astropy get_sun (GCRS): 253.3186°, −22.5501° */
+    CHECK(fabs(ra - 253.3186) < 0.02 && fabs(dec + 22.5501) < 0.02, "Sol en 2026 %.4f %.4f", ra, dec);
+    CHECK(fabs(pm_position_angle(10, 0, 11, 0) - 90) < 1e-6 && fabs(pm_position_angle(10, 0, 10, 1)) < 1e-6, "ángulo de posición");
+    double pa = pm_antisolar_pa(2448908.5, 198.476, -6.82);
+    CHECK(fmin(pa, 360 - pa) < 1, "cometa al norte del Sol: cola hacia el norte (%.1f°)", pa);
+
+    /* Coma 1/ρ y 1/ρ^1.5 sobre cielo 100 con ruido. */
+    unsigned st = 11;
+    for (int q = 0; q < 2; q++) {
+        double k = q ? 1.5 : 1.0;
+        PmImage *im = pm_image_new(301, 301, 1);
+        for (int j = 0; j < 301; j++)
+            for (int i = 0; i < 301; i++) {
+                double d = hypot(i + 0.5 - 150.5, j + 0.5 - 150.5);
+                im->data[(size_t)j * 301 + i] = (float)(100 + 5000 * pow(fmax(d, 0.5), -k) + 2 * gauss_rnd(&st));
+            }
+        /* Una coma 1/ρ no tiene cielo dentro de la imagen: el anillo de cielo lo sobreestima. Aquí, el real. */
+        double sky0 = pm_coma_sky(im, 0, 150.5, 150.5, 120, 148), sky = 100, r[100], v[100], e[100], sl, er;
+        int n = pm_coma_profile(im, 0, 150.5, 150.5, 0, 100, 2, sky, r, v, e, 100);
+        CHECK(pm_coma_slope(r, v, e, n, 4, 40, &sl, &er, NULL) == 0 && fabs(sl + k) < 0.05 + 3 * er, "pendiente %.3f ± %.3f (simulada −%.1f)", sl, er, k);
+        CHECK(sky0 > 100, "el anillo de cielo queda dentro de la coma: %.1f", sky0);
+        /* Con el cielo del anillo (sobreestimado), el resto libre recupera la pendiente. */
+        n = pm_coma_profile(im, 0, 150.5, 150.5, 0, 100, 2, sky0, r, v, e, 100);
+        double cr;
+        CHECK(pm_coma_slope_sky(r, v, e, n, 4, 80, &sl, &er, NULL, &cr) == 0 && fabs(sl + k) < 0.05 + 3 * er,
+              "con resto de cielo libre: %.3f ± %.3f (resto %.1f, debería ser %.1f)", sl, er, cr, 100 - sky0);
+        pm_image_free(im);
+    }
+    /* 174P/Echeclus (Rousselot 2008): Afρ = 100 m, a = 0.5 µm, 1000 kg/m³, p = 0.05 a 13 UA: unos 86 kg/s. */
+    double Q = pm_dust_production(10000, 0.5e-6, 1000, pm_dust_velocity(13), 0.05);
+    CHECK(fabs(Q - 86) < 1.5, "producción de polvo %.1f kg/s", Q);
+
+    /* Cola hacia el ángulo 30° del plano de la imagen. */
+    PmImage *im = pm_image_new(201, 201, 1);
+    for (int j = 0; j < 201; j++)
+        for (int i = 0; i < 201; i++) {
+            double dx = i + 0.5 - 100.5, dy = j + 0.5 - 100.5, d = hypot(dx, dy), a = atan2(dy, dx) - 30 * M_PI / 180;
+            double along = d * cos(a), across = d * sin(a);
+            im->data[(size_t)j * 201 + i] = (float)(50 + (along > 0 ? 200 * exp(-0.5 * across * across / 16) : 0) + gauss_rnd(&st));
+        }
+    double ang[72], av[72];
+    pm_azimuthal_profile(im, 0, 100.5, 100.5, 30, 60, 72, ang, av);
+    double pk = pm_circular_peak(av, 72) * 5 + 2.5;
+    CHECK(fabs(pk - 30) < 2, "dirección de la cola %.1f°", pk);
+    pm_image_free(im);
+
+    /* Estallido de 0.6 mag en t = 30 d sobre un cometa que se apaga despacio. */
+    double t[80], m[80], er2[80], base[80];
+    for (int i = 0; i < 80; i++) {
+        t[i] = i * 0.5;
+        m[i] = 14 + 0.01 * t[i] + 0.03 * gauss_rnd(&st);
+        if (t[i] >= 30) m[i] -= 0.6 * exp(-(t[i] - 30) / 4);
+        er2[i] = 0.03;
+    }
+    PmOutburst ob[4];
+    int no = pm_find_outbursts(t, m, er2, 80, 10, 0.15, 4, ob, 4, base);
+    CHECK(no == 1 && ob[0].t_onset == 30 && ob[0].t_before == 29.5 && fabs(ob[0].dm_peak - 0.6) < 0.15,
+          "%d estallido(s): entre %.1f y %.1f d, %.2f mag", no, no ? ob[0].t_before : 0, no ? ob[0].t_onset : 0, no ? ob[0].dm_peak : 0);
 }
 
 static void test_cmd(void)
@@ -2690,6 +2758,7 @@ int main(void)
     test_cmd();
     test_phase();
     test_minima();
+    test_cometphys();
     test_seeing();
     test_growth();
     test_series();

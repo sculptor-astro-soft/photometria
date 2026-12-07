@@ -172,6 +172,21 @@ Las isofotas ya no fallan con planetas y la Luna sobre cielo negro sin ruido: el
 - **Estimaciones físicas**: temperatura efectiva por el color B−V (Ballesteros 2012) y magnitud absoluta y distancia
   por la relación período-luminosidad de Cefeidas clásicas, RR Lyrae o δ Scuti, con el enrojecimiento.
 
+### Cometas: coma, cola y estallidos (desde la 0.13)
+
+**Analizar → Cometa: coma, cola y estallidos**, además de la ventana de actividad y Afρ:
+
+- **Perfil de la coma**: pendiente del brillo superficial contra ρ en escala log-log, con un resto de cielo libre en
+  el ajuste (una coma 1/ρ llena la imagen y el anillo de cielo queda dentro). −1 es una coma estacionaria (Afρ vale);
+  −1.5, una coma barrida por la presión de radiación.
+- **Producción de polvo** en kg/s desde Afρ, con el radio, la densidad, el albedo y la velocidad de los granos.
+- **Cola y chorros**: perfil azimutal en un anillo alrededor del núcleo, con el ángulo de posición del máximo (con el
+  WCS de la placa), la dirección **antisolar** calculada con el Sol de la fecha y −v (de JPL Horizons).
+- **Período por chorros**: el ángulo del máximo en todas las imágenes abiertas; el giro en grados por hora da el
+  período, y el periodograma del seno del ángulo sirve también si el chorro oscila.
+- **Estallidos** en las curvas `.pmcurve` del cometa: puntos más brillantes que la mediana de los días anteriores en
+  más de un umbral en magnitudes y en σ, con el intervalo en que empezó cada uno.
+
 ### Cámara y óptica (desde la 0.13)
 
 **Analizar → Equipo**, para conocer el instrumento con imágenes de calibración:
@@ -786,6 +801,9 @@ F1 muestra la lista completa. Las teclas de una letra no actúan mientras se esc
 - Variables: tiempos de mínimo de Kwee y van Woerden (1956, BAN 12, 327); temperatura por B−V de Ballesteros (2012,
   EPL 97, 34008); relaciones período-luminosidad de Benedict et al. (2007, AJ 133, 1810) para Cefeidas, Catelan y
   Cortés (2008, ApJ 676, L135) para RR Lyrae y McNamara et al. (2004) para δ Scuti.
+- Cometas: pendiente del perfil de Jewitt y Meech (1987, ApJ 317, 992); producción de polvo de Jorda (1995) según
+  Lorin y Rousselot (2007, MNRAS 376, 881), con la velocidad de Rousselot (2008, A&A 480, 543); Sol de Meeus
+  (*Astronomical Algorithms*, cap. 25).
 - Cámara: curva de transferencia de fotones de Janesick (2007, *Photon Transfer*, SPIE) y Howell (2006,
   *Handbook of CCD Astronomy*).
 - Los métodos y las fuentes de cada parte, con sus referencias, están en [`docs/REFERENCIAS.md`](docs/REFERENCIAS.md)

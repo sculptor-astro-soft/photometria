@@ -180,6 +180,14 @@ Los tres buscan cuánto hay que correr (y, con estrellas, también girar y escal
 - **Temperatura efectiva**: Ballesteros, F. J. 2012, EPL 97, 34008: T = 4600 K · [1/(0.92 (B−V)₀ + 1.7) + 1/(0.92 (B−V)₀ + 0.62)].
 - **Relaciones período-luminosidad**: Cefeidas clásicas, M_V = −2.43 (log P − 1) − 4.05 (Benedict, G. F. et al. 2007, AJ 133, 1810, con paralajes del HST); RR Lyrae, ⟨M_V⟩ = 0.23 [Fe/H] + 0.984 en la escala de Zinn y West (Catelan, M. & Cortés, C. 2008, ApJ 676, L135); δ Scuti en el modo fundamental, M_V = −2.90 log P − 0.190 [Fe/H] − 1.27 (McNamara et al. 2004, citada en McNamara, D. H. 2007, arXiv:astro-ph/0702107). Distancia con A_V = 3.1 E(B−V).
 
+## Cometas: coma, cola, chorros y estallidos
+
+- **Pendiente del perfil**: Jewitt, D. C. & Meech, K. J. 1987, ApJ 317, 992. Brillo superficial ∝ ρ^k: k = −1 para una coma estacionaria con velocidad constante y k ≈ −1.5 con presión de radiación. El perfil es la mediana de anillos de 1 px; el ajuste en log-log va con pesos y, si se pide, con un resto de cielo libre (A ρ^k + c por Levenberg-Marquardt), porque el cielo medido en un anillo dentro de la coma empina la pendiente.
+- **Producción de polvo**: Q = (2/3) a ρ_d v Afρ / p con granos de un solo tamaño (Jorda 1995, en Lorin, O. & Rousselot, P. 2007, MNRAS 376, 881). Velocidad por omisión v = 465 r^−0.5 m/s y valores de a = 0.5 µm, 1000 kg/m³ como en Rousselot, P. 2008, A&A 480, 543 (174P/Echeclus, Afρ = 100 m a 13 UA da unos 86 kg/s; está en las pruebas). Es un orden de magnitud: depende sobre todo del tamaño y la velocidad supuestos.
+- **Dirección antisolar**: el Sol de baja precisión de Meeus (*Astronomical Algorithms*, 2.ª ed., cap. 25), llevado al equinoccio J2000 del WCS; el ángulo de posición antisolar es el del Sol más 180°, como PsAng de JPL Horizons. Verificado con astropy (get_sun) a 0.01°. −v se toma de Horizons (PsAMV).
+- **Chorros y rotación**: ángulo del máximo del perfil azimutal (sectores de 5°, máximo refinado con una parábola) en cada imagen; el período sale del giro lineal 360°/(dPA/dt) o del periodograma del seno del ángulo (Lomb-Scargle generalizado de la ventana de períodos); el seno es periódico tanto si el chorro gira como si oscila.
+- **Estallidos**: la base es la mediana de los puntos normales de los días anteriores (los ya marcados no entran), con σ de su dispersión robusta y el error del punto; un estallido son dos o más puntos seguidos más brillantes que la base en más del umbral en magnitudes y en σ (o uno solo con el doble de σ).
+
 ## Fotometría de tránsitos exoplanetarios
 
 - **Ruido rojo** en curvas de tránsito: Pont, F., Zucker, S. & Queloz, D. 2006, MNRAS 373, 231. **Factor β** por promedios en el tiempo: Winn, J. N. et al. 2008, ApJ 683, 1076 (y Gillon, M. et al. 2006); otros métodos: Carter, J. A. & Winn, J. N. 2009, ApJ 704, 51.
