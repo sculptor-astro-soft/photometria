@@ -18,6 +18,7 @@ void pm_cr_defaults(PmCrParams *p)
     p->gain = 0;
     p->rdnoise = 0;
     p->satlevel = 0;
+    p->minsnr = 5;
 }
 
 /* Mediana de una ventana (2r+1)² con NaN afuera, para todo el plano. */
@@ -87,6 +88,42 @@ static int detect_plane(float *work, int w, int h, const PmCrParams *p, unsigned
     /* ganancia efectiva: la de la cabecera, o la que hace que el cielo sea Poisson */
     double g = p->gain > 0 ? p->gain : (sky > sig * sig ? sky / (sig * sig) : 0);
     double rn2 = p->gain > 0 ? p->rdnoise * p->rdnoise : 0;
+    /* Estrellas saturadas: su meseta y sus bordes son tan abruptos como un
+     * rayo. Se marcan los píxeles saturados con al menos dos vecinos
+     * saturados y se agranda la zona 4 px; ahí no se buscan rayos (como la
+     * máscara de saturación de astroscrappy). Sin nivel de saturación, se
+     * estima: si hay una meseta (10 o más píxeles al 97 % del máximo), el
+     * 90 % del máximo. */
+    double satl = p->satlevel;
+    if (!(satl > 0)) {
+        double mx = -INFINITY;
+        for (size_t q = 0; q < N; q++) if (work[q] > mx) mx = work[q];
+        size_t nt = 0;
+        for (size_t q = 0; q < N; q++) if (work[q] >= 0.97 * mx) nt++;
+        if (isfinite(mx) && mx > sky + 50 * sig && nt >= 10) satl = 0.9 * mx;
+    }
+    unsigned char *satm = calloc(N, 1);
+    if (satm && satl > 0) {
+        unsigned char *core_ = calloc(N, 1);
+        for (int y = 1; y < h - 1; y++)
+            for (int x = 1; x < w - 1; x++) {
+                size_t q = (size_t)y * w + x;
+                if (!(work[q] >= satl)) continue;
+                int ns = 0;
+                for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) if ((i || j) && work[q + (size_t)(j * w) + i] >= satl) ns++;
+                if (ns >= 2 && core_) core_[q] = 1;
+            }
+        const int R = 4;
+        for (int y = 0; y < h && core_; y++)
+            for (int x = 0; x < w; x++) {
+                if (!core_[(size_t)y * w + x]) continue;
+                for (int j = -R; j <= R; j++) for (int i = -R; i <= R; i++) {
+                    int xx = x + i, yy = y + j;
+                    if (xx >= 0 && yy >= 0 && xx < w && yy < h && i * i + j * j <= R * R) satm[(size_t)yy * w + xx] = 1;
+                }
+            }
+        free(core_);
+    }
     int added = 0;
     for (int it = 0; it < (p->niter > 0 ? p->niter : 1); it++) {
         laplace_plus(work, L, w, h);
@@ -116,7 +153,7 @@ static int detect_plane(float *work, int w, int h, const PmCrParams *p, unsigned
         for (int y = 0; y < h; y++)
             for (int x = 0; x < w; x++) {
                 size_t q = (size_t)y * w + x;
-                if (!(S[q] > p->sigclip)) continue;
+                if (!(S[q] > p->sigclip) || (satm && satm[q])) continue;
                 double ratio = S[q] / F[q];                    /* laplaciano / estructura fina (los dos en σ) */
                 if (ratio < p->objlim) continue;
                 if (p->satlevel > 0 && work[q] >= p->satlevel) {
@@ -139,7 +176,7 @@ static int detect_plane(float *work, int w, int h, const PmCrParams *p, unsigned
             for (int y = 0; y < h; y++)
                 for (int x = 0; x < w; x++) {
                     size_t q = (size_t)y * w + x;
-                    if (cand[q] || !(S[q] > thr)) continue;
+                    if (cand[q] || !(S[q] > thr) || (satm && satm[q])) continue;
                     int nb = 0;
                     for (int j = -1; j <= 1 && !nb; j++) for (int i = -1; i <= 1; i++) {
                         int xx = x + i, yy = y + j;
@@ -159,7 +196,7 @@ static int detect_plane(float *work, int w, int h, const PmCrParams *p, unsigned
         median_filter(M5, L, w, h, 2);
         for (size_t q = 0; q < N; q++) if (mask[q] && !isnan(L[q])) work[q] = L[q];
     }
-    free(L); free(M5); free(S); free(T); free(F);
+    free(L); free(M5); free(S); free(T); free(F); free(satm);
     return added;
 }
 
@@ -261,8 +298,12 @@ int pm_cr_detect(const PmImage *img, const PmCrParams *p, PmCr **out, int *n, in
     PmCr *tmp = malloc(sizeof(PmCr) * (cnt ? cnt : 1));
     for (int i = 0; i < cnt; i++) { tmp[i] = cr[i]; tmp[i].state = i; }   /* state guarda el índice viejo */
     qsort(tmp, (size_t)cnt, sizeof(PmCr), cmp_peak_desc);
-    for (int i = 0; i < cnt; i++) { inv[tmp[i].state] = i; tmp[i].state = PM_CR_PENDING; }
+    /* los que apenas sobresalen del fondo local son ruido o píxeles tibios: afuera */
+    int keep = cnt;
+    while (keep > 0 && p->minsnr > 0 && tmp[keep - 1].snr < p->minsnr) keep--;
+    for (int i = 0; i < cnt; i++) { inv[tmp[i].state] = i < keep ? i : -1; tmp[i].state = PM_CR_PENDING; }
     for (size_t q = 0; q < N * nc; q++) if (lab[q]) lab[q] = inv[lab[q] - 1] + 1;
+    cnt = keep;
     free(cr); free(inv);
     *out = tmp;
     *n = cnt;

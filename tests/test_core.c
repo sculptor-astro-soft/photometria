@@ -877,6 +877,20 @@ static void test_camchar(void)
     pm_image_free(bi[0]); pm_image_free(bi[1]);
     free(pr);
 
+    /* estrellas saturadas con derrame: una sola detección, al final */
+    {
+        PmImage *im = pm_image_new(300, 200, 1);
+        for (int i = 0; i < 300 * 200; i++) im->data[i] = (float)(100 + 5 * gauss());
+        for (int s = 0; s < 25; s++) add_gauss_star(im, 20 + 260 * urand(), 20 + 160 * urand(), 3000 + 8000 * urand(), 1.3);
+        for (int y = 60; y < 140; y++)
+            for (int x = 148; x < 153; x++) im->data[(size_t)y * 300 + x] = 50000;   /* meseta y columna derramada */
+        PmStar st[100];
+        int ns = pm_detect_stars(im, 0, 5, st, 100), nsat = 0, first_sat = -1;
+        for (int i = 0; i < ns; i++) if (st[i].peak >= 45000) { nsat++; if (first_sat < 0) first_sat = i; }
+        CHECK(nsat == 0 && ns >= 15, "estrellas: la saturada con derrame no entra si hay estrellas buenas (%d detecciones, %d saturadas)", ns, nsat);
+        pm_image_free(im);
+    }
+
     /* campo con el sensor inclinado: el FWHM crece hacia +x */
     PmImage *f = pm_image_new(600, 400, 1);
     for (int i = 0; i < 600 * 400; i++) f->data[i] = (float)(100 + 4 * gauss());

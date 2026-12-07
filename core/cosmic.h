@@ -22,7 +22,8 @@ typedef struct {
     int    niter;     /* pasadas (2) */
     double gain;      /* e⁻/ADU; ≤ 0: se estima con el cielo */
     double rdnoise;   /* e⁻ */
-    double satlevel;  /* ADU; los píxeles saturados de estrellas no son rayos (≤ 0: sin límite) */
+    double satlevel;  /* ADU; los píxeles saturados de estrellas no son rayos (≤ 0: se estima si hay una meseta) */
+    double minsnr;    /* pico sobre el fondo local mínimo, en σ (5): descarta el ruido que pasa el laplaciano */
 } PmCrParams;
 
 enum { PM_CR_PENDING = 0, PM_CR_OK = 1, PM_CR_REJECTED = -1 };

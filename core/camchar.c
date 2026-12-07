@@ -121,7 +121,8 @@ int pm_camchar(PmImage *const *flats, int nf, PmImage *const *bias, int nb, PmIm
     if (!ref) { snprintf(msg, len, "%s", _("Faltan imágenes.")); return -1; }
     Box bx = central(ref);
     snprintf(r->region, sizeof r->region, "%d–%d × %d–%d", bx.x0 + 1, bx.x1, bx.y0 + 1, bx.y1);
-    #define SAME(im) ((im)->w == ref->w && (im)->h == ref->h)
+    /* tamaños algo distintos (una columna de más o de menos) se aceptan: se mide el mismo recuadro central */
+    #define SAME(im) ((im)->w >= bx.x1 && (im)->h >= bx.y1 && abs((im)->w - ref->w) <= 16 && abs((im)->h - ref->h) <= 16)
 
     /* bias: nivel y ruido de lectura (la diferencia de dos no tiene el patrón fijo) */
     if (nb >= 1 && SAME(bias[0])) {

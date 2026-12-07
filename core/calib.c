@@ -70,6 +70,35 @@ void pm_calib_defaults(PmCalibParams *p)
     p->fringe_bg = 0;
 }
 
+/* Un master que difiere en pocos píxeles (algunos programas de captura
+ * guardan los bias con una columna menos) se lleva al tamaño de las
+ * imágenes: se recorta lo que sobra y lo que falta se completa repitiendo
+ * la última columna o fila. Devuelve 0 si quedó del tamaño pedido. */
+#define FIT_MAX 4
+static int fit_master(PmImage **pm, int tw, int th, int nc, const char *name, char *msg, size_t len)
+{
+    PmImage *m = *pm;
+    if (!m) return 0;
+    if (m->w == tw && m->h == th && m->nchan == nc) return 0;
+    if (m->nchan != nc || abs(m->w - tw) > FIT_MAX || abs(m->h - th) > FIT_MAX) return -1;
+    PmImage *o = pm_image_new(tw, th, nc);
+    if (!o) return -1;
+    for (int c = 0; c < nc; c++) {
+        const float *s = pm_plane(m, c);
+        float *d = pm_plane(o, c);
+        for (int y = 0; y < th; y++) {
+            int sy = y < m->h ? y : m->h - 1;
+            for (int x = 0; x < tw; x++) d[(size_t)y * tw + x] = s[(size_t)sy * m->w + (x < m->w ? x : m->w - 1)];
+        }
+    }
+    pm_header_free(o->hdr);
+    o->hdr = pm_header_copy(m->hdr);
+    add_msg(msg, len, _("atención: el master %s medía %d×%d y las imágenes %d×%d; se ajustó repitiendo el borde"), name, m->w, m->h, tw, th);
+    pm_image_free(m);
+    *pm = o;
+    return 0;
+}
+
 void pm_masters_free(PmMasters *m)
 {
     pm_image_free(m->bias);
@@ -397,6 +426,8 @@ int pm_make_master(int kind, const PmCalSrc *src, int n, const PmCalibParams *p,
         }
     }
     int tw = F[0].tw, th = F[0].th, nc = F[0].nchan;
+    if (!err && kind != PM_MASTER_BIAS) fit_master(&m->bias, tw, th, nc, "bias", msg, len);
+    if (!err && kind == PM_MASTER_FLAT) fit_master(&m->dark, tw, th, nc, "dark", msg, len);
     const PmImage *mb = kind != PM_MASTER_BIAS ? m->bias : NULL;
     const PmImage *md = kind == PM_MASTER_FLAT ? m->dark : NULL;
     if (!err && mb && (mb->w != tw || mb->h != th || mb->nchan != nc)) {
@@ -812,6 +843,7 @@ static int make_fringe(const PmCalSrc *src, int n, const PmCalibParams *p, PmMas
         }
     }
     int tw = F[0].tw, th = F[0].th, nc = F[0].nchan, cg = nc == 3 ? 1 : 0;
+    if (!err) { fit_master(&m->bias, tw, th, nc, "bias", msg, len); fit_master(&m->dark, tw, th, nc, "dark", msg, len); fit_master(&m->flat, tw, th, nc, "flat", msg, len); }
     const PmImage *ms[3] = { m->bias, m->dark, m->flat };
     static const char *const mn[3] = { "bias", "dark", "flat" };
     for (int k = 0; k < 3 && !err; k++)
@@ -1027,6 +1059,13 @@ int pm_calibrate(const PmImage *raw, const PmCalibParams *p, const PmMasters *m,
     if (frame_open(&F, &s, msg, len)) return -1;
     if (frame_prepare(&F, p, msg, len)) { frame_close(&F); return -1; }
     int tw = F.tw, th = F.th, nc = F.nchan;
+    {
+        /* los masters se comparten: se ajustan una vez (la primera imagen que los usa) */
+        PmMasters *mm = (PmMasters *)m;
+        fit_master(&mm->bias, tw, th, nc, "bias", msg, len);
+        fit_master(&mm->dark, tw, th, nc, "dark", msg, len);
+        fit_master(&mm->flat, tw, th, nc, "flat", msg, len);
+    }
     const PmImage *ms[3] = { m->bias, m->dark, m->flat };
     static const char *const mn[3] = { "bias", "dark", "flat" };
     for (int k = 0; k < 3; k++)

@@ -153,6 +153,9 @@ caen al azar, así que se trabaja **imagen por imagen**.
   fina). **Confirmar** (C o Enter) y **Descartar** (D o Supr) pasan al siguiente; Re Pág y Av Pág recorren la lista.
 - **Quitar los rayos cósmicos** reemplaza los píxeles de todos los no descartados, y uno alrededor, por la mediana de
   los vecinos que no son rayos. Se puede deshacer, y la cabecera queda con `CRCLEAN` y un `HISTORY`.
+- **Las estrellas saturadas** no se marcan: su meseta y sus bordes son tan abruptos como un rayo, así que se tapan
+  (con 4 px de margen) usando el nivel de saturación de la configuración o, si no está, la meseta de la imagen. Lo
+  que apenas sobresale del fondo (menos de 5σ) tampoco: suele ser ruido o un píxel tibio.
 - **El umbral** (deslizador, en σ) y **el rechazo de estrellas** se ajustan para afinar si se escapa alguno o si marca
   de más, y se **recuerdan** para la próxima vez.
 

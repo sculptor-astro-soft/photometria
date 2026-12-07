@@ -58,6 +58,15 @@ static void add_file(const char *path)
     tmp.hdr = h;
     tmp.path = (char *)path;
     const char *k = pm_image_kind(&tmp);
+    /* IMAGETYP = LIGHT en flats tomados como luz: manda el nombre del archivo */
+    if (!strcmp(k, "Light") || !strcmp(k, "Master")) {
+        char *low = g_ascii_strdown(path, -1), *b = strrchr(low, '/');
+        b = b ? b + 1 : low;
+        if (strstr(b, "flat")) k = "Flat";
+        else if (strstr(b, "bias") || strstr(b, "offset") || strstr(b, "zero")) k = "Bias";
+        else if (strstr(b, "dark")) k = "Dark";
+        g_free(low);
+    }
     int kind = !strcmp(k, "Flat") ? K_FLAT : !strcmp(k, "Bias") ? K_BIAS : !strcmp(k, "Dark") ? K_DARK : K_NONE;
     double e = NAN, t = NAN;
     if (!pm_header_get_double(h, "EXPTIME", &e)) pm_header_get_double(h, "EXPOSURE", &e);

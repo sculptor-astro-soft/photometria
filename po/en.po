@@ -5,7 +5,7 @@ msgstr ""
 "Project-Id-Version: Photometria\n"
 "Report-Msgid-Bugs-To: https://github.com/sculptor-astro-soft/photometria/"
 "issues\n"
-"POT-Creation-Date: 2026-12-07 00:18-0300\n"
+"POT-Creation-Date: 2026-12-07 00:32-0300\n"
 "PO-Revision-Date: 2026-12-01\n"
 "Last-Translator: Sculptor Astro Soft\n"
 "Language-Team: English\n"
@@ -19,9 +19,9 @@ msgstr ""
 msgid "no hay objeto medido"
 msgstr "no measured object"
 
-#: core/activity.c:64 core/align.c:380 core/bmp.c:48 core/bmp.c:95
-#: core/calib.c:452 core/calib.c:828 core/calib.c:897 core/calib.c:1068
-#: core/cosmic.c:184 core/cosmic.c:194 core/deconv.c:97 core/filter.c:223
+#: core/activity.c:64 core/align.c:441 core/bmp.c:48 core/bmp.c:95
+#: core/calib.c:483 core/calib.c:860 core/calib.c:929 core/calib.c:1107
+#: core/cosmic.c:221 core/cosmic.c:231 core/deconv.c:97 core/filter.c:223
 #: core/limmag.c:302 core/limmag.c:307 core/limmag.c:351 core/platesolve.c:108
 #: core/stdcal.c:339 core/ag/plate.c:259 core/ag/plate.c:273
 #, c-format
@@ -108,35 +108,35 @@ msgid "El blanco tiene que ser mayor que el negro."
 msgstr "White must be greater than black."
 
 #: core/adjust.c:222 core/adjust.c:234 core/adjust.c:240 core/adjust.c:254
-#: core/camchar.c:150 core/camchar.c:381 core/camchar.c:480 core/pixmath.c:293
+#: core/camchar.c:151 core/camchar.c:382 core/camchar.c:481 core/pixmath.c:293
 #: core/pixmath.c:408 core/pixmath.c:453 core/rgb.c:186 core/rgb.c:194
 #: core/rgb.c:204 ui/filters2.c:115 ui/filters2.c:181 ui/rgb.c:323
 msgid "Sin memoria."
 msgstr "Out of memory."
 
-#: core/align.c:363 ui/region.c:16
+#: core/align.c:424 ui/region.c:16
 msgid "Media"
 msgstr "Mean"
 
-#: core/align.c:363 core/filter.c:15 ui/calibui.c:766 ui/mirilla.c:342
+#: core/align.c:424 core/filter.c:15 ui/calibui.c:766 ui/mirilla.c:342
 #: ui/region.c:16
 msgid "Mediana"
 msgstr "Median"
 
-#: core/align.c:363
+#: core/align.c:424
 msgid "Suma"
 msgstr "Sum"
 
-#: core/align.c:363
+#: core/align.c:424
 msgid "Sigma-clip (media con rechazo)"
 msgstr "Sigma-clip (mean with rejection)"
 
-#: core/align.c:370
+#: core/align.c:431
 #, c-format
 msgid "no hay imágenes"
 msgstr "there are no images"
 
-#: core/align.c:374
+#: core/align.c:435
 #, c-format
 msgid ""
 "las imágenes tienen que tener el mismo tamaño y canales (%s es distinta)"
@@ -183,47 +183,56 @@ msgstr "truncated BMP"
 msgid "imagen leída de un BMP de 8 bits por canal"
 msgstr "image read from an 8-bit-per-channel BMP"
 
-#: core/calib.c:225
+#: core/calib.c:96
+#, c-format
+msgid ""
+"atención: el master %s medía %d×%d y las imágenes %d×%d; se ajustó "
+"repitiendo el borde"
+msgstr ""
+"warning: the master %s was %d×%d and the images %d×%d; it was adjusted by "
+"repeating the edge"
+
+#: core/calib.c:254
 #, c-format
 msgid "%s: no tiene BIASSEC en la cabecera (poné la región de overscan a mano)"
 msgstr "%s: no BIASSEC in the header (enter the overscan region by hand)"
 
-#: core/calib.c:232
+#: core/calib.c:261
 #, c-format
 msgid "%s: la región de overscan %s cae fuera de la imagen de %d×%d"
 msgstr "%s: the overscan region %s falls outside the %d×%d image"
 
-#: core/calib.c:260
+#: core/calib.c:289
 #, c-format
 msgid "%s: la sección de recorte %s cae fuera de la imagen de %d×%d"
 msgstr "%s: the trim section %s falls outside the %d×%d image"
 
-#: core/calib.c:385
+#: core/calib.c:414
 #, c-format
 msgid "no hay imágenes de %s"
 msgstr "there are no %s images"
 
-#: core/calib.c:394 core/calib.c:809
+#: core/calib.c:423 core/calib.c:840
 #, c-format
 msgid "%s mide %d×%d y %s mide %d×%d: todas tienen que tener el mismo tamaño"
 msgstr "%s is %d×%d and %s is %d×%d: they must all be the same size"
 
-#: core/calib.c:403
+#: core/calib.c:434
 #, c-format
 msgid "el master bias mide %d×%d y los %s %d×%d"
 msgstr "the master bias is %d×%d and the %s %d×%d"
 
-#: core/calib.c:407
+#: core/calib.c:438
 #, c-format
 msgid "el master dark mide %d×%d y los flats %d×%d"
 msgstr "the master dark is %d×%d and the flats %d×%d"
 
-#: core/calib.c:431
+#: core/calib.c:462
 #, c-format
 msgid "los darks tienen exposiciones distintas: se llevaron a %g s"
 msgstr "the darks have different exposures: they were scaled to %g s"
 
-#: core/calib.c:432
+#: core/calib.c:463
 msgid ""
 "atención: los darks tienen exposiciones distintas y no se pueden escalar "
 "(sin bias ni overscan)"
@@ -231,7 +240,7 @@ msgstr ""
 "warning: the darks have different exposures and cannot be scaled (no bias or "
 "overscan)"
 
-#: core/calib.c:434
+#: core/calib.c:465
 #, c-format
 msgid ""
 "sin bias ni overscan: el master dark incluye el bias y solo sirve para "
@@ -240,7 +249,7 @@ msgstr ""
 "no bias or overscan: the master dark includes the bias and only works for %g "
 "s images"
 
-#: core/calib.c:442
+#: core/calib.c:473
 msgid ""
 "el dark incluye el bias y su exposición no coincide con la de los flats: no "
 "se restó"
@@ -248,7 +257,7 @@ msgstr ""
 "the dark includes the bias and its exposure does not match the flats': it "
 "was not subtracted"
 
-#: core/calib.c:446
+#: core/calib.c:477
 msgid ""
 "atención: los flats no tienen bias, dark ni overscan restados; la "
 "normalización queda afectada por el offset"
@@ -256,26 +265,26 @@ msgstr ""
 "warning: the flats have no bias, dark or overscan subtracted; the "
 "normalisation is affected by the offset"
 
-#: core/calib.c:449
+#: core/calib.c:480
 #, c-format
 msgid "atención: hay flats de filtros distintos (%s y %s)"
 msgstr "warning: there are flats of different filters (%s and %s)"
 
-#: core/calib.c:462 core/calib.c:908
+#: core/calib.c:493 core/calib.c:940
 msgid "sin memoria para las franjas"
 msgstr "out of memory for the stripes"
 
-#: core/calib.c:494
+#: core/calib.c:525
 #, c-format
 msgid "%s: el nivel del flat es %g (tiene que ser positivo)"
 msgstr "%s: the flat level is %g (it must be positive)"
 
-#: core/calib.c:506 core/calib.c:831 core/calib.c:916
+#: core/calib.c:537 core/calib.c:863 core/calib.c:948
 #, c-format
 msgid "%s: error de lectura"
 msgstr "%s: read error"
 
-#: core/calib.c:799
+#: core/calib.c:830
 msgid ""
 "hacen falta al menos 3 imágenes de la noche para el patrón de franjas (mejor "
 "10 o más)"
@@ -283,19 +292,19 @@ msgstr ""
 "at least 3 night frames are needed for the fringe pattern (10 or more is "
 "better)"
 
-#: core/calib.c:819
+#: core/calib.c:851
 #, c-format
 msgid "el master %s mide %d×%d y las imágenes %d×%d"
 msgstr "the master %s is %d×%d and the frames %d×%d"
 
-#: core/calib.c:822
+#: core/calib.c:854
 msgid ""
 "atención: sin flat, el patrón de franjas incluye las variaciones del flat"
 msgstr ""
 "warning: without a flat, the fringe pattern includes the flat-field "
 "variations"
 
-#: core/calib.c:824
+#: core/calib.c:856
 #, c-format
 msgid ""
 "atención: hay imágenes de filtros distintos (%s y %s); las franjas dependen "
@@ -304,7 +313,7 @@ msgstr ""
 "warning: there are frames in different filters (%s and %s); fringes depend "
 "on the filter"
 
-#: core/calib.c:851
+#: core/calib.c:883
 #, c-format
 msgid ""
 "%s: el cielo es %g después de calibrar; las franjas se miden como fracción "
@@ -313,7 +322,7 @@ msgstr ""
 "%s: the sky is %g after calibration; fringes are measured as a fraction of "
 "the sky"
 
-#: core/calib.c:887
+#: core/calib.c:919
 #, c-format
 msgid ""
 "solo %d imágenes están corridas %.1f FWHM entre sí: se usan las %d; las "
@@ -322,7 +331,7 @@ msgstr ""
 "only %d frames are shifted %.1f FWHM from each other: all %d are used; stars "
 "that always fall in the same place leave holes that are filled in"
 
-#: core/calib.c:892
+#: core/calib.c:924
 #, c-format
 msgid ""
 "se usan %d de %d imágenes: las demás están a menos de %.1f FWHM de otra ya "
@@ -331,7 +340,7 @@ msgstr ""
 "%d of %d frames are used: the others are less than %.1f FWHM from one "
 "already chosen"
 
-#: core/calib.c:966
+#: core/calib.c:998
 #, c-format
 msgid ""
 "%.1f %% del patrón quedó sin dato (estrellas en el mismo lugar en todas) y "
@@ -340,7 +349,7 @@ msgstr ""
 "%.1f %% of the pattern had no data (stars in the same place in all frames) "
 "and was filled from the neighbours"
 
-#: core/calib.c:971
+#: core/calib.c:1003
 #, c-format
 msgid ""
 "amplitud de las franjas (5 %%–95 %%): %.2f %% del cielo; fondo quitado en "
@@ -349,7 +358,7 @@ msgstr ""
 "fringe amplitude (5 %%–95 %%): %.2f %% of the sky; background removed in %d "
 "px cells"
 
-#: core/calib.c:1003
+#: core/calib.c:1035
 #, c-format
 msgid ""
 "atención: el patrón tiene pocos pares de control (%d); ¿hay franjas en estas "
@@ -358,12 +367,12 @@ msgstr ""
 "warning: the pattern has few control pairs (%d); do these frames show "
 "fringes?"
 
-#: core/calib.c:1022
+#: core/calib.c:1054
 msgid "no hay nada para aplicar: armá al menos un master o activá el overscan"
 msgstr ""
 "there is nothing to apply: build at least one master or turn on the overscan"
 
-#: core/calib.c:1034
+#: core/calib.c:1073
 #, c-format
 msgid ""
 "%s mide %d×%d%s (después del recorte) y el master %s %d×%d%s: tienen que ser "
@@ -371,22 +380,22 @@ msgid ""
 msgstr ""
 "%s is %d×%d%s (after trimming) and the master %s %d×%d%s: they must be equal"
 
-#: core/calib.c:1043
+#: core/calib.c:1082
 #, c-format
 msgid "atención: binning %gx en la imagen y %gx en el master %s"
 msgstr "warning: binning %gx in the image and %gx in the master %s"
 
-#: core/calib.c:1045
+#: core/calib.c:1084
 #, c-format
 msgid "atención: la imagen es del filtro %s y el flat del filtro %s"
 msgstr "warning: the image is in filter %s and the flat in filter %s"
 
-#: core/calib.c:1054
+#: core/calib.c:1093
 #, c-format
 msgid "atención: exposición %g s y dark de %g s sin escalar"
 msgstr "warning: exposure %g s and an unscaled %g s dark"
 
-#: core/calib.c:1059
+#: core/calib.c:1098
 #, c-format
 msgid ""
 "atención: el dark incluye el bias y es de %g s; la imagen es de %g s (no se "
@@ -395,34 +404,34 @@ msgstr ""
 "warning: the dark includes the bias and is %g s; the image is %g s (it "
 "cannot be scaled)"
 
-#: core/calib.c:1061
+#: core/calib.c:1100
 msgid "atención: el dark incluye el bias y además se resta el master bias"
 msgstr ""
 "warning: the dark includes the bias and the master bias is subtracted too"
 
-#: core/calib.c:1065
+#: core/calib.c:1104
 msgid "atención: se divide por el flat sin restar bias ni dark"
 msgstr "warning: dividing by the flat without subtracting bias or dark"
 
-#: core/calib.c:1087
+#: core/calib.c:1126
 #, c-format
 msgid "%ld píxeles con flat menor que %.2f quedaron sin dato (NaN)"
 msgstr "%ld pixels with a flat below %.2f were left without data (NaN)"
 
-#: core/calib.c:1094
+#: core/calib.c:1133
 #, c-format
 msgid ""
 "atención: el patrón de franjas mide %d×%d y la imagen %d×%d: no se restó"
 msgstr ""
 "warning: the fringe pattern is %d×%d and the image %d×%d: not subtracted"
 
-#: core/calib.c:1097
+#: core/calib.c:1136
 #, c-format
 msgid ""
 "atención: la imagen es del filtro %s y el patrón de franjas del filtro %s"
 msgstr "warning: the image is in filter %s and the fringe pattern in filter %s"
 
-#: core/calib.c:1114
+#: core/calib.c:1153
 msgid ""
 "atención: no se pudo medir la escala de las franjas (pocos pares de control "
 "libres de estrellas): no se restó"
@@ -430,7 +439,7 @@ msgstr ""
 "warning: the fringe scale could not be measured (few control pairs free of "
 "stars): not subtracted"
 
-#: core/calib.c:1117
+#: core/calib.c:1156
 #, c-format
 msgid "franjas: escala %.4g ± %.2g (%d pares)"
 msgstr "fringing: scale %.4g ± %.2g (%d pairs)"
@@ -439,12 +448,12 @@ msgstr "fringing: scale %.4g ± %.2g (%d pairs)"
 msgid "Faltan imágenes."
 msgstr "No images."
 
-#: core/camchar.c:140
+#: core/camchar.c:141
 msgid "Hacen falta bias (mejor dos) para el nivel y el ruido de lectura."
 msgstr ""
 "Bias frames are needed (preferably two) for the level and the read noise."
 
-#: core/camchar.c:312
+#: core/camchar.c:313
 msgid ""
 "Hacen falta pares de flats de la misma exposición (o darks) además de los "
 "bias."
@@ -452,17 +461,17 @@ msgstr ""
 "Pairs of flats with the same exposure (or darks) are needed besides the bias "
 "frames."
 
-#: core/camchar.c:391
+#: core/camchar.c:392
 #, c-format
 msgid ""
 "Muy pocas estrellas útiles (%d): hacen falta unas 30 repartidas en el campo."
 msgstr "Too few usable stars (%d): about 30 spread over the field are needed."
 
-#: core/camchar.c:478
+#: core/camchar.c:479
 msgid "La imagen es demasiado chica."
 msgstr "The image is too small."
 
-#: core/camchar.c:538
+#: core/camchar.c:539
 msgid "El flat no tiene señal (¿es un flat?)."
 msgstr "The flat has no signal (is it a flat?)."
 
@@ -2900,7 +2909,7 @@ msgstr "Export measurements (CSV)"
 msgid "Mediciones exportadas: %s"
 msgstr "Measurements exported: %s"
 
-#: ui/app.c:1057 ui/equipo.c:544 ui/series.c:698 ui/stdcal.c:247
+#: ui/app.c:1057 ui/equipo.c:553 ui/series.c:698 ui/stdcal.c:247
 msgid "Archivo"
 msgstr "File"
 
@@ -3906,7 +3915,7 @@ msgstr "Add files…"
 msgid "De la sesión"
 msgstr "From the session"
 
-#: ui/calibui.c:574 ui/diffphot.c:2836 ui/diffphot.c:2870 ui/equipo.c:566
+#: ui/calibui.c:574 ui/diffphot.c:2836 ui/diffphot.c:2870 ui/equipo.c:575
 #: ui/isophote.c:294 ui/series.c:670 ui/stdcal.c:235
 msgid "Quitar"
 msgstr "Remove"
@@ -4490,7 +4499,7 @@ msgstr "Aperture"
 msgid "Diámetro del objetivo (para f/ y resolución)"
 msgstr "Objective diameter (for f/ and resolution)"
 
-#: ui/config.c:280 ui/equipo.c:586
+#: ui/config.c:280 ui/equipo.c:595
 msgid "Cámara"
 msgstr "Camera"
 
@@ -6481,11 +6490,11 @@ msgstr ""
 "← → step through frames · X excludes the displayed one · wheel: zoom · drag: "
 "pan · 0 fits"
 
-#: ui/equipo.c:78
+#: ui/equipo.c:87
 msgid "Flats, bias y darks"
 msgstr "Flats, bias and darks"
 
-#: ui/equipo.c:141
+#: ui/equipo.c:150
 #, c-format
 msgid ""
 "Recuadro medido: %s px (del centro)\n"
@@ -6494,7 +6503,7 @@ msgstr ""
 "Measured box: %s px (from the center)\n"
 "\n"
 
-#: ui/equipo.c:142
+#: ui/equipo.c:151
 msgid ""
 "Sin bias: se supone nivel 0 y ruido de lectura 0. La ganancia vale si los "
 "flats\n"
@@ -6504,61 +6513,61 @@ msgstr ""
 "flats\n"
 "are well exposed; the read noise is not measured.\n"
 
-#: ui/equipo.c:143
+#: ui/equipo.c:152
 #, c-format
 msgid "Nivel de bias        %10.1f ADU\n"
 msgstr "Bias level           %10.1f ADU\n"
 
-#: ui/equipo.c:144
+#: ui/equipo.c:153
 #, c-format
 msgid "Ganancia             %10.3f ± %.3f e⁻/ADU\n"
 msgstr "Gain                 %10.3f ± %.3f e⁻/ADU\n"
 
-#: ui/equipo.c:145
+#: ui/equipo.c:154
 #, c-format
 msgid "Ruido de lectura     %10.2f ADU"
 msgstr "Read noise           %10.2f ADU"
 
-#: ui/equipo.c:147
+#: ui/equipo.c:156
 msgid "  (un solo bias: incluye el patrón fijo)"
 msgstr "  (a single bias: includes the fixed pattern)"
 
-#: ui/equipo.c:149
+#: ui/equipo.c:158
 #, c-format
 msgid "Saturación (meseta)  %10.0f ADU sobre el bias"
 msgstr "Saturation (plateau) %10.0f ADU above bias"
 
-#: ui/equipo.c:153
+#: ui/equipo.c:162
 #, c-format
 msgid "Rango dinámico       %10.0f  (%.1f dB, %.1f bits)\n"
 msgstr "Dynamic range        %10.0f  (%.1f dB, %.1f bits)\n"
 
-#: ui/equipo.c:155
+#: ui/equipo.c:164
 msgid "Saturación           no se llegó: faltan flats más largos\n"
 msgstr "Saturation           not reached: longer flats are needed\n"
 
-#: ui/equipo.c:156
+#: ui/equipo.c:165
 #, c-format
 msgid "Linealidad           %10.2f %% de desvío máximo (5–80 %% del pozo)\n"
 msgstr ""
 "Linearity            %10.2f %% maximum deviation (5–80 %% of full well)\n"
 
-#: ui/equipo.c:158
+#: ui/equipo.c:167
 #, c-format
 msgid "Corriente oscura     %10.4f ADU/s/px"
 msgstr "Dark current         %10.4f ADU/s/px"
 
-#: ui/equipo.c:161
+#: ui/equipo.c:170
 #, c-format
 msgid "Se duplica cada      %10.1f °C\n"
 msgstr "Doubles every        %10.1f °C\n"
 
-#: ui/equipo.c:162
+#: ui/equipo.c:171
 #, c-format
 msgid "Píxeles calientes    %10.3f %% (más de 5σ en el dark más largo)\n"
 msgstr "Hot pixels           %10.3f %% (above 5σ in the longest dark)\n"
 
-#: ui/equipo.c:164
+#: ui/equipo.c:173
 msgid ""
 "\n"
 "Pares de flats (señal, varianza de la diferencia / 2):\n"
@@ -6566,65 +6575,65 @@ msgstr ""
 "\n"
 "Flat pairs (signal, variance of the difference / 2):\n"
 
-#: ui/equipo.c:167
+#: ui/equipo.c:176
 msgid "  (no entra en el ajuste)"
 msgstr "  (not in the fit)"
 
-#: ui/equipo.c:167
+#: ui/equipo.c:176
 msgid "  (sin par)"
 msgstr "  (no pair)"
 
-#: ui/equipo.c:184
+#: ui/equipo.c:193
 msgid "medido"
 msgstr "measured"
 
-#: ui/equipo.c:193
+#: ui/equipo.c:202
 msgid "ruido de fotones + lectura"
 msgstr "photon + read noise"
 
-#: ui/equipo.c:195
+#: ui/equipo.c:204
 msgid "log₁₀ señal (ADU)"
 msgstr "log₁₀ signal (ADU)"
 
-#: ui/equipo.c:195
+#: ui/equipo.c:204
 msgid "log₁₀ varianza (ADU²)"
 msgstr "log₁₀ variance (ADU²)"
 
-#: ui/equipo.c:196
+#: ui/equipo.c:205
 msgid "Curva de transferencia de fotones"
 msgstr "Photon transfer curve"
 
-#: ui/equipo.c:199
+#: ui/equipo.c:208
 msgid "flats"
 msgstr "flats"
 
-#: ui/equipo.c:208
+#: ui/equipo.c:217
 msgid "recta"
 msgstr "line"
 
-#: ui/equipo.c:210
+#: ui/equipo.c:219
 msgid "exposición (s)"
 msgstr "exposure (s)"
 
-#: ui/equipo.c:210
+#: ui/equipo.c:219
 msgid "señal (ADU)"
 msgstr "signal (ADU)"
 
-#: ui/equipo.c:211
+#: ui/equipo.c:220
 msgid "Linealidad"
 msgstr "Linearity"
 
-#: ui/equipo.c:230
+#: ui/equipo.c:239
 #, c-format
 msgid "Leyendo %s…"
 msgstr "Reading %s…"
 
-#: ui/equipo.c:248
+#: ui/equipo.c:257
 #, c-format
 msgid "Cámara analizada con %d imágenes."
 msgstr "Camera analyzed with %d images."
 
-#: ui/equipo.c:260
+#: ui/equipo.c:269
 #, c-format
 msgid ""
 "Configuración: ganancia %.3f e⁻/ADU, ruido de lectura %.2f e⁻, saturación "
@@ -6632,49 +6641,49 @@ msgid ""
 msgstr ""
 "Configuration: gain %.3f e⁻/ADU, read noise %.2f e⁻, saturation %.0f ADU."
 
-#: ui/equipo.c:270
+#: ui/equipo.c:279
 #, c-format
 msgid "%d estrellas · FWHM mediana %.2f px = %.2f″\n"
 msgstr "%d stars · median FWHM %.2f px = %.2f″\n"
 
-#: ui/equipo.c:271
+#: ui/equipo.c:280
 #, c-format
 msgid "%d estrellas · FWHM mediana %.2f px\n"
 msgstr "%d stars · median FWHM %.2f px\n"
 
-#: ui/equipo.c:273
+#: ui/equipo.c:282
 msgid "la derecha"
 msgstr "the right"
 
-#: ui/equipo.c:273 ui/equipo.c:414
+#: ui/equipo.c:282 ui/equipo.c:423
 msgid "arriba a la derecha"
 msgstr "the upper right"
 
-#: ui/equipo.c:273
+#: ui/equipo.c:282
 msgid "arriba"
 msgstr "the top"
 
-#: ui/equipo.c:273 ui/equipo.c:414
+#: ui/equipo.c:282 ui/equipo.c:423
 msgid "arriba a la izquierda"
 msgstr "the upper left"
 
-#: ui/equipo.c:274
+#: ui/equipo.c:283
 msgid "la izquierda"
 msgstr "the left"
 
-#: ui/equipo.c:274 ui/equipo.c:414
+#: ui/equipo.c:283 ui/equipo.c:423
 msgid "abajo a la izquierda"
 msgstr "the lower left"
 
-#: ui/equipo.c:274
+#: ui/equipo.c:283
 msgid "abajo"
 msgstr "the bottom"
 
-#: ui/equipo.c:274 ui/equipo.c:414
+#: ui/equipo.c:283 ui/equipo.c:423
 msgid "abajo a la derecha"
 msgstr "the lower right"
 
-#: ui/equipo.c:276
+#: ui/equipo.c:285
 #, c-format
 msgid ""
 "Inclinación: el FWHM cambia %.0f %% de un lado al otro y aumenta hacia %s.\n"
@@ -6682,12 +6691,12 @@ msgstr ""
 "Tilt: the FWHM changes %.0f %% from one side to the other and increases "
 "toward %s.\n"
 
-#: ui/equipo.c:278
+#: ui/equipo.c:287
 #, c-format
 msgid "Centro frente a esquinas: %.2f px y %.2f px (%+.0f %%).\n"
 msgstr "Center vs corners: %.2f px and %.2f px (%+.0f %%).\n"
 
-#: ui/equipo.c:279
+#: ui/equipo.c:288
 msgid ""
 "→ Posible sensor inclinado o colimación corrida (el foco cambia de un lado "
 "al otro).\n"
@@ -6695,7 +6704,7 @@ msgstr ""
 "→ Possibly a tilted sensor or off collimation (focus changes from one side "
 "to the other).\n"
 
-#: ui/equipo.c:280
+#: ui/equipo.c:289
 msgid ""
 "→ Las esquinas están peor que el centro: curvatura de campo (falta o sobra "
 "aplanador; los trazos rojos apuntan hacia el centro o lo rodean).\n"
@@ -6703,36 +6712,36 @@ msgstr ""
 "→ The corners are worse than the center: field curvature (flattener missing "
 "or wrong; the red marks point toward the center or circle it).\n"
 
-#: ui/equipo.c:281
+#: ui/equipo.c:290
 msgid "→ El campo es parejo.\n"
 msgstr "→ The field is even.\n"
 
-#: ui/equipo.c:290
+#: ui/equipo.c:299
 msgid "Abrí una imagen con estrellas."
 msgstr "Open an image with stars."
 
-#: ui/equipo.c:389 ui/limmag.c:493
+#: ui/equipo.c:398 ui/limmag.c:493
 msgid "FWHM px"
 msgstr "FWHM px"
 
-#: ui/equipo.c:400
+#: ui/equipo.c:409
 msgid "Abrí un flat (mejor el master)."
 msgstr "Open a flat (preferably the master)."
 
-#: ui/equipo.c:415
+#: ui/equipo.c:424
 msgid "Luz que llega, respecto del centro óptico:\n"
 msgstr "Light reaching, relative to the optical center:\n"
 
-#: ui/equipo.c:415
+#: ui/equipo.c:424
 msgid "Luz que llega, respecto del centro de la imagen:\n"
 msgstr "Light reaching, relative to the image center:\n"
 
-#: ui/equipo.c:417
+#: ui/equipo.c:426
 #, c-format
 msgid "  esquina %-22s %5.1f %%  (%.2f mag)\n"
 msgstr "  corner %-22s %5.1f %%  (%.2f mag)\n"
 
-#: ui/equipo.c:418
+#: ui/equipo.c:427
 #, c-format
 msgid ""
 "  borde, lo más oscuro     %5.1f %%\n"
@@ -6741,22 +6750,22 @@ msgstr ""
 "  edge, darkest            %5.1f %%\n"
 "  field average            %5.1f %%\n"
 
-#: ui/equipo.c:419
+#: ui/equipo.c:428
 #, c-format
 msgid "Baja al 90 %% a %.0f px del centro óptico"
 msgstr "Drops to 90 %% at %.0f px from the optical center"
 
-#: ui/equipo.c:420
+#: ui/equipo.c:429
 #, c-format
 msgid "No baja del 90 %% en ningún lado"
 msgstr "Does not drop below 90 %% anywhere"
 
-#: ui/equipo.c:421
+#: ui/equipo.c:430
 #, c-format
 msgid " y al 80 %% a %.0f px"
 msgstr " and to 80 %% at %.0f px"
 
-#: ui/equipo.c:423
+#: ui/equipo.c:432
 #, c-format
 msgid ""
 ".\n"
@@ -6765,7 +6774,7 @@ msgstr ""
 ".\n"
 "Optical center: (%.0f, %.0f), %.0f px off the image center.\n"
 
-#: ui/equipo.c:425
+#: ui/equipo.c:434
 msgid ""
 ".\n"
 "La luz no cae hacia los bordes: no hay un centro óptico que ubicar (se "
@@ -6775,7 +6784,7 @@ msgstr ""
 "The light does not fall off toward the edges: there is no optical center to "
 "locate (compared with the image center).\n"
 
-#: ui/equipo.c:426
+#: ui/equipo.c:435
 #, c-format
 msgid ""
 "Hay zonas más iluminadas que el centro (hasta %.1f %%): luz parásita, "
@@ -6784,7 +6793,7 @@ msgstr ""
 "Some areas are brighter than the center (up to %.1f %%): stray light, "
 "reflections or an uneven flat.\n"
 
-#: ui/equipo.c:428
+#: ui/equipo.c:437
 msgid ""
 "→ El centro de la luz está corrido: la cámara o el portaocular no están "
 "centrados en el eje.\n"
@@ -6792,46 +6801,46 @@ msgstr ""
 "→ The center of the light is off: the camera or focuser is not centered on "
 "the axis.\n"
 
-#: ui/equipo.c:494
+#: ui/equipo.c:503
 msgid "Luz"
 msgstr "Light"
 
-#: ui/equipo.c:525
+#: ui/equipo.c:534
 msgid "Cámara y óptica — Photometria"
 msgstr "Camera and optics — Photometria"
 
-#: ui/equipo.c:553 ui/pixmath.c:276
+#: ui/equipo.c:562 ui/pixmath.c:276
 msgid "Tipo"
 msgstr "Type"
 
-#: ui/equipo.c:564 ui/series.c:669
+#: ui/equipo.c:573 ui/series.c:669
 msgid "Agregar…"
 msgstr "Add…"
 
-#: ui/equipo.c:564
+#: ui/equipo.c:573
 msgid ""
 "Pares de flats de varias exposiciones, dos o más bias y darks (opcional)"
 msgstr ""
 "Pairs of flats at several exposures, two or more bias frames and darks "
 "(optional)"
 
-#: ui/equipo.c:565
+#: ui/equipo.c:574
 msgid "Las abiertas"
 msgstr "The open ones"
 
-#: ui/equipo.c:565
+#: ui/equipo.c:574
 msgid "Agregar las imágenes abiertas en la mesa"
 msgstr "Add the images open on the desk"
 
-#: ui/equipo.c:569 ui/series.c:676
+#: ui/equipo.c:578 ui/series.c:676
 msgid "Analizar"
 msgstr "Analyse"
 
-#: ui/equipo.c:570
+#: ui/equipo.c:579
 msgid "Usar en la configuración"
 msgstr "Use in the configuration"
 
-#: ui/equipo.c:570
+#: ui/equipo.c:579
 msgid ""
 "Ganancia, ruido de lectura y saturación medidos pasan a Telescopio, cámara y "
 "escala"
@@ -6839,19 +6848,19 @@ msgstr ""
 "The measured gain, read noise and saturation go to Telescope, camera and "
 "scale"
 
-#: ui/equipo.c:592 ui/equipo.c:610
+#: ui/equipo.c:601 ui/equipo.c:619
 msgid "Medir la activa"
 msgstr "Measure the active one"
 
-#: ui/equipo.c:592
+#: ui/equipo.c:601
 msgid "Una imagen con muchas estrellas repartidas en todo el campo"
 msgstr "An image with many stars spread over the whole field"
 
-#: ui/equipo.c:593
+#: ui/equipo.c:602
 msgid "Celdas a lo ancho"
 msgstr "Cells across"
 
-#: ui/equipo.c:599
+#: ui/equipo.c:608
 msgid ""
 "Color: FWHM mediano de cada celda. Trazos rojos: elipticidad y dirección de "
 "cada estrella (largo según cuán alargada)"
@@ -6859,15 +6868,15 @@ msgstr ""
 "Color: median FWHM of each cell. Red marks: ellipticity and direction of "
 "each star (length according to how elongated)"
 
-#: ui/equipo.c:604
+#: ui/equipo.c:613
 msgid "Campo (FWHM)"
 msgstr "Field (FWHM)"
 
-#: ui/equipo.c:610
+#: ui/equipo.c:619
 msgid "Un flat, mejor el master (sin bias ni dark)"
 msgstr "A flat, preferably the master (without bias or dark)"
 
-#: ui/equipo.c:613
+#: ui/equipo.c:622
 msgid ""
 "Curvas al 95, 90, 80, 70, 60 y 50 %. Cruz roja: centro óptico; círculo "
 "blanco: centro de la imagen"
@@ -6875,7 +6884,7 @@ msgstr ""
 "Contours at 95, 90, 80, 70, 60 and 50 %. Red cross: optical center; white "
 "circle: image center"
 
-#: ui/equipo.c:618
+#: ui/equipo.c:627
 msgid "Viñeteo"
 msgstr "Vignetting"
 
