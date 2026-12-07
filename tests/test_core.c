@@ -24,6 +24,7 @@
 #include "../core/rgb.h"
 #include "../core/camchar.h"
 #include "../core/cmd.h"
+#include "../core/phase.h"
 #include "../core/contour.h"
 #include "../core/comet.h"
 #include "../core/deconv.h"
@@ -926,6 +927,70 @@ static int cmp_double(const void *a, const void *b)
 {
     double x = *(const double *)a, y = *(const double *)b;
     return x < y ? -1 : x > y;
+}
+
+static void test_phase(void)
+{
+    printf("curva de fase H, G\n");
+    /* Tabla I de Tancredi et al. (2012, MPB 39, 14): 5088 Tancredi, 15 noches. La
+     * columna «R(1,1,α)» es la mediana aparente; la reducida es m − 5 log(rΔ). */
+    static const double d[15][5] = {
+        { 2.655, 1.672, 0.33, 15.71, .004 }, { 2.656, 1.673, 0.60, 15.83, .024 }, { 2.657, 1.674, 1.01, 15.79, .008 },
+        { 2.658, 1.678, 2.34, 15.89, .008 }, { 2.659, 1.680, 2.79, 15.91, .018 }, { 2.660, 1.683, 3.23, 15.90, .006 },
+        { 2.660, 1.686, 3.68, 16.01, .007 }, { 2.664, 1.703, 5.86, 16.06, .081 }, { 2.666, 1.722, 7.54, 16.30, .012 },
+        { 2.667, 1.728, 7.95, 16.29, .010 }, { 2.669, 1.746, 9.15, 16.34, .015 }, { 2.675, 1.796, 11.75, 16.48, .020 },
+        { 2.675, 1.804, 12.10, 16.67, .027 }, { 2.678, 1.829, 13.11, 16.68, .035 }, { 2.686, 1.926, 16.04, 16.99, .027 } };
+    double a[15], h[15], e[15];
+    for (int i = 0; i < 15; i++) { a[i] = d[i][2]; h[i] = pm_reduced_mag(d[i][3], d[i][0], d[i][1]); e[i] = d[i][4]; }
+    CHECK(fabs(h[0] - 12.473) < 0.002, "magnitud reducida de la primera noche %.3f", h[0]);
+    PmPhaseFit f;
+    char msg[256];
+    CHECK(pm_phase_fit(PM_PHASE_HG, a, h, e, 15, 0, &f, msg, sizeof msg) == 0, "ajuste H, G: %s", msg);
+    /* El paper da H = 12.36 [12.30, 12.43], G = 0.058 [−0.036, 0.153] (Matlab, sin pesos). */
+    CHECK(fabs(f.p[0] - 12.36) < 0.01, "H = %.3f (paper 12.36)", f.p[0]);
+    CHECK(fabs(f.p[1] - 0.058) < 0.012, "G = %.3f (paper 0.058)", f.p[1]);
+    CHECK(fabs(f.lo[0] - 12.30) < 0.015 && fabs(f.hi[0] - 12.43) < 0.01, "intervalo de H [%.3f, %.3f]", f.lo[0], f.hi[0]);
+    CHECK(fabs(f.lo[1] + 0.036) < 0.01 && fabs(f.hi[1] - 0.153) < 0.015, "intervalo de G [%.3f, %.3f]", f.lo[1], f.hi[1]);
+    CHECK(fabs(pm_student_t(0.975, 13) - 2.1604) < 1e-3, "t de Student 0.975, 13 gl = %.4f", pm_student_t(0.975, 13));
+
+    /* Datos sintéticos de cada modelo: el ajuste recupera los parámetros. */
+    double aa[24], hh[24];
+    for (int m = 0; m < PM_PHASE_NMODELS; m++) {
+        double p0[3] = { 15.2, m == PM_PHASE_HG ? 0.25 : m == PM_PHASE_HG12 ? 0.4 : 0.55, 0.2 };
+        for (int i = 0; i < 24; i++) {
+            aa[i] = 0.5 + i * 1.4;
+            hh[i] = pm_phase_eval(m, p0, aa[i]) + 0.01 * sin(7.3 * i);
+        }
+        CHECK(pm_phase_fit(m, aa, hh, NULL, 24, 0, &f, msg, sizeof msg) == 0, "%s sintético: %s", pm_phase_model_name(m), msg);
+        int ok = 1;
+        for (int j = 0; j < f.np; j++) if (!(f.lo[j] <= p0[j] && p0[j] <= f.hi[j])) ok = 0;
+        CHECK(ok && fabs(f.p[0] - p0[0]) < 0.03, "%s: H %.3f, %s %.3f dentro del intervalo", pm_phase_model_name(m), f.p[0],
+              pm_phase_param_name(m, 1), f.p[1]);
+    }
+    double b[3];
+    pm_phase_g1g2_basis(7.5, b);
+    CHECK(fabs(b[0] - 0.75) < 1e-6 && fabs(b[1] - 0.925) < 1e-6, "φ1, φ2 continuas en 7.5°");
+    pm_phase_g1g2_basis(30, b);
+    CHECK(fabs(b[2]) < 1e-9, "φ3 se anula en 30°");
+    CHECK(fabs(pm_phase_angle(2.655, 1.672, 0.984) - 0.4) < 1.0, "ángulo de fase desde r, Δ, R");
+
+    /* Noche a partir de puntos. */
+    double mg[10], er[10];
+    for (int i = 0; i < 10; i++) { mg[i] = 15 + 0.1 * i; er[i] = 0.02; }
+    PmPhaseNight nt;
+    pm_phase_night_from(mg, er, 10, &nt);
+    CHECK(fabs(nt.mag - 15.45) < 1e-9 && fabs(nt.err - 0.02 / sqrt(10)) < 1e-9 && fabs(nt.range - 0.72) < 1e-9,
+          "noche: mediana %.3f, error %.4f, amplitud %.3f", nt.mag, nt.err, nt.range);
+
+    /* Tabla de texto ida y vuelta. */
+    PmPhaseNight w[2] = { { "2009-01-15", 2.655, 1.672, 0.33, 15.71, 0.004, NAN, 257, 1 },
+                          { "2009-01-16", 2.656, 1.673, 0.60, 15.83, 0.024, NAN, 34, 1 } };
+    CHECK(pm_phase_save(tmp("fase.csv"), w, 2, NULL, msg, sizeof msg) == 0, "guarda la tabla");
+    PmPhaseNight *rd = NULL;
+    int n = pm_phase_load(tmp("fase.csv"), &rd, msg, sizeof msg);
+    CHECK(n == 2 && rd && !strcmp(rd[1].night, "2009-01-16") && fabs(rd[1].alpha - 0.6) < 1e-9 && fabs(rd[1].err - 0.024) < 1e-9,
+          "lee la tabla (%d noches): %s", n, msg);
+    free(rd);
 }
 
 static void test_cmd(void)
@@ -2546,6 +2611,7 @@ int main(void)
     test_rgb();
     test_camchar();
     test_cmd();
+    test_phase();
     test_seeing();
     test_growth();
     test_series();

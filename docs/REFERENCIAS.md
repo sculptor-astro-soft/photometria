@@ -161,6 +161,14 @@ Los tres buscan cuánto hay que correr (y, con estrellas, también girar y escal
 - **Afρ**: A'Hearn, M. F., Schleicher, D. G., Millis, R. L., Feldman, P. D. & Thompson, D. T. 1984, AJ 89, 579. Afρ = (2 r Δ)² / ρ · 10^(0.4 (m☉ − m)), con r en UA y Δ, ρ en cm; constante con ρ para una coma estacionaria. Corrección de fase compuesta: Schleicher, D. G. & Bair, A. N. 2011, AJ 141, 177 (prevista; por ahora un coeficiente lineal).
 - **Tiempo de luz**: Δ / c = 0.0057755 d por UA.
 
+## Curva de fase de asteroides
+
+- **Sistema H, G**: Bowell, E., Hapke, B., Domingue, D., Lumme, K., Peltoniemi, J. & Harris, A. W. 1989, en *Asteroids II* (Binzel, Gehrels y Matthews, eds.), Univ. of Arizona Press, p. 524. Forma de dos exponenciales: Φ1 = exp(−3.33 tan^0.63(α/2)), Φ2 = exp(−1.87 tan^1.22(α/2)); H(α) = H − 2.5 log[(1−G)Φ1 + GΦ2].
+- **Sistema H, G1, G2**: Muinonen, K., Belskaya, I. N., Cellino, A., Delbò, M., Levasseur-Regourd, A.-C., Penttilä, A. & Tedesco, E. F. 2010, Icarus 209, 542. Funciones base lineales hasta 7.5° y splines cúbicos sujetos con los nodos y derivadas de la tabla del artículo; adoptado por la UAI en 2012.
+- **Sistema H, G12\***: Penttilä, A., Shevchenko, V. G., Wilkman, O. & Muinonen, K. 2016, Planet. Space Sci. 123, 117. G1 = 0.84293649 G12\*, G2 = 0.53513350 (1 − G12\*).
+- **Ajuste e intervalos**: Levenberg-Marquardt sobre la magnitud reducida; covarianza (JᵀWJ)⁻¹ escalada con χ²/(n − p) y intervalo del 95 % con la t de Student, como `nlinfit` y `nlparci` de Matlab. La t se obtiene invirtiendo la beta incompleta (fracción continua de Lentz, *Numerical Recipes*).
+- **Magnitud de la noche y prueba**: Tancredi, G., Bruzzone, S., Roland, S., Salvo, R. & Martínez, M. 2012, *5088 Tancredi: rotation period and phase coefficients*, Minor Planet Bull. 39, 14. Mediana de la noche, error √(Σσ²)/N y amplitud entre los percentiles 10 y 90. Con su Tabla I (la columna R(1,1,α) es la mediana aparente; la reducida es m − 5 log(rΔ)) el ajuste da H = 12.36 [12.29, 12.43], G = 0.064 [−0.038, 0.165]; el artículo da 12.36 [12.30, 12.43] y 0.058 [−0.036, 0.153]. Está en las pruebas.
+
 ## Fotometría de tránsitos exoplanetarios
 
 - **Ruido rojo** en curvas de tránsito: Pont, F., Zucker, S. & Queloz, D. 2006, MNRAS 373, 231. **Factor β** por promedios en el tiempo: Winn, J. N. et al. 2008, ApJ 683, 1076 (y Gillon, M. et al. 2006); otros métodos: Carter, J. A. & Winn, J. N. 2009, ApJ 704, 51.

@@ -13,12 +13,13 @@ int  pm_hdrfix_write(const char *path, const HfList *l, const char *software, ch
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
+#include "../core/phase.h"
 #include <strings.h>
 
 int pm_export_image(const PmImage *img, const PmLut *lut, const char *path, char *msg, size_t len);
 
 static const char *const cmds[] = { "--help", "-h", "--version", "--info", "--header",
-                                    "--stats", "--phot", "--export", "--tofits", "--fix-header", "--calc", NULL };
+                                    "--stats", "--phot", "--export", "--tofits", "--fix-header", "--calc", "--phase", NULL };
 
 int pm_cli_wants(int argc, char **argv)
 {
@@ -49,7 +50,10 @@ _("Photometria %s — procesamiento y fotometría de imágenes astronómicas\n"
 "                                          (sitio y equipo de la configuración); --apply lo escribe\n"
 "  photometria --calc CUENTA SALIDA A.fits [B.fits ...]\n"
 "                                          operación entre imágenes: A, B, C… son los archivos\n"
-"                                          en orden; p. ej. --calc \"(A-B)/median(A-B)\" r.fits a.fits b.fits\n\n"
+"                                          en orden; p. ej. --calc \"(A-B)/median(A-B)\" r.fits a.fits b.fits\n"
+"  photometria --phase TABLA [--model hg|hg12|hg1g2] [--weighted]\n"
+"                                          curva de fase de un asteroide: TABLA con noche, r, Δ, α,\n"
+"                                          magnitud y error; imprime H y la pendiente con el intervalo del 95 %%\n\n"
 "Presets: minmax, auto, debil, brillante, planetario, luna. Curvas: lineal, raiz, log, asinh, ecualizacion,\n"
 "cuadratica, potencia, sinh. Color (--cmap): grises, calor, arcoiris, viridis, cubehelix, frio, divergente, bandas.\n"),
            PM_VERSION);
@@ -78,7 +82,7 @@ static int is_optarg(int argc, char **argv, int i)
            strcmp(argv[i - 1], "--header") && strcmp(argv[i - 1], "--phot") &&
            strcmp(argv[i - 1], "--export") && strcmp(argv[i - 1], "--tofits") &&
            strcmp(argv[i - 1], "--fix-header") && strcmp(argv[i - 1], "--apply") && strcmp(argv[i - 1], "--backup") &&
-           strcmp(argv[i - 1], "--calc");
+           strcmp(argv[i - 1], "--calc") && strcmp(argv[i - 1], "--phase") && strcmp(argv[i - 1], "--weighted");
 }
 
 /* Argumentos posicionales después del comando. */
@@ -309,6 +313,35 @@ static int cmd_calc(int argc, char **argv, int from)
     return bad ? 1 : 0;
 }
 
+static int cmd_phase(int argc, char **argv, int from)
+{
+    char *pos[2];
+    if (positionals(argc, argv, from, pos, 2) < 1) { usage(); return 2; }
+    const char *mo = opt(argc, argv, "--model", "hg");
+    PmPhaseModel m = !strcasecmp(mo, "hg12") ? PM_PHASE_HG12 : !strcasecmp(mo, "hg1g2") ? PM_PHASE_HG1G2 : PM_PHASE_HG;
+    int w = 0;
+    for (int i = 1; i < argc; i++) if (!strcmp(argv[i], "--weighted")) w = 1;
+    char msg[400];
+    PmPhaseNight *v = NULL;
+    int n = pm_phase_load(pos[0], &v, msg, sizeof msg);
+    if (n < 0) { fprintf(stderr, "photometria: %s\n", msg); return 1; }
+    double *a = malloc(sizeof(double) * (size_t)n), *h = malloc(sizeof(double) * (size_t)n), *e = malloc(sizeof(double) * (size_t)n);
+    printf(_("# noche  α(°)  m  m_reducida\n"));
+    for (int i = 0; i < n; i++) {
+        a[i] = v[i].alpha; h[i] = pm_reduced_mag(v[i].mag, v[i].r, v[i].delta); e[i] = v[i].err;
+        printf("%-12s %6.2f %7.3f %7.3f\n", v[i].night, a[i], v[i].mag, h[i]);
+    }
+    PmPhaseFit f;
+    int r = pm_phase_fit(m, a, h, e, n, w, &f, msg, sizeof msg);
+    if (r) fprintf(stderr, "photometria: %s\n", msg);
+    else {
+        printf(_("%s con %d noches (rms %.3f mag), intervalos del 95 %%:\n"), pm_phase_model_name(m), f.n, f.rms);
+        for (int j = 0; j < f.np; j++) printf("  %-5s %8.4f  [%.4f, %.4f]\n", pm_phase_param_name(m, j), f.p[j], f.lo[j], f.hi[j]);
+    }
+    free(a); free(h); free(e); free(v);
+    return r ? 1 : 0;
+}
+
 int pm_cli_run(int argc, char **argv)
 {
     for (int i = 1; i < argc; i++) {
@@ -323,6 +356,7 @@ int pm_cli_run(int argc, char **argv)
         if (!strcmp(a, "--tofits")) return cmd_tofits(argc, argv, i + 1);
         if (!strcmp(a, "--fix-header")) return cmd_fix_header(argc, argv, i + 1);
         if (!strcmp(a, "--calc")) return cmd_calc(argc, argv, i + 1);
+        if (!strcmp(a, "--phase")) return cmd_phase(argc, argv, i + 1);
     }
     usage();
     return 2;

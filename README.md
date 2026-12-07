@@ -137,6 +137,21 @@ Las isofotas ya no fallan con planetas y la Luna sobre cielo negro sin ruido: el
   marea. Usa las estrellas brillantes, porque las débiles faltan en el centro.
 - **Función de luminosidad** y la tabla completa en CSV.
 
+### Curva de fase de asteroides (desde la 0.13)
+
+**Analizar → Curva de fase de asteroides**, con una magnitud del asteroide por noche:
+
+- Las noches se toman de las **curvas `.pmcurve`** que guarda la Fotometría diferencial (una por noche, con la
+  geometría r, Δ, α del móvil) o de una **tabla** (noche, r, Δ, α, magnitud, error); también se escriben a mano.
+- La magnitud de la noche es la **mediana** de los puntos, que promedia la rotación; el error es √(Σσ²)/N y la
+  **amplitud** (percentil 90 menos 10) muestra cuánto varía en la noche. La **magnitud reducida** es m − 5 log(rΔ).
+- **Ajuste** por mínimos cuadrados no lineales con **intervalos del 95 %** (t de Student): **H, G** (Bowell et al.
+  1989), **H, G12\*** (Penttilä et al. 2016, un solo parámetro de pendiente) o **H, G1, G2** (Muinonen et al. 2010),
+  sin pesos o pesado con los errores. Con los datos de la Tabla I de Tancredi et al. (2012) da H = 12.36
+  [12.29, 12.43] y G = 0.06 [−0.04, 0.16], como el artículo.
+- Gráfico de la magnitud reducida contra el ángulo de fase con la curva ajustada, noches que se pueden quitar del
+  ajuste y la tabla con los residuos en CSV.
+
 ### Cámara y óptica (desde la 0.13)
 
 **Analizar → Equipo**, para conocer el instrumento con imágenes de calibración:
@@ -682,6 +697,7 @@ photometria --export imagen.fits vista.png --preset auto --curve asinh
 photometria --export imagen.fits falso.png --cmap viridis   # con falso color
 photometria --calc "(A-B)/median(A-B)" cociente.fits a.fits b.fits   # operación entre imágenes (A, B… en orden)
 photometria --tofits jupiter_0001.bmp jupiter_0001.fits
+photometria --phase noches.csv --model hg         # curva de fase: H y G con el intervalo del 95 % (hg, hg12, hg1g2)
 photometria --diferencial --estrellas campo.pmdiff --medir *.fits   # fotometría diferencial por lote
 photometria --fix-header *.fits                   # lo que se puede completar o corregir en las cabeceras
 photometria --fix-header --apply --backup *.fits  # y lo escribe (solo la cabecera), con copia .bak
@@ -742,6 +758,9 @@ F1 muestra la lista completa. Las teclas de una letra no actúan mientras se esc
 - Cúmulos: King (1962, AJ 67, 471); APASS DR9 (Henden et al. 2016, VizieR II/336); R de Cousins desde r′ e i′ de
   Jordi, Grebel y Ammon (2006, A&A 460, 339); extinción A_V = 3.1·E(B−V) (Cardelli, Clayton y Mathis 1989, ApJ 345,
   245).
+- Curva de fase: H, G de Bowell et al. (1989, *Asteroids II*, 524); H, G1, G2 de Muinonen et al. (2010, Icarus 209,
+  542); H, G12\* de Penttilä et al. (2016, Planet. Space Sci. 123, 117). Método y datos de prueba de Tancredi et al.
+  (2012, Minor Planet Bull. 39, 14).
 - Cámara: curva de transferencia de fotones de Janesick (2007, *Photon Transfer*, SPIE) y Howell (2006,
   *Handbook of CCD Astronomy*).
 - Los métodos y las fuentes de cada parte, con sus referencias, están en [`docs/REFERENCIAS.md`](docs/REFERENCIAS.md)

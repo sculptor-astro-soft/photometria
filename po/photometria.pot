@@ -9,7 +9,7 @@ msgstr ""
 "Project-Id-Version: Photometria\n"
 "Report-Msgid-Bugs-To: https://github.com/sculptor-astro-soft/photometria/"
 "issues\n"
-"POT-Creation-Date: 2026-12-07 09:31-0300\n"
+"POT-Creation-Date: 2026-12-07 10:13-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -510,6 +510,7 @@ msgid ""
 msgstr ""
 
 #: core/diffphot.c:903 core/diffphot.c:1050 core/diffphot.c:1073
+#: core/phase.c:401
 #, c-format
 msgid "no se pudo escribir «%s»"
 msgstr ""
@@ -519,7 +520,7 @@ msgstr ""
 msgid "%d observaciones"
 msgstr ""
 
-#: core/diffphot.c:965 core/diffphot.c:1088
+#: core/diffphot.c:965 core/diffphot.c:1088 core/phase.c:369
 #, c-format
 msgid "no se pudo abrir «%s»"
 msgstr ""
@@ -754,6 +755,21 @@ msgstr ""
 #: core/load.c:24
 #, c-format
 msgid "formato no reconocido (se leen FITS y BMP)"
+msgstr ""
+
+#: core/phase.c:252
+#, c-format
+msgid "hacen falta al menos %d noches con ángulo de fase y magnitud para %s"
+msgstr ""
+
+#: core/phase.c:325
+#, c-format
+msgid "el ajuste no convergió"
+msgstr ""
+
+#: core/phase.c:392
+#, c-format
+msgid "«%s» no tiene noches (columnas: noche, r, Δ, α, mag, error)"
 msgstr ""
 
 #: core/pixmath.c:57
@@ -1781,7 +1797,7 @@ msgstr ""
 msgid "Dónde empieza el cielo, como fracción del radio del recorte"
 msgstr ""
 
-#: ui/activity.c:412
+#: ui/activity.c:412 ui/fase.c:382
 msgid "α (°)"
 msgstr ""
 
@@ -2807,714 +2823,724 @@ msgstr ""
 msgid "Ctrl+O para abrir imágenes FITS o BMP, o arrastrarlas acá"
 msgstr ""
 
-#: ui/app.c:1365
+#: ui/app.c:1366
 msgid ""
 "Poné el cursor sobre una estrella y apretá P (o clic derecho → Perfil "
 "radial)."
 msgstr ""
 
-#: ui/app.c:1393
+#: ui/app.c:1394
 msgid "Imagen a pantalla completa. F8 o Esc para volver."
 msgstr ""
 
-#: ui/app.c:1402
+#: ui/app.c:1403
 msgid "_Archivo"
 msgstr ""
 
-#: ui/app.c:1403
+#: ui/app.c:1404
 msgid "_Ver"
 msgstr ""
 
-#: ui/app.c:1404
+#: ui/app.c:1405
 msgid "A_nalizar"
 msgstr ""
 
-#: ui/app.c:1405
+#: ui/app.c:1406
 msgid "Ve_ntana"
 msgstr ""
 
-#: ui/app.c:1406
+#: ui/app.c:1407
 msgid "_Procesar"
 msgstr ""
 
-#: ui/app.c:1407
+#: ui/app.c:1408
 msgid "_Calibración"
 msgstr ""
 
-#: ui/app.c:1408
+#: ui/app.c:1409
 msgid "_Calibrar imágenes…"
 msgstr ""
 
-#: ui/app.c:1408
+#: ui/app.c:1409
 msgid ""
 "Bias, Dark, Flat, Fringing y overscan: masters y calibración de las Light "
 "(Ctrl+B)"
 msgstr ""
 
-#: ui/app.c:1409
+#: ui/app.c:1410
 msgid "_Rayos cósmicos…"
 msgstr ""
 
-#: ui/app.c:1409
+#: ui/app.c:1410
 msgid ""
 "Detectar los rayos cósmicos de la imagen activa, revisarlos uno por uno y "
 "quitarlos (Ctrl+Mayús+C)"
 msgstr ""
 
-#: ui/app.c:1410
+#: ui/app.c:1411
 msgid "_Tabla de mediciones"
 msgstr ""
 
-#: ui/app.c:1410
+#: ui/app.c:1411
 msgid "Las mediciones fijadas con clic; calibrar ZP y exportar CSV (F)"
 msgstr ""
 
-#: ui/app.c:1411
+#: ui/app.c:1412
 msgid "_Filtros"
 msgstr ""
 
-#: ui/app.c:1412
+#: ui/app.c:1413
 msgid "_Imagen"
 msgstr ""
 
-#: ui/app.c:1413
+#: ui/app.c:1414
 msgid "_Operaciones entre imágenes…"
 msgstr ""
 
-#: ui/app.c:1413
+#: ui/app.c:1414
 msgid ""
 "Sumar, restar, multiplicar, dividir, normalizar… con una cuenta escrita "
 "entre las imágenes abiertas (Ctrl+I)"
 msgstr ""
 
-#: ui/app.c:1414
+#: ui/app.c:1415
 msgid "Transformación de _escala…"
 msgstr ""
 
-#: ui/app.c:1414
+#: ui/app.c:1415
 msgid ""
 "Cambiar los datos con una escala lineal, logarítmica, potencia, exponencial, "
 "asinh, tonos medios o ecualización (Ctrl+Mayús+A)"
 msgstr ""
 
-#: ui/app.c:1415
+#: ui/app.c:1416
 msgid "_Curvas…"
 msgstr ""
 
-#: ui/app.c:1415
+#: ui/app.c:1416
 msgid "Curvas suaves o a trazos, por canal, sobre el histograma"
 msgstr ""
 
-#: ui/app.c:1416
+#: ui/app.c:1417
 msgid "_Brillo, contraste y saturación…"
 msgstr ""
 
-#: ui/app.c:1416
+#: ui/app.c:1417
 msgid "Brillo, contraste, balance de color, saturación y niveles de salida"
 msgstr ""
 
-#: ui/app.c:1417
+#: ui/app.c:1418
 msgid "Combinar _RGB / LRGB…"
 msgstr ""
 
-#: ui/app.c:1417
+#: ui/app.c:1418
 msgid ""
 "Imágenes de filtros R, G, B (y L) en una imagen color, con alineado estimado "
 "y balance con las estrellas (Ctrl+Mayús+R)"
 msgstr ""
 
-#: ui/app.c:1418
+#: ui/app.c:1419
 msgid "_Alinear los canales RGB…"
 msgstr ""
 
-#: ui/app.c:1418
+#: ui/app.c:1419
 msgid ""
 "Corregir la dispersión atmosférica de una imagen color: R y B corridos para "
 "coincidir con G"
 msgstr ""
 
-#: ui/app.c:1419
+#: ui/app.c:1420
 msgid "_Separar canales"
 msgstr ""
 
-#: ui/app.c:1419
+#: ui/app.c:1420
 msgid "Una imagen color en tres imágenes R, G y B"
 msgstr ""
 
-#: ui/app.c:1420
+#: ui/app.c:1421
 msgid "_Alinear imágenes…"
 msgstr ""
 
-#: ui/app.c:1420
+#: ui/app.c:1421
 msgid ""
 "Alinear por estrellas, por un punto marcado, siguiendo un objeto o por "
 "centro de brillo (Ctrl+L)"
 msgstr ""
 
-#: ui/app.c:1421
+#: ui/app.c:1422
 msgid "Medir _seeing…"
 msgstr ""
 
-#: ui/app.c:1421
+#: ui/app.c:1422
 msgid ""
 "FWHM del perfil promedio de todas las estrellas útiles, en segundos de arco "
 "(Ctrl+G)"
 msgstr ""
 
-#: ui/app.c:1422
+#: ui/app.c:1423
 msgid "Curva de _crecimiento…"
 msgstr ""
 
-#: ui/app.c:1422
+#: ui/app.c:1423
 msgid ""
 "Flujo encerrado según el radio de apertura: pérdida, corrección de apertura "
 "y radio de SNR máxima (Ctrl+U)"
 msgstr ""
 
-#: ui/app.c:1423
+#: ui/app.c:1424
 msgid "Análisis de _magnitud límite…"
 msgstr ""
 
-#: ui/app.c:1423
+#: ui/app.c:1424
 msgid ""
 "Cuentas de estrellas por magnitud, completitud, SNR y brillo del cielo, "
 "calibrado con estrellas del campo (Ctrl+M)"
 msgstr ""
 
-#: ui/app.c:1424
+#: ui/app.c:1425
 msgid "_Fotometría diferencial…"
 msgstr ""
 
-#: ui/app.c:1424
+#: ui/app.c:1425
 msgid ""
 "Curva de luz de variables sobre una serie: marcar las estrellas una vez, "
 "revisar cuadro a cuadro y medir todo sin cargar las imágenes (Ctrl+D)"
 msgstr ""
 
-#: ui/app.c:1425
+#: ui/app.c:1426
 msgid "_Serie de imágenes…"
 msgstr ""
 
-#: ui/app.c:1425
+#: ui/app.c:1426
 msgid ""
 "Cientos de cuadros sin cargarlos: alineado sin remuestrear, calidad, "
 "película y exclusión (Ctrl+R)"
 msgstr ""
 
-#: ui/app.c:1426
+#: ui/app.c:1427
 msgid "_Combinar imágenes…"
 msgstr ""
 
-#: ui/app.c:1426
+#: ui/app.c:1427
 msgid "Media, mediana, suma o sigma-clip de imágenes alineadas (Ctrl+K)"
 msgstr ""
 
-#: ui/app.c:1427
+#: ui/app.c:1428
 msgid "_Gaussiano (paso bajo)…"
 msgstr ""
 
-#: ui/app.c:1428
+#: ui/app.c:1429
 msgid "Media _móvil…"
 msgstr ""
 
-#: ui/app.c:1429
+#: ui/app.c:1430
 msgid "_Mediana…"
 msgstr ""
 
-#: ui/app.c:1429
+#: ui/app.c:1430
 msgid "Quita píxeles calientes y rayos cósmicos"
 msgstr ""
 
-#: ui/app.c:1430
+#: ui/app.c:1431
 msgid "Mín_imo (erosión)…"
 msgstr ""
 
-#: ui/app.c:1431
+#: ui/app.c:1432
 msgid "Má_ximo (dilatación)…"
 msgstr ""
 
-#: ui/app.c:1432
+#: ui/app.c:1433
 msgid "_Paso alto…"
 msgstr ""
 
-#: ui/app.c:1432
+#: ui/app.c:1433
 msgid "Original menos gaussiano: quita gradientes y fondo"
 msgstr ""
 
-#: ui/app.c:1433
+#: ui/app.c:1434
 msgid "Máscara de _enfoque…"
 msgstr ""
 
-#: ui/app.c:1434
+#: ui/app.c:1435
 msgid "_Laplaciano"
 msgstr ""
 
-#: ui/app.c:1435
+#: ui/app.c:1436
 msgid "_Sobel (bordes)"
 msgstr ""
 
-#: ui/app.c:1436
+#: ui/app.c:1437
 msgid "_Kernel del usuario…"
 msgstr ""
 
-#: ui/app.c:1436
+#: ui/app.c:1437
 msgid "Convolución con una matriz escrita a mano"
 msgstr ""
 
-#: ui/app.c:1437
+#: ui/app.c:1438
 msgid "_Perfil radial en la mirilla"
 msgstr ""
 
-#: ui/app.c:1437
+#: ui/app.c:1438
 msgid "Perfil radial con ajuste de Moffat y gauss (P)"
 msgstr ""
 
-#: ui/app.c:1438
+#: ui/app.c:1439
 msgid "_Calibrar el punto cero…"
 msgstr ""
 
-#: ui/app.c:1438
+#: ui/app.c:1439
 msgid "Magnitudes calibradas a partir de estrellas de catálogo"
 msgstr ""
 
-#: ui/app.c:1439
+#: ui/app.c:1440
 msgid "Sanear las _cabeceras FITS…"
 msgstr ""
 
-#: ui/app.c:1439
+#: ui/app.c:1440
 msgid ""
 "Completar y corregir las palabras clave de las imágenes abiertas y de la "
 "serie: fecha, hora, masa de aire, sitio, cámara…"
 msgstr ""
 
-#: ui/app.c:1440
+#: ui/app.c:1441
 msgid "Cúmulo: diagrama _color-magnitud…"
 msgstr ""
 
-#: ui/app.c:1440
+#: ui/app.c:1441
 msgid ""
 "Fotometría de todas las estrellas en varios filtros, calibración con APASS o "
 "una tabla, isocrona, perfil de King y función de luminosidad"
 msgstr ""
 
-#: ui/app.c:1441
+#: ui/app.c:1442
+msgid "Curva de _fase de asteroides…"
+msgstr ""
+
+#: ui/app.c:1442
+msgid ""
+"Una magnitud por noche, magnitud reducida y ajuste H, G, H, G12* o H, G1, G2 "
+"con intervalos del 95 %"
+msgstr ""
+
+#: ui/app.c:1443
 msgid "_Equipo"
 msgstr ""
 
-#: ui/app.c:1442
+#: ui/app.c:1444
 msgid "Caracterizar la _cámara…"
 msgstr ""
 
-#: ui/app.c:1442
+#: ui/app.c:1444
 msgid ""
 "Ganancia, ruido de lectura, linealidad, saturación y corriente oscura con "
 "flats, bias y darks"
 msgstr ""
 
-#: ui/app.c:1443
+#: ui/app.c:1445
 msgid "Mapa de _FWHM en el campo…"
 msgstr ""
 
-#: ui/app.c:1443
+#: ui/app.c:1445
 msgid ""
 "Cómo cambian el FWHM y la elipticidad en el campo: inclinación del sensor, "
 "colimación, curvatura"
 msgstr ""
 
-#: ui/app.c:1444
+#: ui/app.c:1446
 msgid "Mapa de _viñeteo…"
 msgstr ""
 
-#: ui/app.c:1444
+#: ui/app.c:1446
 msgid "Cuánta luz llega a cada parte del campo, a partir de un flat"
 msgstr ""
 
-#: ui/app.c:1445
+#: ui/app.c:1447
 msgid "_Telescopio, cámara y escala…"
 msgstr ""
 
-#: ui/app.c:1445
+#: ui/app.c:1447
 msgid ""
 "Focal, píxel o escala directa en ″/px; ganancia, ruido de lectura, saturación"
 msgstr ""
 
-#: ui/app.c:1446
+#: ui/app.c:1448
 msgid "Ay_uda"
 msgstr ""
 
-#: ui/app.c:1447
+#: ui/app.c:1449
 msgid "_Abrir…"
 msgstr ""
 
-#: ui/app.c:1447
+#: ui/app.c:1449
 msgid "Abrir imágenes FITS o BMP (Ctrl+O)"
 msgstr ""
 
-#: ui/app.c:1448
+#: ui/app.c:1450
 msgid "_Guardar como FITS…"
 msgstr ""
 
-#: ui/app.c:1448
+#: ui/app.c:1450
 msgid "Guardar la imagen activa como FITS (Ctrl+S)"
 msgstr ""
 
-#: ui/app.c:1449
+#: ui/app.c:1451
 msgid "_Exportar imagen…"
 msgstr ""
 
-#: ui/app.c:1449
+#: ui/app.c:1451
 msgid "Exportar a PNG, JPG o BMP tal como se ve (Ctrl+E)"
 msgstr ""
 
-#: ui/app.c:1450
+#: ui/app.c:1452
 msgid "_Cerrar ventana"
 msgstr ""
 
-#: ui/app.c:1450
+#: ui/app.c:1452
 msgid "Cerrar la ventana activa (Ctrl+W)"
 msgstr ""
 
-#: ui/app.c:1451
+#: ui/app.c:1453
 msgid "_Salir"
 msgstr ""
 
-#: ui/app.c:1452
+#: ui/app.c:1454
 msgid "_Acercar"
 msgstr ""
 
-#: ui/app.c:1452
+#: ui/app.c:1454
 msgid "Acercar (+)"
 msgstr ""
 
-#: ui/app.c:1453
+#: ui/app.c:1455
 msgid "A_lejar"
 msgstr ""
 
-#: ui/app.c:1453
+#: ui/app.c:1455
 msgid "Alejar (−)"
 msgstr ""
 
-#: ui/app.c:1454
+#: ui/app.c:1456
 msgid "Ajustar a la _ventana"
 msgstr ""
 
-#: ui/app.c:1454
+#: ui/app.c:1456
 msgid "Ajustar a la ventana (0)"
 msgstr ""
 
-#: ui/app.c:1455
+#: ui/app.c:1457
 msgid "Zoom _1:1"
 msgstr ""
 
-#: ui/app.c:1455
+#: ui/app.c:1457
 msgid "Zoom 1:1 (1)"
 msgstr ""
 
-#: ui/app.c:1456
+#: ui/app.c:1458
 msgid "_Histograma automático"
 msgstr ""
 
-#: ui/app.c:1456
+#: ui/app.c:1458
 msgid "Histograma automático (H)"
 msgstr ""
 
-#: ui/app.c:1457
+#: ui/app.c:1459
 msgid "_Medir en la mirilla"
 msgstr ""
 
-#: ui/app.c:1457
+#: ui/app.c:1459
 msgid "Fijar la medición donde está el cursor (M o clic)"
 msgstr ""
 
-#: ui/app.c:1458 ui/plots.c:576
+#: ui/app.c:1460 ui/plots.c:576
 msgid "_Estadística de la imagen"
 msgstr ""
 
-#: ui/app.c:1458
+#: ui/app.c:1460
 msgid "Estadística completa (S)"
 msgstr ""
 
-#: ui/app.c:1459
+#: ui/app.c:1461
 msgid "_Cascada"
 msgstr ""
 
-#: ui/app.c:1459
+#: ui/app.c:1461
 msgid "Ventanas en cascada (C)"
 msgstr ""
 
-#: ui/app.c:1460
+#: ui/app.c:1462
 msgid "_Mosaico"
 msgstr ""
 
-#: ui/app.c:1460
+#: ui/app.c:1462
 msgid "Ventanas en mosaico (T)"
 msgstr ""
 
-#: ui/app.c:1461
+#: ui/app.c:1463
 msgid "Mosaico _horizontal"
 msgstr ""
 
-#: ui/app.c:1461
+#: ui/app.c:1463
 msgid "Todas en una fila"
 msgstr ""
 
-#: ui/app.c:1462
+#: ui/app.c:1464
 msgid "Mosaico _vertical"
 msgstr ""
 
-#: ui/app.c:1462
+#: ui/app.c:1464
 msgid "Todas en una columna"
 msgstr ""
 
-#: ui/app.c:1463
+#: ui/app.c:1465
 msgid "Ma_ximizar o restaurar"
 msgstr ""
 
-#: ui/app.c:1463
+#: ui/app.c:1465
 msgid "Maximizar en la mesa (X)"
 msgstr ""
 
-#: ui/app.c:1464
+#: ui/app.c:1466
 msgid "_Siguiente"
 msgstr ""
 
-#: ui/app.c:1464
+#: ui/app.c:1466
 msgid "Ventana siguiente: blink a mano (Espacio o Tab)"
 msgstr ""
 
-#: ui/app.c:1465
+#: ui/app.c:1467
 msgid "_Velocidad del blink"
 msgstr ""
 
-#: ui/app.c:1466
+#: ui/app.c:1468
 msgid "_Intervalo del blink…"
 msgstr ""
 
-#: ui/app.c:1466
+#: ui/app.c:1468
 msgid "Cada cuánto cambia la imagen a 1× (por defecto 500 ms)"
 msgstr ""
 
-#: ui/app.c:1467
+#: ui/app.c:1469
 msgid "_Anterior"
 msgstr ""
 
-#: ui/app.c:1467
+#: ui/app.c:1469
 msgid "Ventana anterior (Mayús+Tab)"
 msgstr ""
 
-#: ui/app.c:1468
+#: ui/app.c:1470
 msgid "_Teclas"
 msgstr ""
 
-#: ui/app.c:1468
+#: ui/app.c:1470
 msgid "Lista de teclas (F1)"
 msgstr ""
 
-#: ui/app.c:1469
+#: ui/app.c:1471
 msgid "_Referencias y métodos"
 msgstr ""
 
-#: ui/app.c:1469
+#: ui/app.c:1471
 msgid "Libros, artículos y nombres de los métodos de cada operación"
 msgstr ""
 
-#: ui/app.c:1470
+#: ui/app.c:1472
 msgid "_Isofotas sobre la imagen…"
 msgstr ""
 
-#: ui/app.c:1470
+#: ui/app.c:1472
 msgid "Curvas de nivel en toda la imagen activa (Mayús+O)"
 msgstr ""
 
-#: ui/app.c:1471
+#: ui/app.c:1473
 msgid "_Mapa de isofotas…"
 msgstr ""
 
-#: ui/app.c:1471
+#: ui/app.c:1473
 msgid ""
 "La imagen como curvas de nivel con ejes y leyenda; se guarda en PNG, SVG o "
 "PDF (Ctrl+Mayús+O)"
 msgstr ""
 
-#: ui/app.c:1472
+#: ui/app.c:1474
 msgid "Isofotas en _bandas…"
 msgstr ""
 
-#: ui/app.c:1472
+#: ui/app.c:1474
 msgid "Imagen en escalones de brillo (niveles logarítmicos o lineales)"
 msgstr ""
 
-#: ui/app.c:1473
+#: ui/app.c:1475
 msgid "_Larson-Sekanina (gradiente rotacional)…"
 msgstr ""
 
-#: ui/app.c:1473
+#: ui/app.c:1475
 msgid "Chorros y estructura de cometas alrededor del núcleo"
 msgstr ""
 
-#: ui/app.c:1474
+#: ui/app.c:1476
 msgid "Normalización 1/_ρ…"
 msgstr ""
 
-#: ui/app.c:1474
+#: ui/app.c:1476
 msgid "Multiplica por la distancia al núcleo (comas)"
 msgstr ""
 
-#: ui/app.c:1475
+#: ui/app.c:1477
 msgid "División por el perfil _azimutal…"
 msgstr ""
 
-#: ui/app.c:1475
+#: ui/app.c:1477
 msgid "Asimetrías de una coma respecto de su promedio por anillos"
 msgstr ""
 
-#: ui/app.c:1476
+#: ui/app.c:1478
 msgid "_Deconvolución Richardson-Lucy…"
 msgstr ""
 
-#: ui/app.c:1476
+#: ui/app.c:1478
 msgid "Recuperar resolución con una PSF conocida (no para medir)"
 msgstr ""
 
-#: ui/app.c:1477
+#: ui/app.c:1479
 msgid "Resolver _placa (WCS)…"
 msgstr ""
 
-#: ui/app.c:1477
+#: ui/app.c:1479
 msgid ""
 "Astrometría de la imagen con Gaia DR3 (reducción de Astrographia): agrega el "
 "WCS a la cabecera (Ctrl+P)"
 msgstr ""
 
-#: ui/app.c:1478
+#: ui/app.c:1480
 msgid "Calibración fotométrica _estándar…"
 msgstr ""
 
-#: ui/app.c:1478
+#: ui/app.c:1480
 msgid ""
 "Coeficientes de extinción, transformación y puntos cero con estándares: un "
 "campo a varias alturas o varios campos"
 msgstr ""
 
-#: ui/app.c:1479
+#: ui/app.c:1481
 msgid "_Idioma…"
 msgstr ""
 
-#: ui/app.c:1479
+#: ui/app.c:1481
 msgid "El idioma de las aplicaciones de Sculptor Astro Soft"
 msgstr ""
 
-#: ui/app.c:1480
+#: ui/app.c:1482
 msgid "_Acerca de Photometria"
 msgstr ""
 
-#: ui/app.c:1484
+#: ui/app.c:1486
 msgid "Visión _nocturna"
 msgstr ""
 
-#: ui/app.c:1484
+#: ui/app.c:1486
 msgid "Rojo sobre negro en toda la aplicación (N o F12)"
 msgstr ""
 
-#: ui/app.c:1485
+#: ui/app.c:1487
 msgid "Tema _clásico Unix"
 msgstr ""
 
-#: ui/app.c:1485
+#: ui/app.c:1487
 msgid "Aspecto gris tipo Motif / Window Maker"
 msgstr ""
 
-#: ui/app.c:1486
+#: ui/app.c:1488
 msgid "_Pantalla completa"
 msgstr ""
 
-#: ui/app.c:1487
+#: ui/app.c:1489
 msgid "_Paneles laterales"
 msgstr ""
 
-#: ui/app.c:1488
+#: ui/app.c:1490
 msgid "_Imagen a pantalla completa"
 msgstr ""
 
-#: ui/app.c:1488
+#: ui/app.c:1490
 msgid "Solo la imagen activa, ocupando toda la pantalla (F8; Esc para volver)"
 msgstr ""
 
-#: ui/app.c:1489
+#: ui/app.c:1491
 msgid "_Blink"
 msgstr ""
 
-#: ui/app.c:1489
+#: ui/app.c:1491
 msgid ""
 "Recorrer las imágenes a la vista, todas en el mismo lugar (B; Esc para parar)"
 msgstr ""
 
-#: ui/app.c:1490
+#: ui/app.c:1492
 msgid "_Enlazar vistas"
 msgstr ""
 
-#: ui/app.c:1490
+#: ui/app.c:1492
 msgid "Zoom y desplazamiento comunes a todas las ventanas (L)"
 msgstr ""
 
-#: ui/app.c:1494
+#: ui/app.c:1496
 msgid "_1× (normal)"
 msgstr ""
 
-#: ui/app.c:1494
+#: ui/app.c:1496
 msgid "Una imagen por intervalo"
 msgstr ""
 
-#: ui/app.c:1600
+#: ui/app.c:1602
 msgid "Nocturna"
 msgstr ""
 
-#: ui/app.c:1601
+#: ui/app.c:1603
 msgid "Enlazar"
 msgstr ""
 
-#: ui/app.c:1602
+#: ui/app.c:1604
 msgid "Guardar"
 msgstr ""
 
-#: ui/app.c:1603
+#: ui/app.c:1605
 msgid "Exportar"
 msgstr ""
 
-#: ui/app.c:1604
+#: ui/app.c:1606
 msgid "Abrir"
 msgstr ""
 
-#: ui/app.c:1605 ui/diffphot.c:2554 ui/period.c:559
+#: ui/app.c:1607 ui/diffphot.c:2554 ui/period.c:559
 msgid "Ajustar"
 msgstr ""
 
-#: ui/app.c:1641 ui/calibui.c:555 ui/pixmath.c:276 ui/process.c:311
+#: ui/app.c:1643 ui/calibui.c:555 ui/pixmath.c:276 ui/process.c:311
 #: ui/rgb.c:384 ui/seeing.c:228
 msgid "Imagen"
 msgstr ""
 
-#: ui/app.c:1647
+#: ui/app.c:1649
 msgid "Info"
 msgstr ""
 
-#: ui/app.c:1658
+#: ui/app.c:1660
 msgid "Sesión"
 msgstr ""
 
-#: ui/app.c:1675
+#: ui/app.c:1677
 msgid "Mirilla"
 msgstr ""
 
-#: ui/app.c:1676
+#: ui/app.c:1678
 msgid "Histograma"
 msgstr ""
 
-#: ui/app.c:1678
+#: ui/app.c:1680
 msgid "Cabecera"
 msgstr ""
 
-#: ui/app.c:1679
+#: ui/app.c:1681
 msgid "Registro"
 msgstr ""
 
@@ -3714,7 +3740,7 @@ msgstr ""
 msgid "Quitar"
 msgstr ""
 
-#: ui/calibui.c:575 ui/diffphot.c:2871 ui/series.c:671
+#: ui/calibui.c:575 ui/diffphot.c:2871 ui/fase.c:368 ui/series.c:671
 msgid "Vaciar"
 msgstr ""
 
@@ -3978,7 +4004,7 @@ msgstr ""
 msgid "Las imágenes traen BIASSEC en la cabecera: se puede usar el overscan."
 msgstr ""
 
-#: ui/cli.c:34
+#: ui/cli.c:35
 #, c-format
 msgid ""
 "Photometria %s — procesamiento y fotometría de imágenes astronómicas\n"
@@ -4009,6 +4035,11 @@ msgid ""
 "son los archivos\n"
 "                                          en orden; p. ej. --calc \"(A-B)/"
 "median(A-B)\" r.fits a.fits b.fits\n"
+"  photometria --phase TABLA [--model hg|hg12|hg1g2] [--weighted]\n"
+"                                          curva de fase de un asteroide: "
+"TABLA con noche, r, Δ, α,\n"
+"                                          magnitud y error; imprime H y la "
+"pendiente con el intervalo del 95 %%\n"
 "\n"
 "Presets: minmax, auto, debil, brillante, planetario, luna. Curvas: lineal, "
 "raiz, log, asinh, ecualizacion,\n"
@@ -4016,12 +4047,12 @@ msgid ""
 "viridis, cubehelix, frio, divergente, bandas.\n"
 msgstr ""
 
-#: ui/cli.c:64
+#: ui/cli.c:68
 #, c-format
 msgid "photometria: %s: aviso: %s\n"
 msgstr ""
 
-#: ui/cli.c:109
+#: ui/cli.c:113
 #, c-format
 msgid ""
 "%s\n"
@@ -4029,106 +4060,116 @@ msgid ""
 "  DATE-OBS %s  JD(mitad) %.6f\n"
 msgstr ""
 
-#: ui/cli.c:116
+#: ui/cli.c:120
 #, c-format
 msgid ""
 "  %s mín %.6g  máx %.6g  media %.6g  mediana %.6g  σ %.5g  fondo %.6g ± "
 "%.5g%s\n"
 msgstr ""
 
-#: ui/cli.c:119
+#: ui/cli.c:123
 msgid "  (mediana y fondo de una muestra)"
 msgstr ""
 
-#: ui/cli.c:138
+#: ui/cli.c:142
 msgid "(BITPIX, NAXIS y demás tarjetas estructurales no se muestran)"
-msgstr ""
-
-#: ui/cli.c:160
-#, c-format
-msgid "photometria: no se pudo medir en %s %s\n"
-msgstr ""
-
-#: ui/cli.c:161
-#, c-format
-msgid "archivo   %s\n"
-msgstr ""
-
-#: ui/cli.c:162
-#, c-format
-msgid "centro    %.3f %.3f%s\n"
-msgstr ""
-
-#: ui/cli.c:162 ui/mirilla.c:214
-msgid "  (sin centrar)"
-msgstr ""
-
-#: ui/cli.c:163
-#, c-format
-msgid "radios    %.2f / %.2f – %.2f px\n"
 msgstr ""
 
 #: ui/cli.c:164
 #, c-format
-msgid "fondo     %.4f ± %.4f ADU/px (%d px)\n"
+msgid "photometria: no se pudo medir en %s %s\n"
 msgstr ""
 
 #: ui/cli.c:165
 #, c-format
-msgid "flujo     %.3f ADU (%.4f ADU/s, t = %g s)\n"
+msgid "archivo   %s\n"
 msgstr ""
 
 #: ui/cli.c:166
-msgid "ecuación CCD"
+#, c-format
+msgid "centro    %.3f %.3f%s\n"
 msgstr ""
 
-#: ui/cli.c:166
-msgid "σ del anillo"
+#: ui/cli.c:166 ui/mirilla.c:214
+msgid "  (sin centrar)"
 msgstr ""
 
 #: ui/cli.c:167
 #, c-format
-msgid "magnitud  %.4f ± %.4f (ZP %.2f)\n"
+msgid "radios    %.2f / %.2f – %.2f px\n"
 msgstr ""
 
 #: ui/cli.c:168
 #, c-format
-msgid "FWHM      %.3f px  elipticidad %.3f\n"
+msgid "fondo     %.4f ± %.4f ADU/px (%d px)\n"
 msgstr ""
 
 #: ui/cli.c:169
 #, c-format
+msgid "flujo     %.3f ADU (%.4f ADU/s, t = %g s)\n"
+msgstr ""
+
+#: ui/cli.c:170
+msgid "ecuación CCD"
+msgstr ""
+
+#: ui/cli.c:170
+msgid "σ del anillo"
+msgstr ""
+
+#: ui/cli.c:171
+#, c-format
+msgid "magnitud  %.4f ± %.4f (ZP %.2f)\n"
+msgstr ""
+
+#: ui/cli.c:172
+#, c-format
+msgid "FWHM      %.3f px  elipticidad %.3f\n"
+msgstr ""
+
+#: ui/cli.c:173
+#, c-format
 msgid "pico      %.3f ADU\n"
 msgstr ""
 
-#: ui/cli.c:204
+#: ui/cli.c:208
 #, c-format
 msgid "photometria: preset o curva desconocidos\n"
 msgstr ""
 
-#: ui/cli.c:268
+#: ui/cli.c:272
 #, c-format
 msgid "  nada que agregar ni corregir\n"
 msgstr ""
 
-#: ui/cli.c:272
+#: ui/cli.c:276
 #, c-format
 msgid "  escritos %d cambios\n"
 msgstr ""
 
-#: ui/cli.c:277
+#: ui/cli.c:281
 #, c-format
 msgid ""
 "\n"
 "(con --apply se escriben)\n"
 msgstr ""
 
-#: ui/cli.c:286
+#: ui/cli.c:290
 #, c-format
 msgid "photometria: hasta 26 imágenes (A … Z)\n"
 msgstr ""
 
-#: ui/cli.c:317
+#: ui/cli.c:329
+#, c-format
+msgid "# noche  α(°)  m  m_reducida\n"
+msgstr ""
+
+#: ui/cli.c:338
+#, c-format
+msgid "%s con %d noches (rms %.3f mag), intervalos del 95 %%:\n"
+msgstr ""
+
+#: ui/cli.c:350
 #, c-format
 msgid "Photometria %s\n"
 msgstr ""
@@ -4876,7 +4917,7 @@ msgstr ""
 msgid "Guardar la tabla de estrellas"
 msgstr ""
 
-#: ui/cumulo.c:576
+#: ui/cumulo.c:576 ui/fase.c:255
 #, c-format
 msgid "Tabla guardada en %s"
 msgstr ""
@@ -4919,7 +4960,7 @@ msgstr ""
 msgid "Color"
 msgstr ""
 
-#: ui/cumulo.c:660 ui/limmag.c:547 ui/mirilla.c:18
+#: ui/cumulo.c:660 ui/fase.c:383 ui/limmag.c:547 ui/mirilla.c:18
 msgid "Magnitud"
 msgstr ""
 
@@ -4995,7 +5036,7 @@ msgstr ""
 msgid "Isocrona"
 msgstr ""
 
-#: ui/cumulo.c:709
+#: ui/cumulo.c:709 ui/fase.c:369
 msgid "Guardar la tabla…"
 msgstr ""
 
@@ -5580,7 +5621,7 @@ msgstr ""
 msgid "Esta serie no se quita: se puede ocultar con su casilla."
 msgstr ""
 
-#: ui/diffphot.c:2323
+#: ui/diffphot.c:2323 ui/fase.c:379
 msgid "Noche"
 msgstr ""
 
@@ -6737,6 +6778,220 @@ msgstr ""
 msgid "no se pudo guardar"
 msgstr ""
 
+#: ui/fase.c:82
+#, c-format
+msgid "ajuste %s"
+msgstr ""
+
+#: ui/fase.c:84
+msgid "noches usadas"
+msgstr ""
+
+#: ui/fase.c:87
+msgid "noches quitadas"
+msgstr ""
+
+#: ui/fase.c:88
+msgid "ángulo de fase α (°)"
+msgstr ""
+
+#: ui/fase.c:88
+msgid "magnitud reducida m − 5 log(rΔ)"
+msgstr ""
+
+#: ui/fase.c:118
+msgid "Agregá las curvas de cada noche (.pmcurve) o abrí una tabla de noches."
+msgstr ""
+
+#: ui/fase.c:120
+#, c-format
+msgid "<b>%s</b> con %d noches, intervalos del 95 %%:\n"
+msgstr ""
+
+#: ui/fase.c:124
+#, c-format
+msgid "Residuo rms %.3f mag."
+msgstr ""
+
+#: ui/fase.c:127
+#, c-format
+msgid " Fases de %.1f° a %.1f°."
+msgstr ""
+
+#: ui/fase.c:129
+msgid ""
+"\n"
+"<span foreground='#a05000'>La pendiente sale fuera del rango físico: las "
+"noches de fase chica pesan mucho o la rotación no se promedió bien.</span>"
+msgstr ""
+
+#: ui/fase.c:131
+msgid ""
+"\n"
+"<span foreground='#a05000'>Con fases menores que 30° G1 y G2 quedan poco "
+"determinados; H, G12* es más estable.</span>"
+msgstr ""
+
+#: ui/fase.c:133
+msgid ""
+"\n"
+"<span foreground='#a05000'>Sin fases chicas el efecto de oposición no se ve "
+"y H sale incierto.</span>"
+msgstr ""
+
+#: ui/fase.c:135
+msgid ""
+"\n"
+"<span foreground='#a05000'>Hay noches en magnitudes diferenciales: la "
+"pendiente vale si las comparaciones son las mismas, pero H no queda en una "
+"escala absoluta.</span>"
+msgstr ""
+
+#: ui/fase.c:202
+msgid "Curvas de cada noche"
+msgstr ""
+
+#: ui/fase.c:204
+msgid "Curvas de luz (*.pmcurve)"
+msgstr ""
+
+#: ui/fase.c:232
+msgid "Tabla de noches"
+msgstr ""
+
+#: ui/fase.c:233
+msgid "Tablas (*.csv, *.txt)"
+msgstr ""
+
+#: ui/fase.c:249
+msgid "Guardar la tabla de noches"
+msgstr ""
+
+#: ui/fase.c:264
+#, c-format
+msgid "noche %d"
+msgstr ""
+
+#: ui/fase.c:323
+msgid "Curva de fase de asteroides — Photometria"
+msgstr ""
+
+#: ui/fase.c:339 ui/limmag.c:547
+msgid "Modelo"
+msgstr ""
+
+#: ui/fase.c:343
+msgid ""
+"H, G: el sistema de la UAI desde 1985. H, G12*: un solo parámetro de "
+"pendiente, estable con pocas noches. H, G1, G2: el sistema de la UAI desde "
+"2012, pide fases grandes."
+msgstr ""
+
+#: ui/fase.c:347
+msgid "Pesar con los errores de cada noche"
+msgstr ""
+
+#: ui/fase.c:348
+msgid ""
+"Sin pesos, todas las noches cuentan igual: la rotación del asteroide suele "
+"dominar el error de una noche, no la fotometría"
+msgstr ""
+
+#: ui/fase.c:357
+msgid "Guardar el gráfico…"
+msgstr ""
+
+#: ui/fase.c:364
+msgid "Agregar curvas…"
+msgstr ""
+
+#: ui/fase.c:364
+msgid ""
+"Las curvas .pmcurve que guarda la Fotometría diferencial, una por noche: se "
+"toma la mediana de la noche y la geometría r, Δ, α guardada con el móvil"
+msgstr ""
+
+#: ui/fase.c:365
+msgid "Abrir tabla…"
+msgstr ""
+
+#: ui/fase.c:365
+msgid "Columnas: noche, r, Δ, α, magnitud y error"
+msgstr ""
+
+#: ui/fase.c:366
+msgid "Nueva fila"
+msgstr ""
+
+#: ui/fase.c:367
+msgid "Quitar fila"
+msgstr ""
+
+#: ui/fase.c:378 ui/process.c:310
+msgid "Usar"
+msgstr ""
+
+#: ui/fase.c:380
+msgid "r (UA)"
+msgstr ""
+
+#: ui/fase.c:380
+msgid "Distancia al Sol"
+msgstr ""
+
+#: ui/fase.c:381
+msgid "Δ (UA)"
+msgstr ""
+
+#: ui/fase.c:381
+msgid "Distancia a la Tierra"
+msgstr ""
+
+#: ui/fase.c:382
+msgid "Ángulo de fase"
+msgstr ""
+
+#: ui/fase.c:383
+msgid "Mediana de la noche"
+msgstr ""
+
+#: ui/fase.c:384
+msgid "Error"
+msgstr ""
+
+#: ui/fase.c:384
+msgid "√(Σσ²)/N de los puntos de la noche"
+msgstr ""
+
+#: ui/fase.c:385
+msgid "Puntos de la noche"
+msgstr ""
+
+#: ui/fase.c:386
+msgid "Amplitud"
+msgstr ""
+
+#: ui/fase.c:386
+msgid ""
+"Percentil 90 menos percentil 10 de la noche: la variación por la rotación"
+msgstr ""
+
+#: ui/fase.c:387
+msgid "Reducida"
+msgstr ""
+
+#: ui/fase.c:387
+msgid "m − 5 log(rΔ)"
+msgstr ""
+
+#: ui/fase.c:388
+msgid "Residuo"
+msgstr ""
+
+#: ui/fase.c:388
+msgid "Reducida menos el modelo"
+msgstr ""
+
 #: ui/filters2.c:67 ui/headedit.c:214 ui/process.c:138
 msgid "Aplicar"
 msgstr ""
@@ -7776,10 +8031,6 @@ msgid "Analizá una imagen calibrada de un campo bien poblado."
 msgstr ""
 
 #: ui/limmag.c:547
-msgid "Modelo"
-msgstr ""
-
-#: ui/limmag.c:547
 msgid "Completitud"
 msgstr ""
 
@@ -8675,10 +8926,6 @@ msgstr ""
 #: ui/process.c:224
 #, c-format
 msgid "No se pudo aplicar el filtro: %s"
-msgstr ""
-
-#: ui/process.c:310
-msgid "Usar"
 msgstr ""
 
 #: ui/process.c:316
