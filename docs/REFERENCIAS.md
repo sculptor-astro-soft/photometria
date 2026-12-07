@@ -172,6 +172,14 @@ Los tres buscan cuánto hay que correr (y, con estrellas, también girar y escal
 - **Elongación**: a/b ≥ 10^(0.4·A(0)) para un elipsoide visto desde el ecuador; la amplitud crece con la fase como A(α) = A(0)(1 + s·α), con s ≈ 0.030 mag/° para tipo S, 0.015 para C y 0.013 para M (Zappalà, V., Cellanetti, A., Barucci, M. A., Fulchignoni, M. & Lupishko, D. F. 1990, A&A 231, 548).
 - **Magnitud de la noche y prueba**: Tancredi, G., Bruzzone, S., Roland, S., Salvo, R. & Martínez, M. 2012, *5088 Tancredi: rotation period and phase coefficients*, Minor Planet Bull. 39, 14. Mediana de la noche, error √(Σσ²)/N y amplitud entre los percentiles 10 y 90. Con su Tabla I (la columna R(1,1,α) es la mediana aparente; la reducida es m − 5 log(rΔ)) el ajuste da H = 12.36 [12.29, 12.43], G = 0.064 [−0.038, 0.165]; el artículo da 12.36 [12.30, 12.43] y 0.058 [−0.036, 0.153]. Está en las pruebas.
 
+## Estrellas variables: mínimos, O−C y estimaciones físicas
+
+- **Tiempos de mínimo**: Kwee, K. K. & van Woerden, H. 1956, BAN 12, 327. La rama de la curva se interpola a pasos iguales (tantos como observaciones) y se refleja alrededor de un T de prueba; la suma S(T) de los cuadrados de las diferencias se ajusta con una parábola por tres puntos separados un paso; el mínimo de la parábola es el tiempo y σ² = (4AC − B²) / (4A²(Z − 1)), con Z = N/4 pares independientes. Con datos simulados el error resulta un poco mayor que la dispersión real (15 s contra 11 s en las pruebas), como se conoce del método.
+- **Ventana**: el tramo alrededor del mínimo más débil que la mitad de la profundidad (curva suavizada con mediana de 5), o 0.08 del período con efeméride, o la que se fije a mano.
+- **Diagrama O−C**: Sterken, C. (ed.) 2005, *The Light-Time Effect in Astrophysics*, ASP Conf. Ser. 335 (Sterken, «The O−C diagram: basic procedures»). Efeméride T = T0 + P·E (+ Q·E²) por mínimos cuadrados con pesos 1/σ² si todos los mínimos tienen error; errores escalados por χ²/(n − p). dP/dt = 2Q/P. Los secundarios tienen época semientera.
+- **Temperatura efectiva**: Ballesteros, F. J. 2012, EPL 97, 34008: T = 4600 K · [1/(0.92 (B−V)₀ + 1.7) + 1/(0.92 (B−V)₀ + 0.62)].
+- **Relaciones período-luminosidad**: Cefeidas clásicas, M_V = −2.43 (log P − 1) − 4.05 (Benedict, G. F. et al. 2007, AJ 133, 1810, con paralajes del HST); RR Lyrae, ⟨M_V⟩ = 0.23 [Fe/H] + 0.984 en la escala de Zinn y West (Catelan, M. & Cortés, C. 2008, ApJ 676, L135); δ Scuti en el modo fundamental, M_V = −2.90 log P − 0.190 [Fe/H] − 1.27 (McNamara et al. 2004, citada en McNamara, D. H. 2007, arXiv:astro-ph/0702107). Distancia con A_V = 3.1 E(B−V).
+
 ## Fotometría de tránsitos exoplanetarios
 
 - **Ruido rojo** en curvas de tránsito: Pont, F., Zucker, S. & Queloz, D. 2006, MNRAS 373, 231. **Factor β** por promedios en el tiempo: Winn, J. N. et al. 2008, ApJ 683, 1076 (y Gillon, M. et al. 2006); otros métodos: Carter, J. A. & Winn, J. N. 2009, ApJ 704, 51.

@@ -14,12 +14,14 @@ int  pm_hdrfix_write(const char *path, const HfList *l, const char *software, ch
 #include <stdlib.h>
 #include <string.h>
 #include "../core/phase.h"
+#include "../core/minima.h"
+#include "../core/diffphot.h"
 #include <strings.h>
 
 int pm_export_image(const PmImage *img, const PmLut *lut, const char *path, char *msg, size_t len);
 
 static const char *const cmds[] = { "--help", "-h", "--version", "--info", "--header",
-                                    "--stats", "--phot", "--export", "--tofits", "--fix-header", "--calc", "--phase", NULL };
+                                    "--stats", "--phot", "--export", "--tofits", "--fix-header", "--calc", "--phase", "--minimum", NULL };
 
 int pm_cli_wants(int argc, char **argv)
 {
@@ -53,7 +55,9 @@ _("Photometria %s — procesamiento y fotometría de imágenes astronómicas\n"
 "                                          en orden; p. ej. --calc \"(A-B)/median(A-B)\" r.fits a.fits b.fits\n"
 "  photometria --phase TABLA [--model hg|hg12|hg1g2] [--weighted]\n"
 "                                          curva de fase de un asteroide: TABLA con noche, r, Δ, α,\n"
-"                                          magnitud y error; imprime H y la pendiente con el intervalo del 95 %%\n\n"
+"                                          magnitud y error; imprime H y la pendiente con el intervalo del 95 %%\n"
+"  photometria --minimum CURVA.pmcurve... [--half HORAS]\n"
+"                                          tiempo del mínimo de cada curva (Kwee y van Woerden), en HJD\n\n"
 "Presets: minmax, auto, debil, brillante, planetario, luna. Curvas: lineal, raiz, log, asinh, ecualizacion,\n"
 "cuadratica, potencia, sinh. Color (--cmap): grises, calor, arcoiris, viridis, cubehelix, frio, divergente, bandas.\n"),
            PM_VERSION);
@@ -82,7 +86,7 @@ static int is_optarg(int argc, char **argv, int i)
            strcmp(argv[i - 1], "--header") && strcmp(argv[i - 1], "--phot") &&
            strcmp(argv[i - 1], "--export") && strcmp(argv[i - 1], "--tofits") &&
            strcmp(argv[i - 1], "--fix-header") && strcmp(argv[i - 1], "--apply") && strcmp(argv[i - 1], "--backup") &&
-           strcmp(argv[i - 1], "--calc") && strcmp(argv[i - 1], "--phase") && strcmp(argv[i - 1], "--weighted");
+           strcmp(argv[i - 1], "--calc") && strcmp(argv[i - 1], "--phase") && strcmp(argv[i - 1], "--weighted") && strcmp(argv[i - 1], "--minimum");
 }
 
 /* Argumentos posicionales después del comando. */
@@ -342,6 +346,27 @@ static int cmd_phase(int argc, char **argv, int from)
     return r ? 1 : 0;
 }
 
+static int cmd_minimum(int argc, char **argv, int from)
+{
+    char *pos[256];
+    int n = positionals(argc, argv, from, pos, 256), bad = 0;
+    if (n < 1) { usage(); return 2; }
+    double h = atof(opt(argc, argv, "--half", "0")) / 24;
+    printf(_("# curva  HJD_minimo  error_s  puntos\n"));
+    for (int i = 0; i < n; i++) {
+        PmCurve c;
+        char msg[400];
+        if (pm_curve_load(pos[i], NULL, &c, msg, sizeof msg)) { fprintf(stderr, "photometria: %s\n", msg); bad = 1; continue; }
+        double tc, half = h, T, e;
+        int comp, used;
+        if (pm_find_minimum(c.hjd, c.y, c.n, &tc, &half, &comp) || !comp || pm_kvw(c.hjd, c.y, c.n, tc, half, &T, &e, &used))
+            { fprintf(stderr, _("photometria: %s: no hay un mínimo completo\n"), pos[i]); bad = 1; }
+        else printf("%s  %.6f  %.0f  %d\n", pos[i], T, e * 86400, used);
+        pm_curve_free(&c);
+    }
+    return bad;
+}
+
 int pm_cli_run(int argc, char **argv)
 {
     for (int i = 1; i < argc; i++) {
@@ -357,6 +382,7 @@ int pm_cli_run(int argc, char **argv)
         if (!strcmp(a, "--fix-header")) return cmd_fix_header(argc, argv, i + 1);
         if (!strcmp(a, "--calc")) return cmd_calc(argc, argv, i + 1);
         if (!strcmp(a, "--phase")) return cmd_phase(argc, argv, i + 1);
+        if (!strcmp(a, "--minimum")) return cmd_minimum(argc, argv, i + 1);
     }
     usage();
     return 2;

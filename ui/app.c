@@ -1347,6 +1347,7 @@ static void act_split(GtkAction *a, gpointer d) { pm_rgb_split_active(); }
 static void act_cam(GtkAction *a, gpointer d) { pm_equipo_window(0); }
 static void act_cumulo(GtkAction *a, gpointer d) { pm_cumulo_window(); }
 static void act_fase(GtkAction *a, gpointer d) { pm_fase_window(NULL); }
+static void act_minimos(GtkAction *a, gpointer d) { pm_minimos_window(); }
 static void act_fieldmap(GtkAction *a, gpointer d) { pm_equipo_window(1); }
 static void act_vignette(GtkAction *a, gpointer d) { pm_equipo_window(2); }
 static void act_bands(GtkAction *a, gpointer d) { pm_bands_dialog(); }
@@ -1440,6 +1441,7 @@ static const GtkActionEntry entries[] = {
     { "HdrFix", NULL, N_("Sanear las _cabeceras FITS…"), NULL, N_("Completar y corregir las palabras clave de las imágenes abiertas y de la serie: fecha, hora, masa de aire, sitio, cámara…"), G_CALLBACK(act_hdrfix) },
     { "Cluster", NULL, N_("Cúmulo: diagrama _color-magnitud…"), NULL, N_("Fotometría de todas las estrellas en varios filtros, calibración con APASS o una tabla, isocrona, perfil de King y función de luminosidad"), G_CALLBACK(act_cumulo) },
     { "PhaseCurve", NULL, N_("Curva de _fase de asteroides…"), NULL, N_("Una magnitud por noche, magnitud reducida y ajuste H, G, H, G12* o H, G1, G2 con intervalos del 95 %"), G_CALLBACK(act_fase) },
+    { "Minima", NULL, N_("Variables: _mínimos y O−C…"), NULL, N_("Tiempos de mínimo por Kwee y van Woerden, diagrama O−C con efeméride lineal o cuadrática, temperatura y distancia"), G_CALLBACK(act_minimos) },
     { "EquipMenu", NULL, N_("_Equipo"), NULL, NULL, NULL },
     { "CamChar", NULL, N_("Caracterizar la _cámara…"), NULL, N_("Ganancia, ruido de lectura, linealidad, saturación y corriente oscura con flats, bias y darks"), G_CALLBACK(act_cam) },
     { "FieldMap", NULL, N_("Mapa de _FWHM en el campo…"), NULL, N_("Cómo cambian el FWHM y la elipticidad en el campo: inclinación del sensor, colimación, curvatura"), G_CALLBACK(act_fieldmap) },
@@ -1514,7 +1516,7 @@ static const char *ui_xml =
 "  <menu action='AnalyzeMenu'>"
 "   <menuitem action='Measure'/><menuitem action='PhotTable'/><menuitem action='Radial'/><menuitem action='Stats'/>"
 "   <separator/><menuitem action='Solve'/><separator/><menuitem action='CalZP'/><menuitem action='Camera'/><menuitem action='HdrFix'/>"
-"   <separator/><menuitem action='Cluster'/><menuitem action='PhaseCurve'/><menu action='EquipMenu'><menuitem action='CamChar'/><menuitem action='FieldMap'/><menuitem action='Vignette'/></menu>"
+"   <separator/><menuitem action='Cluster'/><menuitem action='PhaseCurve'/><menuitem action='Minima'/><menu action='EquipMenu'><menuitem action='CamChar'/><menuitem action='FieldMap'/><menuitem action='Vignette'/></menu>"
 "  </menu>"
 "  <menu action='CalibMenu'>"
 "   <menuitem action='Calib'/><menuitem action='Cosmic'/><separator/><menuitem action='StdCal'/>"

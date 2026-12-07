@@ -158,6 +158,20 @@ Las isofotas ya no fallan con planetas y la Luna sobre cielo negro sin ruido: el
   H; H se lleva a V con el color V − R) y la **elongación mínima** a/b ≥ 10^(0.4·A), con la amplitud llevada a
   fase 0 según el tipo.
 
+### Variables: mínimos y O−C (desde la 0.13)
+
+**Analizar → Variables: mínimos y O−C**, con las curvas `.pmcurve` de cada noche:
+
+- **Tiempos de mínimo** por **Kwee y van Woerden** (1956), con su error. Sin efeméride se mide el mínimo más profundo
+  de cada noche; con T0 y período se buscan todos los mínimos primarios y secundarios que caen en cada curva. La
+  ventana alrededor del mínimo se elige sola o se fija en horas, y se ve en el gráfico del mínimo elegido.
+- **Mínimos publicados** desde una tabla (HJD, error, p o s) para extender el diagrama hacia atrás.
+- **Diagrama O−C** con efeméride **lineal** o **cuadrática**: T0 y P con sus errores y, con la cuadrática, el cambio
+  del período dP/dt en segundos por año. La nueva efeméride se puede tomar como referencia y los mínimos se guardan
+  en CSV.
+- **Estimaciones físicas**: temperatura efectiva por el color B−V (Ballesteros 2012) y magnitud absoluta y distancia
+  por la relación período-luminosidad de Cefeidas clásicas, RR Lyrae o δ Scuti, con el enrojecimiento.
+
 ### Cámara y óptica (desde la 0.13)
 
 **Analizar → Equipo**, para conocer el instrumento con imágenes de calibración:
@@ -704,6 +718,7 @@ photometria --export imagen.fits falso.png --cmap viridis   # con falso color
 photometria --calc "(A-B)/median(A-B)" cociente.fits a.fits b.fits   # operación entre imágenes (A, B… en orden)
 photometria --tofits jupiter_0001.bmp jupiter_0001.fits
 photometria --phase noches.csv --model hg         # curva de fase: H y G con el intervalo del 95 % (hg, hg12, hg1g2)
+photometria --minimum noche*.pmcurve              # tiempo del mínimo de cada noche (Kwee y van Woerden)
 photometria --diferencial --estrellas campo.pmdiff --medir *.fits   # fotometría diferencial por lote
 photometria --fix-header *.fits                   # lo que se puede completar o corregir en las cabeceras
 photometria --fix-header --apply --backup *.fits  # y lo escribe (solo la cabecera), con copia .bak
@@ -768,6 +783,9 @@ F1 muestra la lista completa. Las teclas de una letra no actúan mientras se esc
   542); H, G12\* de Penttilä et al. (2016, Planet. Space Sci. 123, 117). Método y datos de prueba de Tancredi et al.
   (2012, Minor Planet Bull. 39, 14). Diámetro: Fowler y Chillemi (1992) y Harris y Lagerros (2002); albedos por tipo
   de Mainzer et al. (2011) y DeMeo y Carry (2013); amplitud y fase: Zappalà et al. (1990, A&A 231, 548).
+- Variables: tiempos de mínimo de Kwee y van Woerden (1956, BAN 12, 327); temperatura por B−V de Ballesteros (2012,
+  EPL 97, 34008); relaciones período-luminosidad de Benedict et al. (2007, AJ 133, 1810) para Cefeidas, Catelan y
+  Cortés (2008, ApJ 676, L135) para RR Lyrae y McNamara et al. (2004) para δ Scuti.
 - Cámara: curva de transferencia de fotones de Janesick (2007, *Photon Transfer*, SPIE) y Howell (2006,
   *Handbook of CCD Astronomy*).
 - Los métodos y las fuentes de cada parte, con sus referencias, están en [`docs/REFERENCIAS.md`](docs/REFERENCIAS.md)

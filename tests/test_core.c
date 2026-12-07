@@ -25,6 +25,7 @@
 #include "../core/camchar.h"
 #include "../core/cmd.h"
 #include "../core/phase.h"
+#include "../core/minima.h"
 #include "../core/contour.h"
 #include "../core/comet.h"
 #include "../core/deconv.h"
@@ -1006,6 +1007,67 @@ static void test_phase(void)
     CHECK(fabs(pm_phase_correct(&f, m5, 2.66, 1.7, 5.0) - f.p[0]) < 1e-9, "corrección a fase 0");
     double c4[9] = { 12, 0.1, 0, 0.15, 0, 0, 0, 0, 0 };
     CHECK(fabs(pm_fourier_amplitude(c4, 4) - 0.4) < 0.01, "amplitud de la serie %.3f", pm_fourier_amplitude(c4, 4));
+}
+
+static double gauss_rnd(unsigned *st)
+{
+    double u = 0;
+    for (int i = 0; i < 12; i++) { *st = *st * 1103515245u + 12345u; u += ((*st >> 8) & 0xffff) / 65536.0; }
+    return u - 6;
+}
+
+static void test_minima(void)
+{
+    printf("tiempos de mínimo y O−C\n");
+    /* Eclipse gaussiano de 0.5 mag y σ 0.02 d, cadencia de 2 min, ruido 0.01 mag. */
+    const double Tt = 2459000.5432;
+    unsigned st = 7;
+    double t[400], m[400], est[40], sum = 0, sum2 = 0, esum = 0;
+    int nr = 40, bad = 0;
+    for (int r = 0; r < nr; r++) {
+        int n = 0;
+        double sh = 0.013 * (r % 7) / 7.0;        /* el mínimo no siempre en el centro de la noche */
+        for (double tt = Tt - 0.12 + sh; tt < Tt + 0.10 + sh && n < 400; tt += 2.0 / 1440)
+            { t[n] = tt; m[n] = 12 + 0.5 * exp(-0.5 * pow((tt - Tt) / 0.02, 2)) + 0.01 * gauss_rnd(&st); n++; }
+        double tc, half = 0, T, e;
+        int comp, used;
+        if (pm_find_minimum(t, m, n, &tc, &half, &comp) || !comp) { bad++; continue; }
+        if (pm_kvw(t, m, n, tc, half, &T, &e, &used)) { bad++; continue; }
+        est[r] = T; sum += T - Tt; sum2 += (T - Tt) * (T - Tt); esum += e;
+    }
+    CHECK(bad == 0, "mínimo encontrado y medido en todas las curvas (%d fallaron)", bad);
+    double mean = sum / nr, sd = sqrt(sum2 / nr - mean * mean), em = esum / nr;
+    CHECK(fabs(mean) < 3 * sd / sqrt(nr) + 1e-5, "KvW sin sesgo: %.1f s", mean * 86400);
+    printf("    KvW: error medio %.1f s, dispersión %.1f s, sesgo %.1f s\n", em * 86400, sd * 86400, mean * 86400);
+    CHECK(sd < 25.0 / 86400 && em > sd / 3 && em < sd * 3, "error de KvW %.1f s contra la dispersión %.1f s", em * 86400, sd * 86400);
+    (void)est;
+
+    /* O − C: período que crece, con mínimos primarios y secundarios. */
+    const double T0 = 2450000.3, P = 0.3712345, Q = 2e-10;
+    PmMinimum mn[60];
+    for (int i = 0; i < 60; i++) {
+        double E = i * 300 + (i % 3 == 0 ? 0.5 : 0);
+        mn[i].T = T0 + P * E + Q * E * E + 0.0002 * gauss_rnd(&st);
+        mn[i].err = 0.0002;
+        mn[i].secondary = i % 3 == 0;
+        mn[i].use = 1;
+
+    }
+    CHECK(fabs(pm_epoch(mn[30].T, T0, P, 1) - 9000.5) < 1e-9, "época de un secundario %.1f", pm_epoch(mn[30].T, T0, P, 1));
+    PmEphemFit f;
+    char msg[256];
+    CHECK(pm_ephem_fit(mn, 60, T0, P, 0, &f, msg, sizeof msg) == 0, "efeméride lineal: %s", msg);
+    CHECK(pm_ephem_fit(mn, 60, T0, P + 2e-7, 1, &f, msg, sizeof msg) == 0, "efeméride cuadrática: %s", msg);
+    CHECK(fabs(f.Q - Q) < 3 * f.eQ && fabs(f.P - P) < 3 * f.eP + 1e-9 && fabs(f.T0 - T0) < 3 * f.eT0 + 1e-6,
+          "Q = %.3g ± %.1g (simulado %.1g), P = %.8f", f.Q, f.eQ, Q, f.P);
+    printf("    O−C: Q = %.3g ± %.1g (simulado %.1g), dP/dt = %.3g d/año\n", f.Q, f.eQ, Q, f.dPdt);
+    CHECK(fabs(f.dPdt - 2 * Q / P * 365.25) < 3 * 2 * f.eQ / P * 365.25, "dP/dt %.3g d/año", f.dPdt);
+
+    /* Temperatura y distancia. */
+    CHECK(fabs(pm_teff_bv(0.65) - 5778) < 15, "Teff del Sol por B−V %.0f K", pm_teff_bv(0.65));
+    double mv = pm_pl_mv(PM_PL_CEPHEID, 5.366, 0), d = pm_distance_pc(3.95, mv, 0.075);
+    CHECK(fabs(mv + 3.39) < 0.01 && fabs(d - 264) < 5, "δ Cep: M_V %.2f, %.0f pc (HST: 272)", mv, d);
+    CHECK(fabs(pm_pl_mv(PM_PL_RRLYR, 0.5668, -1.39) - 0.664) < 0.001, "RR Lyrae M_V %.3f", pm_pl_mv(PM_PL_RRLYR, 0.5668, -1.39));
 }
 
 static void test_cmd(void)
@@ -2627,6 +2689,7 @@ int main(void)
     test_camchar();
     test_cmd();
     test_phase();
+    test_minima();
     test_seeing();
     test_growth();
     test_series();
