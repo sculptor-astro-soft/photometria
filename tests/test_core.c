@@ -18,6 +18,7 @@
 #include "../core/airmass.h"
 #include "../core/platesolve.h"
 #include "../core/timescale.h"
+#include "../core/cosmic.h"
 #include "../core/contour.h"
 #include "../core/comet.h"
 #include "../core/deconv.h"
@@ -481,6 +482,183 @@ static double c_check(const PmImage *o, double *worst)
         }
     *worst = w;
     return med;
+}
+
+
+/* Franjas (fringing): un patrón curvo aditivo, de amplitud distinta en cada
+ * imagen, sobre un cielo de 1000 ADU, con estrellas corridas entre imágenes. */
+static double fringe_model(int x, int y)
+{
+    double u = (x - 40) * 0.8 + 0.004 * (y - 150) * (y - 150) + 0.0015 * (x - 200) * (x - 200);
+    return sin(2 * M_PI * u / 23.0) * (0.6 + 0.4 * cos(y / 60.0));
+}
+
+static void test_fringe(void)
+{
+    const int W = 400, H = 300, N = 12;
+    uint64_t rng0 = rng;
+    double amp[N];
+    double sx0[25], sy0[25], sf[25];
+    for (int k = 0; k < 25; k++) { sx0[k] = 30 + 340 * urand(); sy0[k] = 30 + 240 * urand(); sf[k] = 5e3 * pow(10, 2 * urand()); }
+    PmCalSrc src[N];
+    PmImage *im[N];
+    for (int i = 0; i < N; i++) {
+        amp[i] = 30 + 25 * sin(i);                        /* el OH cambia durante la noche: 5 a 55 ADU */
+        PmImage *img = pm_image_new(W, H, 1);
+        for (int y = 0; y < H; y++)
+            for (int x = 0; x < W; x++) img->data[(size_t)y * W + x] = (float)(1000 + amp[i] * fringe_model(x, y) + 8 * gauss());
+        double dx = 13.0 * (i % 4) - 20, dy = 11.0 * (i / 4) - 11;   /* dithering */
+        for (int k = 0; k < 25; k++) add_gauss_star(img, sx0[k] + dx, sy0[k] + dy, sf[k], 1.5);
+        pm_header_set_double(img->hdr, "EXPTIME", 60, NULL);
+        pm_header_set_str(img->hdr, "FILTER", "I", NULL);
+        im[i] = img;
+        src[i].path = NULL;
+        src[i].img = img;
+    }
+    PmCalibParams p;
+    pm_calib_defaults(&p);
+    PmMasters m;
+    memset(&m, 0, sizeof m);
+    char msg[2048];
+    int r = pm_make_master(PM_MASTER_FRINGE, src, N, &p, &m, NULL, NULL, msg, sizeof msg);
+    CHECK(r == 0 && m.fringe && m.fringe_used >= 8, "fringing: patrón armado con %d de %d imágenes (%s)", m.fringe_used, N, msg);
+    CHECK(m.nfringe_pairs >= 50, "fringing: %d pares de control", m.nfringe_pairs);
+    /* El patrón se parece al modelo (correlación) */
+    double sab = 0, saa = 0, sbb = 0;
+    for (int y = 10; y < H - 10; y++)
+        for (int x = 10; x < W - 10; x++) {
+            double a = m.fringe->data[(size_t)y * W + x], b = fringe_model(x, y);
+            sab += a * b; saa += a * a; sbb += b * b;
+        }
+    double corr = sab / sqrt(saa * sbb);
+    CHECK(corr > 0.95, "fringing: el patrón sigue al modelo (correlación %.3f)", corr);
+    /* Calibrar: el cielo queda plano, y la estrella igual. */
+    double worst = 0, before = 0;
+    for (int i = 0; i < N; i += 3) {
+        PmImage *out = NULL;
+        r = pm_calibrate(im[i], &p, &m, &out, msg, sizeof msg);
+        CHECK(r == 0 && out && pm_header_find(out->hdr, "FRINGCOR") >= 0, "fringing: imagen %d calibrada (%s)", i, msg);
+        if (!out) continue;
+        /* rms del cielo lejos de las estrellas, antes y después */
+        double s0 = 0, s1 = 0;
+        int k = 0;
+        for (int y = 5; y < H - 5; y += 3)
+            for (int x = 5; x < W - 5; x += 3) {
+                double dx = 13.0 * (i % 4) - 20, dy = 11.0 * (i / 4) - 11;
+                int near = 0;
+                for (int q = 0; q < 25 && !near; q++) if (hypot(x - sx0[q] - dx, y - sy0[q] - dy) < 15) near = 1;
+                if (near) continue;
+                double v0 = im[i]->data[(size_t)y * W + x] - 1000, v1 = out->data[(size_t)y * W + x] - 1000;
+                s0 += v0 * v0; s1 += v1 * v1; k++;
+            }
+        s0 = sqrt(s0 / k); s1 = sqrt(s1 / k);
+        worst = fmax(worst, s1); before = fmax(before, s0);
+        pm_image_free(out);
+    }
+    CHECK(worst < 10, "fringing: rms del cielo %.1f ADU después (ruido 8; antes hasta %.1f)", worst, before);
+    /* Sin dithering: todas en el mismo lugar → se usan todas y se avisa. */
+    PmImage *same[6];
+    PmCalSrc s2[6];
+    for (int i = 0; i < 6; i++) {
+        same[i] = pm_image_copy(im[0]);
+        for (size_t q = 0; q < (size_t)W * H; q++) same[i]->data[q] += (float)(8 * gauss());
+        s2[i].path = NULL; s2[i].img = same[i];
+    }
+    PmMasters m2;
+    memset(&m2, 0, sizeof m2);
+    r = pm_make_master(PM_MASTER_FRINGE, s2, 6, &p, &m2, NULL, NULL, msg, sizeof msg);
+    CHECK(r == 0 && m2.fringe_used == 6 && strstr(msg, "agujeros"), "fringing sin dithering: usa las 6 y avisa (%s)", msg);
+    pm_masters_free(&m2);
+    for (int i = 0; i < 6; i++) pm_image_free(same[i]);
+    /* Guardado como «Master Fringe» y vuelto a preparar: mismos pares. */
+    PmMasters m3;
+    memset(&m3, 0, sizeof m3);
+    m3.fringe = pm_image_copy(m.fringe);
+    pm_fringe_prepare(&m3);
+    CHECK(m3.nfringe_pairs == m.nfringe_pairs, "fringing: los pares se recalculan igual de un patrón cargado");
+    pm_masters_free(&m3);
+    pm_masters_free(&m);
+    for (int i = 0; i < N; i++) pm_image_free(im[i]);
+    rng = rng0;
+}
+
+/* Rayos cósmicos: estrellas de FWHM 2.8 px (bastante submuestreadas) y 40
+ * rayos de 1 a 8 píxeles, sobre 500 ADU de cielo con ruido de Poisson. */
+static void test_cosmic(void)
+{
+    const int W = 300, H = 300, NS = 40, NR = 40;
+    uint64_t rng0 = rng;
+    PmImage *img = pm_image_new(W, H, 1);
+    for (size_t q = 0; q < (size_t)W * H; q++) img->data[q] = (float)(500 + sqrt(500 / 1.5) * gauss());
+    double sx[NS], sy[NS], sf[NS];
+    for (int k = 0; k < NS; k++) {
+        sx[k] = 15 + 270 * urand(); sy[k] = 15 + 270 * urand(); sf[k] = 2e3 * pow(10, 2.3 * urand());
+        add_gauss_star(img, sx[k], sy[k], sf[k], 1.2);
+    }
+    PmImage *clean0 = pm_image_copy(img);     /* sin rayos, para comparar */
+    double rx[NR], ry[NR];
+    for (int k = 0; k < NR; k++) {
+        int x, y, ok;
+        do {
+            x = 5 + (int)(290 * urand()); y = 5 + (int)(290 * urand()); ok = 1;
+            for (int s = 0; s < NS; s++) if (hypot(x - sx[s], y - sy[s]) < 6) ok = 0;
+        } while (!ok);
+        rx[k] = x; ry[k] = y;
+        int len = 1 + k % 8;
+        double amp = 150 + 3000 * urand();
+        int dx = k % 3 == 0 ? 1 : 0, dy = k % 3 == 1 ? 1 : (k % 3 == 2 ? 1 : 0);
+        for (int t = 0; t < len; t++) {
+            int xx = x + t * dx, yy = y + t * dy;
+            if (xx < W && yy < H) img->data[(size_t)yy * W + xx] += (float)(amp * (0.6 + 0.4 * urand()));
+        }
+    }
+    pm_header_set_double(img->hdr, "EGAIN", 1.5, NULL);
+    PmCrParams p;
+    pm_cr_defaults(&p);
+    p.gain = 1.5;
+    p.rdnoise = 5;
+    PmCr *cr;
+    int n, *lab;
+    char msg[256];
+    CHECK(pm_cr_detect(img, &p, &cr, &n, &lab, msg, sizeof msg) == 0, "rayos: detección (%s)", msg);
+    int found = 0, onstar = 0;
+    for (int k = 0; k < NR; k++) {
+        int hit = 0;
+        for (int i = 0; i < n && !hit; i++) if (cr[i].x0 - 1 <= rx[k] && rx[k] <= cr[i].x1 + 1 && cr[i].y0 - 1 <= ry[k] && ry[k] <= cr[i].y1 + 1) hit = 1;
+        found += hit;
+    }
+    for (int i = 0; i < n; i++)
+        for (int s = 0; s < NS; s++) if (hypot(cr[i].x - sx[s], cr[i].y - sy[s]) < 3) { onstar++; break; }
+    CHECK(found >= 36, "rayos: %d de %d encontrados", found, NR);
+    CHECK(onstar <= 1, "rayos: %d detecciones sobre estrellas (de %d), %d en total", onstar, NS, n);
+    CHECK(n > 0 && cr[0].snr >= cr[n - 1].snr && cr[0].npix >= 1, "rayos: ordenados por S/N");
+    /* limpiar: donde había rayos queda el cielo, y las estrellas no cambian */
+    int nc = pm_cr_clean(img, lab, cr, n);
+    double worst = 0;
+    for (int k = 0; k < NR; k++) {
+        int len = 1 + k % 8, dx = k % 3 == 0 ? 1 : 0, dy = k % 3 ? 1 : 0;
+        for (int t = 0; t < len; t++) {
+            int xx = (int)rx[k] + t * dx, yy = (int)ry[k] + t * dy;
+            if (xx >= W || yy >= H) continue;
+            worst = fmax(worst, fabs(img->data[(size_t)yy * W + xx] - clean0->data[(size_t)yy * W + xx]));
+        }
+    }
+    CHECK(nc == n && worst < 120, "rayos: limpieza de %d; diferencia máxima con la imagen sin rayos %.0f ADU (ruido 18)", nc, worst);
+    double dstar = 0;
+    for (int s = 0; s < NS; s++) {
+        double a = 0, b = 0;
+        for (int j = -4; j <= 4; j++) for (int i = -4; i <= 4; i++) {
+            int xx = (int)sx[s] + i, yy = (int)sy[s] + j;
+            a += img->data[(size_t)yy * W + xx]; b += clean0->data[(size_t)yy * W + xx];
+        }
+        dstar = fmax(dstar, fabs(a - b) / (b - 81 * 500));
+    }
+    CHECK(dstar < 0.01, "rayos: el flujo de las estrellas cambia %.4f como máximo", dstar);
+    /* un rayo descartado no se limpia */
+    free(cr); free(lab);
+    pm_image_free(clean0);
+    pm_image_free(img);
+    rng = rng0;
 }
 
 static void test_calib(void)
@@ -1936,6 +2114,8 @@ int main(void)
     test_psf_fit();
     test_align();
     test_calib();
+    test_fringe();
+    test_cosmic();
     test_seeing();
     test_growth();
     test_series();

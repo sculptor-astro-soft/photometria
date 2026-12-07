@@ -14,7 +14,7 @@ Soft, que reúne los programas de escritorio. Está escrita en C con GTK2 y Cair
 
 ![Photometria 0.1](docs/captura.png)
 
-## Qué hace (versión 0.11)
+## Qué hace (versión 0.12)
 
 - **Abre FITS** de cualquier BITPIX (8, 16, 32, 64, −32, −64), con BZERO, BSCALE y BLANK. También abre FITS en color
   (NAXIS3 = 3) y **BMP** de 8, 24 y 32 bits, para secuencias planetarias. Un archivo truncado se lee igual: lo que
@@ -52,6 +52,51 @@ Soft, que reúne los programas de escritorio. Está escrita en C con GTK2 y Cair
   `~/.local/share/photometria/logs/AAAA-MM-DD.log`.
 - **Visión nocturna** (N o F12): rojo sobre negro en toda la ventana, incluida la imagen.
 - **Tema clásico Unix**, opcional.
+
+### Rayos cósmicos (desde la 0.12)
+
+**Calibración → Rayos cósmicos** (Ctrl+Mayús+C) busca los rayos cósmicos de la imagen activa, uno por uno. Los rayos
+caen al azar, así que se trabaja **imagen por imagen**.
+
+- **Detección** con L.A.Cosmic (van Dokkum 2001): el laplaciano de la imagen sobremuestreada dividido por el ruido
+  esperado en cada píxel (con la ganancia y el ruido de lectura de la cabecera o de la configuración; sin ellos, con
+  el cielo). Un rayo tiene bordes mucho más abruptos que una estrella, que pasó por la atmósfera y el telescopio; los
+  píxeles que pasan el **umbral** y además son bastante más abruptos que la estructura fina de la imagen (**rechazo
+  de estrellas**) son rayos, junto con sus vecinos algo menos marcados. Se hacen dos pasadas, y cada rayo es un grupo
+  de píxeles conexos. En imágenes en color, cada canal por separado.
+- **Revisión:** cada rayo se marca con un círculo en la imagen (naranja sin revisar, verde confirmado, gris
+  descartado) y queda en una lista ordenada por intensidad. Al elegir uno, la imagen se centra en él y la ventana
+  muestra un zoom de 25×25 píxeles con el contorno del rayo, el píxel máximo y dónde está, el fondo local y su σ,
+  cuánto sobresale (en ADU y en σ), los píxeles que ocupa y su caja, el flujo y la nitidez (laplaciano / estructura
+  fina). **Confirmar** (C o Enter) y **Descartar** (D o Supr) pasan al siguiente; Re Pág y Av Pág recorren la lista.
+- **Quitar los rayos cósmicos** reemplaza los píxeles de todos los no descartados, y uno alrededor, por la mediana de
+  los vecinos que no son rayos. Se puede deshacer, y la cabecera queda con `CRCLEAN` y un `HISTORY`.
+- **El umbral** (deslizador, en σ) y **el rechazo de estrellas** se ajustan para afinar si se escapa alguno o si marca
+  de más, y se **recuerdan** para la próxima vez.
+
+### Corrección de fringing (desde la 0.12)
+
+Las cámaras de iluminación trasera (CCD adelgazados) muestran en R, I y z **franjas de interferencia** curvas sobre el
+cielo: la luz roja se refleja entre las dos caras del silicio y las líneas de emisión del cielo nocturno (OH) dibujan
+el patrón. Es aditivo y su intensidad cambia durante la noche, así que el flat no lo corrige. Photometria lo resta con
+un **patrón de franjas** escalado en cada imagen (Gullixson 1992; Snodgrass y Carry 2013).
+
+- **Pestaña Fringing** en Calibración, junto a Bias, Dark y Flat. Se llena con imágenes de la noche del mismo filtro
+  (**Copiar de Light** usa las mismas de la pestaña Light), mejor con *dithering*.
+- **El patrón** se arma con bias, dark y flat aplicados. A cada imagen se le tapan las estrellas detectadas (un
+  círculo de **Máscara de estrellas** FWHM, más grande para las brillantes), se la pasa a fracción de su cielo y se
+  toma la mediana de cada píxel. Después se quita la variación de gran escala (**Fondo de gran escala**, en px) y lo
+  que quedó sin dato se rellena con los vecinos.
+- **Corrimiento mínimo** (en FWHM): solo entran imágenes cuyas estrellas estén corridas al menos eso respecto de las ya
+  elegidas (por el emparejado de estrellas entre imágenes), así ningún lugar queda tapado por la misma estrella en
+  todas. Con 0 entran todas; si quedan menos de tres, también, y se avisa.
+- **Al calibrar** se resta s·R después del flat. La escala s de cada imagen sale de pares de puntos en máximos y
+  mínimos vecinos del patrón: la mediana de (I_máx − I_mín) / (R_máx − R_mín), sin los pares que caen en una estrella.
+  La cabecera queda con `FRINGCOR` (la escala) y `FRINGERR` (su error), y la escala sigue el brillo del OH durante la
+  noche.
+- **Master Fringe:** el patrón se guarda («Ver masters») y sirve para otras noches con la misma cámara y filtro; al
+  cargarlo, los pares se vuelven a calcular. También se aplica al calibrar al vuelo en la serie y en la fotometría
+  diferencial.
 
 ### Saneamiento de las cabeceras FITS (desde la 0.11)
 
@@ -311,7 +356,8 @@ El diálogo de seeing muestra qué escala se va a usar y de dónde sale.
 
 **Calibración → Calibrar imágenes** (Ctrl+B) abre una ventana con:
 
-- Una pestaña para cada tipo: **Bias, Dark, Flat y Light**. Se llenan con las imágenes abiertas según IMAGETYP o con
+- Una pestaña para cada tipo: **Bias, Dark, Flat, Fringing y Light** (los nombres van siempre en inglés, en todos los
+  idiomas). Se llenan con las imágenes abiertas según IMAGETYP o con
   archivos del disco. Los archivos no se cargan enteros: los masters se combinan por franjas de filas, con 256 MB como
   máximo.
 - **Overscan**, para cámaras sin bias:
@@ -325,7 +371,8 @@ El diálogo de seeing muestra qué escala se va a usar y de dónde sale.
 - **Controles:** antes de calcular se verifica que todas las imágenes tengan el mismo tamaño después del recorte. Hay
   avisos si no coinciden el filtro del flat, el binning o la exposición del dark.
 
-La cuenta es la estándar: **calibrada = (L − B − D·t_L/t_D) / F**. B es el master bias, D el master dark ya sin bias
+La cuenta es la estándar: **calibrada = (L − B − D·t_L/t_D) / F**, menos **s·R** si hay patrón de franjas (ver
+Corrección de fringing). B es el master bias, D el master dark ya sin bias
 (solo corriente oscura, por eso se puede escalar) y F el master flat normalizado a 1. Sin bias ni overscan, el dark
 incluye el bias y se usa **(L − D) / F** con un dark de la misma exposición. La cabecera queda con `OVERSCAN`, `TRIM`,
 `ZEROCOR`, `DARKCOR` y `FLATCOR`, como en IRAF.
@@ -550,6 +597,7 @@ F1 muestra la lista completa. Las teclas de una letra no actúan mientras se esc
 | P | Perfil radial | F8 | Imagen a pantalla completa |
 | Ctrl+L / Ctrl+K | Alinear, combinar | Rueda en la lupa | Zoom de la lupa |
 | Ctrl+B | Calibración | F | Tabla de mediciones |
+| Ctrl+Mayús+C | Rayos cósmicos | C / D (en ella) | Confirmar o descartar el rayo elegido |
 | Ctrl+G | Medir seeing | Ctrl+U | Curva de crecimiento |
 | Ctrl+R | Serie de imágenes | X (en la serie) | Excluir el cuadro mostrado |
 | Ctrl+M | Magnitud límite | Mayús+F1 | Referencias y métodos |
@@ -566,6 +614,14 @@ F1 muestra la lista completa. Las teclas de una letra no actúan mientras se esc
   (`ui/hdrfixui.c`) vienen de Astrographia. El saneamiento usa la precesión y el Sol de Meeus (*Astronomical
   Algorithms*), la masa de aire de Hardie (1962) y de Kasten y Young (1989), y las palabras clave de la norma FITS 4.0,
   de la convención SBFITSEXT (SBIG, MaxIm DL) y de NOAO/IRAF.
+- Rayos cósmicos: L.A.Cosmic de van Dokkum (2001, PASP 113, 1420), escrito desde el artículo; los valores por omisión
+  (umbral 4.5σ, fracción 0.3 para los vecinos, rechazo de estrellas 5) son los de la implementación de referencia
+  y de astroscrappy (McCully et al. 2018).
+- Corrección de fringing: el patrón como mediana de imágenes de la noche (Gullixson 1992, IRAF; la receta de ESO para
+  EFOSC2) y la escala por pares de control de Snodgrass y Carry (2013, *The Messenger* 152, 14). Sobre el fenómeno:
+  Howell (2012, PASP 124, 263).
+- Los métodos y las fuentes de cada parte, con sus referencias, están en [`docs/REFERENCIAS.md`](docs/REFERENCIAS.md)
+  (también en Ayuda → Referencias y métodos, Mayús+F1).
 
 ## Autor
 

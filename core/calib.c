@@ -3,6 +3,7 @@
 #include "calib.h"
 #include "fits.h"
 #include "stats.h"
+#include "seeing.h"
 #include "gettext.h"
 
 #include <math.h>
@@ -63,6 +64,10 @@ void pm_calib_defaults(PmCalibParams *p)
     p->flat_norm_mean = 0;
     p->flat_min = 0.1;
     p->mem_budget = (size_t)256 << 20;
+    p->fringe_apply = 1;
+    p->fringe_shift = 2;
+    p->fringe_mask = 2.5;
+    p->fringe_bg = 0;
 }
 
 void pm_masters_free(PmMasters *m)
@@ -70,6 +75,8 @@ void pm_masters_free(PmMasters *m)
     pm_image_free(m->bias);
     pm_image_free(m->dark);
     pm_image_free(m->flat);
+    pm_image_free(m->fringe);
+    free(m->fringe_pairs);
     memset(m, 0, sizeof *m);
 }
 
@@ -364,13 +371,17 @@ static double combine_px(float *buf, int k, int n, PmCombine m, double kappa)
 
 static const char *kind_name(int kind)
 {
-    return kind == PM_MASTER_BIAS ? "bias" : kind == PM_MASTER_DARK ? "dark" : "flat";
+    return kind == PM_MASTER_BIAS ? "bias" : kind == PM_MASTER_DARK ? "dark" : kind == PM_MASTER_FLAT ? "flat" : "fringing";
 }
+
+static int make_fringe(const PmCalSrc *src, int n, const PmCalibParams *p, PmMasters *m,
+                       PmProgress cb, void *cbd, char *msg, size_t len);
 
 int pm_make_master(int kind, const PmCalSrc *src, int n, const PmCalibParams *p, PmMasters *m,
                    PmProgress cb, void *cbd, char *msg, size_t len)
 {
     if (msg && len) msg[0] = '\0';
+    if (kind == PM_MASTER_FRINGE) return make_fringe(src, n, p, m, cb, cbd, msg, len);
     if (n < 1) { add_msg(msg, len, _("no hay imágenes de %s"), kind_name(kind)); return -1; }
     Frame *F = calloc((size_t)n, sizeof *F);
     if (!F) return -1;
@@ -569,6 +580,436 @@ int pm_make_master(int kind, const PmCalSrc *src, int n, const PmCalibParams *p,
     return err ? -1 : 0;
 }
 
+/* ---------- patrón de franjas (fringing) ---------- */
+
+/* Escala del dark para una exposición, como en pm_calibrate (0: no se resta). */
+static double dark_factor(const PmMasters *m, const PmCalibParams *p, double exptime)
+{
+    if (!m->dark) return 0;
+    if (m->dark_thermal && p->scale_dark && m->dark_exp > 0 && exptime > 0) return exptime / m->dark_exp;
+    return 1;
+}
+
+/* Bias, dark y flat sobre ny filas desde y0 (en el marco recortado). */
+static void apply_bdf(float *d, int c, int y0, int ny, int tw, const PmMasters *m, const PmCalibParams *p, double dk)
+{
+    const float *B = m->bias ? pm_plane(m->bias, c) : NULL;
+    const float *D = m->dark ? pm_plane(m->dark, c) : NULL;
+    const float *L = m->flat ? pm_plane(m->flat, c) : NULL;
+    for (size_t q = 0; q < (size_t)ny * tw; q++) {
+        size_t o = (size_t)y0 * tw + q;
+        double v = d[q];
+        if (B) v -= B[o];
+        if (D) v -= dk * D[o];
+        if (L) v = L[o] >= p->flat_min ? v / L[o] : NAN;
+        d[q] = (float)v;
+    }
+}
+
+typedef struct { PmStar *st; int n; double sky, sig, fwhm, dk; } FrInfo;
+
+static int cmp_peak(const void *a, const void *b)
+{
+    double x = ((const PmStar *)a)->peak, y = ((const PmStar *)b)->peak;
+    return (x < y) - (x > y);
+}
+
+/* Fondo de gran escala de un plano: mediana de celdas de lado g, interpolada
+ * bilinealmente, que se resta. */
+static void remove_large_scale(float *d, int w, int h, int g)
+{
+    int nx = (w + g - 1) / g, ny = (h + g - 1) / g;
+    double *cell = malloc(sizeof(double) * (size_t)nx * ny);
+    float *buf = malloc(sizeof(float) * (size_t)g * g);
+    if (!cell || !buf) { free(cell); free(buf); return; }
+    for (int j = 0; j < ny; j++)
+        for (int i = 0; i < nx; i++) {
+            size_t k = 0;
+            for (int y = j * g; y < (j + 1) * g && y < h; y++)
+                for (int x = i * g; x < (i + 1) * g && x < w; x++) {
+                    float v = d[(size_t)y * w + x];
+                    if (!isnan(v)) buf[k++] = v;
+                }
+            cell[(size_t)j * nx + i] = k > 8 ? pm_median_inplace(buf, k) : NAN;
+        }
+    /* celdas vacías: el promedio de las vecinas válidas (varias pasadas) */
+    for (int it = 0; it < nx + ny; it++) {
+        int left = 0;
+        for (int j = 0; j < ny; j++)
+            for (int i = 0; i < nx; i++) {
+                if (!isnan(cell[(size_t)j * nx + i])) continue;
+                double s = 0; int k = 0;
+                for (int dj = -1; dj <= 1; dj++)
+                    for (int di = -1; di <= 1; di++) {
+                        int a = i + di, b = j + dj;
+                        if (a < 0 || b < 0 || a >= nx || b >= ny) continue;
+                        double v = cell[(size_t)b * nx + a];
+                        if (!isnan(v)) { s += v; k++; }
+                    }
+                if (k) cell[(size_t)j * nx + i] = s / k; else left++;
+            }
+        if (!left) break;
+    }
+    for (int y = 0; y < h; y++) {
+        double fy = (y + 0.5) / g - 0.5;
+        int j0 = (int)floor(fy);
+        double ty = fy - j0;
+        int ja = j0 < 0 ? 0 : j0 >= ny ? ny - 1 : j0, jb = j0 + 1 < 0 ? 0 : j0 + 1 >= ny ? ny - 1 : j0 + 1;
+        for (int x = 0; x < w; x++) {
+            double fx = (x + 0.5) / g - 0.5;
+            int i0 = (int)floor(fx);
+            double tx = fx - i0;
+            int ia = i0 < 0 ? 0 : i0 >= nx ? nx - 1 : i0, ib = i0 + 1 < 0 ? 0 : i0 + 1 >= nx ? nx - 1 : i0 + 1;
+            double v = (1 - ty) * ((1 - tx) * cell[(size_t)ja * nx + ia] + tx * cell[(size_t)ja * nx + ib]) +
+                       ty * ((1 - tx) * cell[(size_t)jb * nx + ia] + tx * cell[(size_t)jb * nx + ib]);
+            if (isfinite(v)) d[(size_t)y * w + x] -= (float)v;
+        }
+    }
+    free(cell);
+    free(buf);
+}
+
+/* Agujeros (NaN): el promedio de los vecinos válidos, de afuera hacia adentro. */
+static long fill_holes(float *d, int w, int h)
+{
+    long holes = 0;
+    for (size_t q = 0; q < (size_t)w * h; q++) if (isnan(d[q])) holes++;
+    float *t = malloc(sizeof(float) * (size_t)w * h);
+    if (!t) return holes;
+    for (int it = 0; it < 200; it++) {
+        long left = 0;
+        memcpy(t, d, sizeof(float) * (size_t)w * h);
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++) {
+                if (!isnan(t[(size_t)y * w + x])) continue;
+                double s = 0; int k = 0;
+                for (int dy = -1; dy <= 1; dy++)
+                    for (int dx = -1; dx <= 1; dx++) {
+                        int a = x + dx, b = y + dy;
+                        if (a < 0 || b < 0 || a >= w || b >= h) continue;
+                        float v = t[(size_t)b * w + a];
+                        if (!isnan(v)) { s += v; k++; }
+                    }
+                if (k >= 2) d[(size_t)y * w + x] = (float)(s / k); else left++;
+            }
+        if (!left) break;
+    }
+    for (size_t q = 0; q < (size_t)w * h; q++) if (isnan(d[q])) d[q] = 0;
+    free(t);
+    return holes;
+}
+
+/* Promedio de 3×3 alrededor de (x, y), sin NaN. */
+static double box3(const float *d, int w, int h, int x, int y)
+{
+    double s = 0; int k = 0;
+    for (int j = -1; j <= 1; j++)
+        for (int i = -1; i <= 1; i++) {
+            int a = x + i, b = y + j;
+            if (a < 0 || b < 0 || a >= w || b >= h) continue;
+            float v = d[(size_t)b * w + a];
+            if (!isnan(v)) { s += v; k++; }
+        }
+    return k ? s / k : NAN;
+}
+
+/* Pares de control (Snodgrass y Carry 2013): en cada celda, el máximo y el
+ * mínimo del patrón suavizado; quedan los pares con más contraste. */
+void pm_fringe_prepare(PmMasters *m)
+{
+    free(m->fringe_pairs);
+    m->fringe_pairs = NULL;
+    m->nfringe_pairs = 0;
+    if (!m->fringe) return;
+    const PmImage *F = m->fringe;
+    int w = F->w, h = F->h, c = F->nchan == 3 ? 1 : 0;
+    const float *d = pm_plane(F, c);
+    int g = (w < h ? w : h) / 20;
+    if (g < 12) g = 12;
+    int nx = w / g, ny = h / g;
+    if (nx < 1 || ny < 1) return;
+    int *pr = malloc(sizeof(int) * 4 * (size_t)nx * ny);
+    double *amp = malloc(sizeof(double) * (size_t)nx * ny);
+    if (!pr || !amp) { free(pr); free(amp); return; }
+    int np = 0;
+    for (int j = 0; j < ny; j++)
+        for (int i = 0; i < nx; i++) {
+            double vmax = -1e30, vmin = 1e30;
+            int ax = 0, ay = 0, bx = 0, by = 0;
+            for (int y = j * g + 2; y < (j + 1) * g - 2; y += 2)
+                for (int x = i * g + 2; x < (i + 1) * g - 2; x += 2) {
+                    double v = box3(d, w, h, x, y);
+                    if (isnan(v)) continue;
+                    if (v > vmax) { vmax = v; ax = x; ay = y; }
+                    if (v < vmin) { vmin = v; bx = x; by = y; }
+                }
+            if (vmax > vmin) {
+                pr[4 * np] = ax; pr[4 * np + 1] = ay; pr[4 * np + 2] = bx; pr[4 * np + 3] = by;
+                amp[np++] = vmax - vmin;
+            }
+        }
+    /* los de contraste menor que la mitad de la mediana no ayudan */
+    float *tmp = malloc(sizeof(float) * (size_t)(np ? np : 1));
+    for (int q = 0; q < np; q++) tmp[q] = (float)amp[q];
+    double med = np ? pm_median_inplace(tmp, (size_t)np) : 0;
+    free(tmp);
+    int k = 0;
+    for (int q = 0; q < np; q++)
+        if (amp[q] >= 0.5 * med) { memmove(&pr[4 * k], &pr[4 * q], 4 * sizeof(int)); k++; }
+    free(amp);
+    m->fringe_pairs = pr;
+    m->nfringe_pairs = k;
+}
+
+double pm_fringe_scale(const PmImage *img, int c, const PmMasters *m, double *err, int *npairs)
+{
+    if (err) *err = NAN;
+    if (npairs) *npairs = 0;
+    if (!m->fringe || !m->nfringe_pairs || img->w != m->fringe->w || img->h != m->fringe->h) return NAN;
+    PmStats st;
+    if (pm_stats_image(img, c, &st)) return NAN;
+    double lim = st.bg + 5 * (st.bg_sigma > 0 ? st.bg_sigma : 1);
+    const float *d = pm_plane(img, c), *R = pm_plane(m->fringe, m->fringe->nchan == 3 ? c : 0);
+    int w = img->w, h = img->h, n = m->nfringe_pairs, k = 0;
+    float *r = malloc(sizeof(float) * (size_t)n);
+    if (!r) return NAN;
+    for (int q = 0; q < n; q++) {
+        const int *p = &m->fringe_pairs[4 * q];
+        double ia = box3(d, w, h, p[0], p[1]), ib = box3(d, w, h, p[2], p[3]);
+        if (!(ia < lim) || !(ib < lim)) continue;       /* una estrella encima, o sin dato */
+        double ra = box3(R, w, h, p[0], p[1]), rb = box3(R, w, h, p[2], p[3]);
+        if (!(ra - rb > 0)) continue;
+        r[k++] = (float)((ia - ib) / (ra - rb));
+    }
+    double s = NAN;
+    if (k >= 5) {
+        s = pm_median_inplace(r, (size_t)k);
+        for (int q = 0; q < k; q++) r[q] = (float)fabs(r[q] - s);
+        double mad = pm_median_inplace(r, (size_t)k);
+        if (err) *err = 1.4826 * mad * 1.2533 / sqrt(k);
+    }
+    if (npairs) *npairs = k;
+    free(r);
+    return s;
+}
+
+static int make_fringe(const PmCalSrc *src, int n, const PmCalibParams *p, PmMasters *m,
+                       PmProgress cb, void *cbd, char *msg, size_t len)
+{
+    if (n < 3) { add_msg(msg, len, _("hacen falta al menos 3 imágenes de la noche para el patrón de franjas (mejor 10 o más)")); return -1; }
+    Frame *F = calloc((size_t)n, sizeof *F);
+    FrInfo *I = calloc((size_t)n, sizeof *I);
+    if (!F || !I) { free(F); free(I); return -1; }
+    int err = 0, nopen = 0;
+    for (int i = 0; i < n && !err; i++) {
+        if (frame_open(&F[i], &src[i], msg, len)) { err = 1; break; }
+        nopen++;
+        if (frame_prepare(&F[i], p, msg, len)) err = 1;
+        else if (i > 0 && (F[i].tw != F[0].tw || F[i].th != F[0].th || F[i].nchan != F[0].nchan)) {
+            add_msg(msg, len, _("%s mide %d×%d y %s mide %d×%d: todas tienen que tener el mismo tamaño"),
+                    F[i].name, F[i].tw, F[i].th, F[0].name, F[0].tw, F[0].th);
+            err = 1;
+        }
+    }
+    int tw = F[0].tw, th = F[0].th, nc = F[0].nchan, cg = nc == 3 ? 1 : 0;
+    const PmImage *ms[3] = { m->bias, m->dark, m->flat };
+    static const char *const mn[3] = { "bias", "dark", "flat" };
+    for (int k = 0; k < 3 && !err; k++)
+        if (ms[k] && (ms[k]->w != tw || ms[k]->h != th || ms[k]->nchan != nc)) {
+            add_msg(msg, len, _("el master %s mide %d×%d y las imágenes %d×%d"), mn[k], ms[k]->w, ms[k]->h, tw, th);
+            err = 1;
+        }
+    if (!err && !m->flat) add_msg(msg, len, _("atención: sin flat, el patrón de franjas incluye las variaciones del flat"));
+    for (int i = 1; i < n && !err; i++)
+        if (strcmp(F[i].filter, F[0].filter)) { add_msg(msg, len, _("atención: hay imágenes de filtros distintos (%s y %s); las franjas dependen del filtro"), F[0].filter, F[i].filter); break; }
+
+    /* 1. Cada imagen: cielo, FWHM y estrellas (con bias, dark y flat). */
+    PmImage *tmp = err ? NULL : pm_image_new(tw, th, 1);
+    if (!err && !tmp) { add_msg(msg, len, _("sin memoria")); err = 1; }
+    for (int i = 0; i < n && !err; i++) {
+        float *d = pm_plane(tmp, 0);
+        if (frame_rows(&F[i], cg, 0, th, d)) { add_msg(msg, len, _("%s: error de lectura"), F[i].name); err = 1; break; }
+        I[i].dk = dark_factor(m, p, F[i].exptime);
+        apply_bdf(d, cg, 0, th, tw, m, p, I[i].dk);
+        PmStats st;
+        pm_stats_image(tmp, 0, &st);
+        I[i].sky = st.bg;
+        I[i].sig = st.bg_sigma > 0 ? st.bg_sigma : 1;
+        PmSeeingParams sp;
+        pm_seeing_defaults(&sp);
+        sp.min_snr = 30;
+        sp.max_stars = 15;
+        sp.saturation = 1e30;
+        PmSeeingResult sr;
+        char m2[200];
+        I[i].fwhm = NAN;
+        if (pm_seeing_measure(tmp, 0, &sp, &sr, m2, sizeof m2) == 0) I[i].fwhm = isfinite(sr.fwhm_stack) ? sr.fwhm_stack : sr.fwhm_median;
+        pm_seeing_free(&sr);
+        if (!(I[i].fwhm > 0.5 && I[i].fwhm < 50)) I[i].fwhm = 3;
+        I[i].st = malloc(sizeof(PmStar) * 3000);
+        I[i].n = I[i].st ? pm_detect_stars(tmp, 0, 5, I[i].st, 3000) : 0;
+        if (!(I[i].sky > 0)) { add_msg(msg, len, _("%s: el cielo es %g después de calibrar; las franjas se miden como fracción del cielo"), F[i].name, I[i].sky); err = 1; }
+        if (cb && cb(0.4 * (i + 1) / n, F[i].name, cbd)) { add_msg(msg, len, "cancelado"); err = 1; }
+    }
+    pm_image_free(tmp);
+
+    /* 2. Qué imágenes: las corridas al menos fringe_shift FWHM de las elegidas. */
+    char *use = calloc((size_t)n, 1);
+    double *sx = calloc((size_t)n, sizeof(double)), *sy = calloc((size_t)n, sizeof(double));
+    int nuse = 0;
+    if (!err) {
+        for (int i = 0; i < n; i++) qsort(I[i].st, (size_t)I[i].n, sizeof(PmStar), cmp_peak);
+        /* corrimiento de cada imagen respecto de la primera */
+        for (int i = 1; i < n; i++) {
+            PmXform t;
+            int nm = 0;
+            double rms;
+            int a = I[0].n < 60 ? I[0].n : 60, b = I[i].n < 60 ? I[i].n : 60;
+            if (a >= 4 && b >= 4 && pm_match_stars(I[0].st, a, I[i].st, b, &t, &nm, &rms) == 0) {
+                /* t lleva de la imagen i a la primera: el corrimiento es el del centro */
+                double cx = tw / 2.0, cy = th / 2.0, X, Y;
+                pm_xform_apply(&t, cx, cy, &X, &Y);
+                sx[i] = cx - X; sy[i] = cy - Y;
+            } else { sx[i] = NAN; sy[i] = NAN; }
+        }
+        for (int i = 0; i < n; i++) {
+            int ok = 1;
+            if (p->fringe_shift > 0 && isfinite(sx[i]))
+                for (int j = 0; j < i && ok; j++) {
+                    if (!use[j] || !isfinite(sx[j])) continue;
+                    double f = 0.5 * (I[i].fwhm + I[j].fwhm);
+                    if (hypot(sx[i] - sx[j], sy[i] - sy[j]) < p->fringe_shift * f) ok = 0;
+                }
+            use[i] = (char)ok;
+            nuse += ok;
+        }
+        if (nuse < 3) {
+            add_msg(msg, len, _("solo %d imágenes están corridas %.1f FWHM entre sí: se usan las %d; las estrellas que caen siempre en el mismo lugar quedan como agujeros rellenados"),
+                    nuse, p->fringe_shift, n);
+            for (int i = 0; i < n; i++) use[i] = 1;
+            nuse = n;
+        } else if (nuse < n)
+            add_msg(msg, len, _("se usan %d de %d imágenes: las demás están a menos de %.1f FWHM de otra ya elegida"), nuse, n, p->fringe_shift);
+    }
+
+    /* 3. Mediana de (I − cielo)/cielo con las estrellas enmascaradas, por franjas de filas. */
+    PmImage *out = err ? NULL : pm_image_new(tw, th, nc);
+    if (!err && !out) { add_msg(msg, len, _("sin memoria")); err = 1; }
+    int strip = 1;
+    if (!err) {
+        size_t per_row = (size_t)nuse * tw * sizeof(float);
+        strip = (int)(p->mem_budget / (per_row ? per_row : 1));
+        if (strip < 1) strip = 1;
+        if (strip > th) strip = th;
+    }
+    float **buf = calloc((size_t)n, sizeof(float *));
+    float *pix = malloc(sizeof(float) * (size_t)n);
+    for (int i = 0; !err && i < n; i++)
+        if (use[i] && !(buf[i] = malloc(sizeof(float) * (size_t)strip * tw))) { add_msg(msg, len, _("sin memoria para las franjas")); err = 1; }
+    int minvalid = nuse >= 6 ? 3 : 2;
+    for (int c = 0; c < nc && !err; c++) {
+        float *o = pm_plane(out, c);
+        for (int y0 = 0; y0 < th && !err; y0 += strip) {
+            int ny = y0 + strip > th ? th - y0 : strip;
+            for (int i = 0; i < n && !err; i++) {
+                if (!use[i]) continue;
+                if (frame_rows(&F[i], c, y0, ny, buf[i])) { add_msg(msg, len, _("%s: error de lectura"), F[i].name); err = 1; break; }
+                apply_bdf(buf[i], c, y0, ny, tw, m, p, I[i].dk);
+                /* máscara: un círculo por estrella, más grande para las brillantes */
+                for (int s = 0; s < I[i].n; s++) {
+                    double pk = I[i].st[s].peak / I[i].sig;
+                    double r = p->fringe_mask * I[i].fwhm * (1 + 0.5 * log10(pk > 10 ? pk / 10 : 1));
+                    double x = I[i].st[s].x, y = I[i].st[s].y;
+                    if (y + r < y0 || y - r > y0 + ny) continue;
+                    int ya = (int)floor(y - r), yb = (int)ceil(y + r), xa = (int)floor(x - r), xb = (int)ceil(x + r);
+                    for (int yy = ya; yy <= yb; yy++) {
+                        if (yy < y0 || yy >= y0 + ny) continue;
+                        for (int xx = xa; xx <= xb; xx++) {
+                            if (xx < 0 || xx >= tw) continue;
+                            if (hypot(xx + 0.5 - x, yy + 0.5 - y) <= r) buf[i][(size_t)(yy - y0) * tw + xx] = NAN;
+                        }
+                    }
+                }
+                double sky = I[i].sky;   /* (del canal de detección: en color, las franjas se ven en fracción de ese cielo) */
+                for (size_t q = 0; q < (size_t)ny * tw; q++) {
+                    float v = buf[i][q];
+                    /* lo muy brillante que no se detectó (bordes de estrellas saturadas, trazas) */
+                    if (v > sky + 8 * I[i].sig) v = NAN;
+                    buf[i][q] = isnan(v) ? NAN : (float)((v - sky) / sky);
+                }
+            }
+            for (size_t q = 0; !err && q < (size_t)ny * tw; q++) {
+                int k = 0;
+                for (int i = 0; i < n; i++) if (use[i]) { float v = buf[i][q]; if (!isnan(v)) pix[k++] = v; }
+                o[(size_t)y0 * tw + q] = k >= minvalid ? (float)pm_median_inplace(pix, (size_t)k) : NAN;
+            }
+            double frac = 0.4 + 0.5 * ((double)c * th + y0 + ny) / ((double)nc * th);
+            if (cb && cb(frac, "fringing", cbd)) { add_msg(msg, len, "cancelado"); err = 1; }
+        }
+    }
+
+    /* 4. Agujeros, fondo de gran escala y media cero. */
+    if (!err) {
+        int g = p->fringe_bg > 0 ? p->fringe_bg : (tw < th ? tw : th) / 4;
+        if (g < 64) g = 64;
+        long holes = 0;
+        for (int c = 0; c < nc; c++) {
+            float *o = pm_plane(out, c);
+            remove_large_scale(o, tw, th, g);
+            holes += fill_holes(o, tw, th);
+            double s = 0;
+            for (size_t q = 0; q < (size_t)tw * th; q++) s += o[q];
+            s /= (double)tw * th;
+            for (size_t q = 0; q < (size_t)tw * th; q++) o[q] -= (float)s;
+        }
+        if (holes > 0.02 * (double)tw * th * nc)
+            add_msg(msg, len, _("%.1f %% del patrón quedó sin dato (estrellas en el mismo lugar en todas) y se rellenó con los vecinos"),
+                    100.0 * holes / ((double)tw * th * nc));
+        PmStats st;
+        pm_stats_image(out, cg, &st);
+        double lo = pm_percentile(out, cg, 5), hi = pm_percentile(out, cg, 95);
+        add_msg(msg, len, _("amplitud de las franjas (5 %%–95 %%): %.2f %% del cielo; fondo quitado en celdas de %d px"), 100 * (hi - lo), g);
+    }
+
+    if (!err) {
+        pm_header_free(out->hdr);
+        out->hdr = pm_header_copy(F[0].hdr);
+        pm_header_set_str(out->hdr, "IMAGETYP", "Master Fringe", "patron de franjas (fraccion del cielo)");
+        pm_header_set_int(out->hdr, "NCOMBINE", nuse, "imagenes combinadas");
+        pm_header_set_double(out->hdr, "FRSHIFT", p->fringe_shift, "corrimiento minimo entre imagenes (FWHM)");
+        pm_header_set_double(out->hdr, "FRMASK", p->fringe_mask, "radio de la mascara de estrellas (FWHM)");
+        for (const char *const *k = (const char *const[]){ "BIASSEC", "TRIMSEC", "DATASEC", "EXPTIME", "EXPOSURE", NULL }; *k; k++) {
+            int j = pm_header_find(out->hdr, *k);
+            if (j >= 0) pm_header_delete(out->hdr, j);
+        }
+        char h[200];
+        snprintf(h, sizeof h, "Photometria: patron de franjas de %d de %d imagenes, mediana de (I-cielo)/cielo", nuse, n);
+        pm_header_add_history(out->hdr, h);
+        pm_header_add_history(out->hdr, "  estrellas enmascaradas; sin el fondo de gran escala; media 0");
+        for (int i = 0; i < n && i < 60; i++) {
+            if (!use[i]) continue;
+            snprintf(h, sizeof h, "  %s (cielo %.1f, FWHM %.2f)", F[i].name, I[i].sky, I[i].fwhm);
+            pm_header_add_history(out->hdr, h);
+        }
+        out->src_bitpix = -32;
+        out->modified = 1;
+        pm_image_free(m->fringe);
+        m->fringe = out;
+        snprintf(m->fringe_filter, sizeof m->fringe_filter, "%s", F[0].filter);
+        m->fringe_used = nuse;
+        m->fringe_total = n;
+        pm_fringe_prepare(m);
+        out = NULL;
+        if (m->nfringe_pairs < 10) add_msg(msg, len, _("atención: el patrón tiene pocos pares de control (%d); ¿hay franjas en estas imágenes?"), m->nfringe_pairs);
+    }
+    pm_image_free(out);
+    for (int i = 0; i < n; i++) { free(buf ? buf[i] : NULL); free(I[i].st); }
+    free(buf); free(pix); free(use); free(sx); free(sy); free(I);
+    for (int i = 0; i < nopen; i++) frame_close(&F[i]);
+    free(F);
+    return err ? -1 : 0;
+}
+
 /* ---------- calibrar una imagen ---------- */
 
 int pm_calibrate(const PmImage *raw, const PmCalibParams *p, const PmMasters *m,
@@ -576,7 +1017,8 @@ int pm_calibrate(const PmImage *raw, const PmCalibParams *p, const PmMasters *m,
 {
     *out = NULL;
     if (msg && len) msg[0] = '\0';
-    if (!m->bias && !m->dark && !m->flat && p->os_mode == PM_OS_OFF) {
+    int fringe = m->fringe && p->fringe_apply;
+    if (!m->bias && !m->dark && !m->flat && !fringe && p->os_mode == PM_OS_OFF) {
         add_msg(msg, len, _("no hay nada para aplicar: armá al menos un master o activá el overscan"));
         return -1;
     }
@@ -644,6 +1086,39 @@ int pm_calibrate(const PmImage *raw, const PmCalibParams *p, const PmMasters *m,
     }
     if (nbad) add_msg(msg, len, _("%ld píxeles con flat menor que %.2f quedaron sin dato (NaN)"), nbad, p->flat_min);
 
+    /* Franjas: s·R, con s medida en esta imagen. */
+    double fscale[PM_MAX_CHAN] = { 0 }, ferr = NAN;
+    int fdone = 0, fnp = 0;
+    if (fringe) {
+        if (m->fringe->w != tw || m->fringe->h != th) {
+            add_msg(msg, len, _("atención: el patrón de franjas mide %d×%d y la imagen %d×%d: no se restó"), m->fringe->w, m->fringe->h, tw, th);
+        } else {
+            if (m->fringe_filter[0] && F.filter[0] && strcmp(m->fringe_filter, F.filter))
+                add_msg(msg, len, _("atención: la imagen es del filtro %s y el patrón de franjas del filtro %s"), F.filter, m->fringe_filter);
+            PmMasters mm = *m;
+            int own = 0;
+            if (!mm.nfringe_pairs) { mm.fringe_pairs = NULL; pm_fringe_prepare(&mm); own = 1; }
+            for (int c = 0; c < nc; c++) {
+                double e;
+                int np;
+                double sc = pm_fringe_scale(o, c, &mm, &e, &np);
+                if (!isfinite(sc)) continue;
+                fscale[c] = sc;
+                if (c == (nc == 3 ? 1 : 0)) { ferr = e; fnp = np; }
+                float *d = pm_plane(o, c);
+                const float *R = pm_plane(m->fringe, m->fringe->nchan == 3 ? c : 0);
+                for (size_t q = 0; q < (size_t)tw * th; q++) d[q] -= (float)(sc * R[q]);
+                fdone = 1;
+            }
+            if (own) free(mm.fringe_pairs);
+            if (!fdone) add_msg(msg, len, _("atención: no se pudo medir la escala de las franjas (pocos pares de control libres de estrellas): no se restó"));
+            else {
+                int cg = nc == 3 ? 1 : 0;
+                add_msg(msg, len, _("franjas: escala %.4g ± %.2g (%d pares)"), fscale[cg], ferr, fnp);
+            }
+        }
+    }
+
     pm_header_free(o->hdr);
     o->hdr = pm_header_copy(raw->hdr);
     char h[200], sec[64];
@@ -668,10 +1143,16 @@ int pm_calibrate(const PmImage *raw, const PmCalibParams *p, const PmMasters *m,
         pm_header_set_str(o->hdr, "DARKCOR", h, "dark restado (escala t/t_dark)");
     }
     if (m->flat) pm_header_set_str(o->hdr, "FLATCOR", "dividido por el master flat", NULL);
-    snprintf(h, sizeof h, "Photometria: calibrada%s%s%s%s", p->os_mode ? " overscan" : "", m->bias ? " bias" : "",
-             m->dark ? " dark" : "", m->flat ? " flat" : "");
+    if (fdone) {
+        int cg = nc == 3 ? 1 : 0;
+        pm_header_set_double(o->hdr, "FRINGCOR", fscale[cg], "escala del patron de franjas restado");
+        pm_header_set_double(o->hdr, "FRINGERR", ferr, "error de la escala");
+    }
+    snprintf(h, sizeof h, "Photometria: calibrada%s%s%s%s%s", p->os_mode ? " overscan" : "", m->bias ? " bias" : "",
+             m->dark ? " dark" : "", m->flat ? " flat" : "", fdone ? " fringing" : "");
     pm_header_add_history(o->hdr, h);
     pm_header_add_history(o->hdr, "  (L - B - D*t/t_dark) / F, F normalizado a 1");
+    if (fdone) pm_header_add_history(o->hdr, "  - s*R: patron de franjas R escalado (pares de control, Snodgrass y Carry 2013)");
     o->src_bitpix = -32;
     o->modified = 1;
     frame_close(&F);
