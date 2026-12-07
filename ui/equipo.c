@@ -139,7 +139,8 @@ static void cam_text(void)
     PmCamResult *r = &E.cam;
     GString *g = g_string_new(NULL);
     g_string_append_printf(g, _("Recuadro medido: %s px (del centro)\n\n"), r->region);
-    g_string_append_printf(g, _("Nivel de bias        %10.1f ADU\n"), r->bias_level);
+    if (r->bias_level == 0 && r->read_var == 0) g_string_append(g, _("Sin bias: se supone nivel 0 y ruido de lectura 0. La ganancia vale si los flats\nestán bien expuestos; el ruido de lectura no se mide.\n"));
+    else g_string_append_printf(g, _("Nivel de bias        %10.1f ADU\n"), r->bias_level);
     if (isfinite(r->gain)) g_string_append_printf(g, _("Ganancia             %10.3f ± %.3f e⁻/ADU\n"), r->gain, isfinite(r->gain_err) ? r->gain_err : 0);
     g_string_append_printf(g, _("Ruido de lectura     %10.2f ADU"), r->read_noise_adu);
     if (isfinite(r->read_noise_e)) g_string_append_printf(g, "  = %.2f e⁻", r->read_noise_e);
@@ -411,16 +412,19 @@ static void on_vignette(GtkButton *b, gpointer d)
     PmVignette *v = &E.vg;
     GString *g = g_string_new(NULL);
     static const char *const cn[4] = { N_("abajo a la izquierda"), N_("abajo a la derecha"), N_("arriba a la izquierda"), N_("arriba a la derecha") };
-    g_string_append(g, _("Luz que llega, respecto del centro óptico:\n"));
+    g_string_append(g, v->center_ok ? _("Luz que llega, respecto del centro óptico:\n") : _("Luz que llega, respecto del centro de la imagen:\n"));
     for (int q = 0; q < 4; q++)
-        g_string_append_printf(g, _("  esquina %-22s %5.1f %%  (%.2f mag)\n"), _(cn[q]), 100 * v->corner[q], -2.5 * log10(fmax(v->corner[q], 1e-6)));
+        g_string_append_printf(g, _("  esquina %-22s %5.1f %%  (%.2f mag)\n"), _(cn[q]), 100 * v->corner[q], fabs(log10(fmax(v->corner[q], 1e-6))) < 0.002 ? 0.0 : -2.5 * log10(fmax(v->corner[q], 1e-6)));
     g_string_append_printf(g, _("  borde, lo más oscuro     %5.1f %%\n  promedio del campo       %5.1f %%\n"), 100 * v->edge_min, 100 * v->mean);
     if (isfinite(v->r90)) g_string_append_printf(g, _("Baja al 90 %% a %.0f px del centro óptico"), v->r90);
     else g_string_append_printf(g, _("No baja del 90 %% en ningún lado"));
     if (isfinite(v->r80)) g_string_append_printf(g, _(" y al 80 %% a %.0f px"), v->r80);
-    g_string_append_printf(g, _(".\nCentro óptico: (%.0f, %.0f), corrido %.0f px del centro de la imagen.\n"), v->cx + 0.5, v->cy + 0.5,
-                           hypot(v->cx - E.vw / 2.0, v->cy - E.vh / 2.0));
-    if (hypot(v->cx - E.vw / 2.0, v->cy - E.vh / 2.0) > 0.08 * hypot(E.vw, E.vh))
+    if (v->center_ok)
+        g_string_append_printf(g, _(".\nCentro óptico: (%.0f, %.0f), corrido %.0f px del centro de la imagen.\n"), v->cx + 0.5, v->cy + 0.5,
+                               hypot(v->cx - E.vw / 2.0, v->cy - E.vh / 2.0));
+    else g_string_append(g, _(".\nLa luz no cae hacia los bordes: no hay un centro óptico que ubicar (se compara con el centro de la imagen).\n"));
+    if (v->max > 1.03) g_string_append_printf(g, _("Hay zonas más iluminadas que el centro (hasta %.1f %%): luz parásita, reflejos o un flat desparejo.\n"), 100 * v->max);
+    if (v->center_ok && hypot(v->cx - E.vw / 2.0, v->cy - E.vh / 2.0) > 0.08 * hypot(E.vw, E.vh))
         g_string_append(g, _("→ El centro de la luz está corrido: la cámara o el portaocular no están centrados en el eje.\n"));
     gtk_label_set_text(GTK_LABEL(E.v_txt), g->str);
     g_string_free(g, TRUE);
@@ -439,7 +443,7 @@ static gboolean on_vig_expose(GtkWidget *wd, GdkEventExpose *ev, gpointer d)
         PmVignette *v = &E.vg;
         double ox, oy, z;
         fit_rect(W, H, E.vw, E.vh, &ox, &oy, &z);
-        double lo = 1;
+        double lo = 1, hi = fmax(v->max, 1);
         for (int i = 0; i < v->gw * v->gh; i++) if (!isnan(v->map[i])) lo = fmin(lo, v->map[i]);
         cairo_surface_t *s = cairo_image_surface_create(CAIRO_FORMAT_RGB24, v->gw, v->gh);
         unsigned char *dd = cairo_image_surface_get_data(s);
@@ -449,7 +453,7 @@ static gboolean on_vig_expose(GtkWidget *wd, GdkEventExpose *ev, gpointer d)
             for (int i = 0; i < v->gw; i++) {
                 unsigned char c[3] = { 200, 200, 200 };
                 float q = v->map[(size_t)j * v->gw + i];
-                if (!isnan(q)) pm_cmap_color(PM_CMAP_VIRIDIS, (q - lo) / fmax(1e-6, 1 - lo), c);
+                if (!isnan(q)) pm_cmap_color(PM_CMAP_VIRIDIS, (q - lo) / fmax(1e-6, hi - lo), c);
                 row[i] = (uint32_t)c[0] << 16 | (uint32_t)c[1] << 8 | c[2];
             }
         }
@@ -471,13 +475,15 @@ static gboolean on_vig_expose(GtkWidget *wd, GdkEventExpose *ev, gpointer d)
             cairo_line_to(cr, ox + p[2] * kx, oy + z * E.vh - p[3] * ky);
         }
         cairo_stroke(cr);
-        /* centro óptico (cruz) y centro de la imagen (círculo) */
+        /* centro óptico (cruz, si se pudo ubicar) y centro de la imagen (círculo) */
         double cx = ox + v->cx * z, cy = oy + (E.vh - v->cy) * z;
         cairo_set_source_rgb(cr, 1, 0.2, 0.2);
         cairo_set_line_width(cr, 2);
-        cairo_move_to(cr, cx - 8, cy); cairo_line_to(cr, cx + 8, cy);
-        cairo_move_to(cr, cx, cy - 8); cairo_line_to(cr, cx, cy + 8);
-        cairo_stroke(cr);
+        if (v->center_ok) {
+            cairo_move_to(cr, cx - 8, cy); cairo_line_to(cr, cx + 8, cy);
+            cairo_move_to(cr, cx, cy - 8); cairo_line_to(cr, cx, cy + 8);
+            cairo_stroke(cr);
+        }
         cairo_set_source_rgb(cr, 1, 1, 1);
         cairo_arc(cr, ox + z * E.vw / 2, oy + z * E.vh / 2, 5, 0, 2 * M_PI);
         cairo_stroke(cr);
@@ -485,7 +491,7 @@ static gboolean on_vig_expose(GtkWidget *wd, GdkEventExpose *ev, gpointer d)
         cairo_set_line_width(cr, 1);
         cairo_rectangle(cr, ox + 0.5, oy + 0.5, z * E.vw, z * E.vh);
         cairo_stroke(cr);
-        colorbar(cr, ox + z * E.vw + 10, oy + 12, z * E.vh - 12, 100 * lo, 100, "%.0f %%", _("Luz"));
+        colorbar(cr, ox + z * E.vw + 10, oy + 12, z * E.vh - 12, 100 * lo, 100 * hi, "%.1f %%", _("Luz"));
     }
     cairo_destroy(cr);
     return TRUE;

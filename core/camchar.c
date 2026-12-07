@@ -136,10 +136,13 @@ int pm_camchar(PmImage *const *flats, int nf, PmImage *const *bias, int nb, PmIm
             if (v) clipped(v, n, &m, &r->read_var);
             free(v);
         }
-    } else if (nd == 0) {
+    } else if (nf < 2 && nd == 0) {
         snprintf(msg, len, "%s", _("Hacen falta bias (mejor dos) para el nivel y el ruido de lectura."));
         return -1;
     }
+    /* sin bias: nivel 0 y ruido de lectura 0. Con flats bien expuestos la
+     * ganancia sale igual (el ruido de fotones domina), con un error del
+     * orden de bias/señal. */
     r->read_noise_adu = sqrt(r->read_var);
 
     /* flats: pares de la misma exposición */
@@ -517,26 +520,27 @@ int pm_vignette(const PmImage *flat, int c, PmVignette *v, char *msg, size_t len
     /* máximo: ∂/∂X = b + 2dX + fY = 0, ∂/∂Y = c + 2eY + fX = 0 */
     double det = 4 * sol[3] * sol[4] - sol[5] * sol[5], X0 = 0, Y0 = 0;
     if (fabs(det) > 1e-14) { X0 = (-2 * sol[4] * sol[1] + sol[5] * sol[2]) / det; Y0 = (-2 * sol[3] * sol[2] + sol[5] * sol[1]) / det; }
-    if (!(fabs(X0) < 1 && fabs(Y0) < 1) || sol[3] > 0 || sol[4] > 0) { X0 = 0; Y0 = 0; }
+    v->center_ok = fabs(X0) < 0.5 && fabs(Y0) < 0.5 && sol[3] < 0 && sol[4] < 0 && det > 0;
+    if (!v->center_ok) { X0 = 0; Y0 = 0; }
     v->cx = (X0 + 0.5) * flat->w;
     v->cy = (Y0 + 0.5) * flat->h;
-    /* normalización: el percentil 99.5 del mapa vale 1 */
-    size_t n = (size_t)gw * gh;
+    /* normalización: 1 = la mediana alrededor del centro óptico (5 % de la diagonal) */
+    size_t n = (size_t)gw * gh, m = 0;
     float *cp = malloc(sizeof(float) * n);
-    size_t m = 0;
-    for (size_t i = 0; i < n; i++) if (!isnan(z[i])) cp[m++] = z[i];
-    double top = NAN;
-    if (m) {
-        PmImage tmp = { (int)m, 1, 1, cp, NULL, NULL, 0, 0 };
-        top = pm_percentile(&tmp, 0, 99.5);
-    }
+    double rad = 0.05 * hypot(flat->w, flat->h);
+    for (int j = 0; j < gh; j++)
+        for (int i = 0; i < gw; i++) {
+            float q = z[(size_t)j * gw + i];
+            if (!isnan(q) && hypot((i + 0.5) * k - v->cx, (j + 0.5) * k - v->cy) <= fmax(rad, 1.5 * k)) cp[m++] = q;
+        }
+    double top = m ? pm_median_inplace(cp, m) : NAN;
     free(cp);
     if (!(top > 0)) { free(z); snprintf(msg, len, "%s", _("El flat no tiene señal (¿es un flat?).")); return -1; }
     double sum = 0;
     size_t cnt = 0;
     v->edge_min = INFINITY;
     for (size_t i = 0; i < n; i++)
-        if (!isnan(z[i])) { z[i] = (float)(z[i] / top); sum += z[i]; cnt++; }
+        if (!isnan(z[i])) { z[i] = (float)(z[i] / top); sum += z[i]; cnt++; v->max = fmax(v->max, z[i]); }
     v->mean = cnt ? sum / cnt : NAN;
     for (int i = 0; i < gw; i++) {
         double a = z[i], b = z[(size_t)(gh - 1) * gw + i];

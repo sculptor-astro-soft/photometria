@@ -72,8 +72,10 @@ void pm_field_map_free(PmFieldMap *m);
 
 typedef struct {
     int    gw, gh, k;              /* mapa agrupado en bloques de k×k */
-    float *map;                    /* iluminación relativa (1 = el máximo) */
+    float *map;                    /* iluminación relativa (1 = alrededor del centro óptico) */
     double cx, cy;                 /* centro óptico estimado (máximo del ajuste cuadrático), px */
+    int    center_ok;              /* 0: el flat no cae hacia los bordes; cx, cy es el centro de la imagen */
+    double max;                    /* lo más iluminado (relativo al centro) */
     double corner[4];              /* iluminación en las esquinas: abajo izq., abajo der., arriba izq., arriba der. */
     double edge_min, mean;
     double r90, r80;               /* radio (px desde el centro óptico) donde baja al 90 % y al 80 % */

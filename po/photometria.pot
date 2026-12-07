@@ -9,7 +9,7 @@ msgstr ""
 "Project-Id-Version: Photometria\n"
 "Report-Msgid-Bugs-To: https://github.com/sculptor-astro-soft/photometria/"
 "issues\n"
-"POT-Creation-Date: 2026-12-07 00:09-0300\n"
+"POT-Creation-Date: 2026-12-07 00:18-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -112,7 +112,7 @@ msgid "El blanco tiene que ser mayor que el negro."
 msgstr ""
 
 #: core/adjust.c:222 core/adjust.c:234 core/adjust.c:240 core/adjust.c:254
-#: core/camchar.c:147 core/camchar.c:378 core/camchar.c:477 core/pixmath.c:293
+#: core/camchar.c:150 core/camchar.c:381 core/camchar.c:480 core/pixmath.c:293
 #: core/pixmath.c:408 core/pixmath.c:453 core/rgb.c:186 core/rgb.c:194
 #: core/rgb.c:204 ui/filters2.c:115 ui/filters2.c:181 ui/rgb.c:323
 msgid "Sin memoria."
@@ -413,23 +413,23 @@ msgstr ""
 msgid "Hacen falta bias (mejor dos) para el nivel y el ruido de lectura."
 msgstr ""
 
-#: core/camchar.c:309
+#: core/camchar.c:312
 msgid ""
 "Hacen falta pares de flats de la misma exposición (o darks) además de los "
 "bias."
 msgstr ""
 
-#: core/camchar.c:388
+#: core/camchar.c:391
 #, c-format
 msgid ""
 "Muy pocas estrellas útiles (%d): hacen falta unas 30 repartidas en el campo."
 msgstr ""
 
-#: core/camchar.c:475
+#: core/camchar.c:478
 msgid "La imagen es demasiado chica."
 msgstr ""
 
-#: core/camchar.c:534
+#: core/camchar.c:538
 msgid "El flat no tiene señal (¿es un flat?)."
 msgstr ""
 
@@ -2712,7 +2712,7 @@ msgstr ""
 msgid "Mediciones exportadas: %s"
 msgstr ""
 
-#: ui/app.c:1057 ui/equipo.c:538 ui/series.c:698 ui/stdcal.c:247
+#: ui/app.c:1057 ui/equipo.c:544 ui/series.c:698 ui/stdcal.c:247
 msgid "Archivo"
 msgstr ""
 
@@ -3667,7 +3667,7 @@ msgstr ""
 msgid "De la sesión"
 msgstr ""
 
-#: ui/calibui.c:574 ui/diffphot.c:2836 ui/diffphot.c:2870 ui/equipo.c:560
+#: ui/calibui.c:574 ui/diffphot.c:2836 ui/diffphot.c:2870 ui/equipo.c:566
 #: ui/isophote.c:294 ui/series.c:670 ui/stdcal.c:235
 msgid "Quitar"
 msgstr ""
@@ -4174,7 +4174,7 @@ msgstr ""
 msgid "Diámetro del objetivo (para f/ y resolución)"
 msgstr ""
 
-#: ui/config.c:280 ui/equipo.c:580
+#: ui/config.c:280 ui/equipo.c:586
 msgid "Cámara"
 msgstr ""
 
@@ -6009,330 +6009,355 @@ msgid ""
 msgstr ""
 
 #: ui/equipo.c:142
-#, c-format
-msgid "Nivel de bias        %10.1f ADU\n"
+msgid ""
+"Sin bias: se supone nivel 0 y ruido de lectura 0. La ganancia vale si los "
+"flats\n"
+"están bien expuestos; el ruido de lectura no se mide.\n"
 msgstr ""
 
 #: ui/equipo.c:143
 #, c-format
-msgid "Ganancia             %10.3f ± %.3f e⁻/ADU\n"
+msgid "Nivel de bias        %10.1f ADU\n"
 msgstr ""
 
 #: ui/equipo.c:144
 #, c-format
+msgid "Ganancia             %10.3f ± %.3f e⁻/ADU\n"
+msgstr ""
+
+#: ui/equipo.c:145
+#, c-format
 msgid "Ruido de lectura     %10.2f ADU"
 msgstr ""
 
-#: ui/equipo.c:146
+#: ui/equipo.c:147
 msgid "  (un solo bias: incluye el patrón fijo)"
 msgstr ""
 
-#: ui/equipo.c:148
+#: ui/equipo.c:149
 #, c-format
 msgid "Saturación (meseta)  %10.0f ADU sobre el bias"
 msgstr ""
 
-#: ui/equipo.c:152
+#: ui/equipo.c:153
 #, c-format
 msgid "Rango dinámico       %10.0f  (%.1f dB, %.1f bits)\n"
 msgstr ""
 
-#: ui/equipo.c:154
+#: ui/equipo.c:155
 msgid "Saturación           no se llegó: faltan flats más largos\n"
 msgstr ""
 
-#: ui/equipo.c:155
+#: ui/equipo.c:156
 #, c-format
 msgid "Linealidad           %10.2f %% de desvío máximo (5–80 %% del pozo)\n"
 msgstr ""
 
-#: ui/equipo.c:157
+#: ui/equipo.c:158
 #, c-format
 msgid "Corriente oscura     %10.4f ADU/s/px"
 msgstr ""
 
-#: ui/equipo.c:160
+#: ui/equipo.c:161
 #, c-format
 msgid "Se duplica cada      %10.1f °C\n"
 msgstr ""
 
-#: ui/equipo.c:161
+#: ui/equipo.c:162
 #, c-format
 msgid "Píxeles calientes    %10.3f %% (más de 5σ en el dark más largo)\n"
 msgstr ""
 
-#: ui/equipo.c:163
+#: ui/equipo.c:164
 msgid ""
 "\n"
 "Pares de flats (señal, varianza de la diferencia / 2):\n"
 msgstr ""
 
-#: ui/equipo.c:166
+#: ui/equipo.c:167
 msgid "  (no entra en el ajuste)"
 msgstr ""
 
-#: ui/equipo.c:166
+#: ui/equipo.c:167
 msgid "  (sin par)"
 msgstr ""
 
-#: ui/equipo.c:183
+#: ui/equipo.c:184
 msgid "medido"
 msgstr ""
 
-#: ui/equipo.c:192
+#: ui/equipo.c:193
 msgid "ruido de fotones + lectura"
 msgstr ""
 
-#: ui/equipo.c:194
+#: ui/equipo.c:195
 msgid "log₁₀ señal (ADU)"
 msgstr ""
 
-#: ui/equipo.c:194
+#: ui/equipo.c:195
 msgid "log₁₀ varianza (ADU²)"
 msgstr ""
 
-#: ui/equipo.c:195
+#: ui/equipo.c:196
 msgid "Curva de transferencia de fotones"
 msgstr ""
 
-#: ui/equipo.c:198
+#: ui/equipo.c:199
 msgid "flats"
 msgstr ""
 
-#: ui/equipo.c:207
+#: ui/equipo.c:208
 msgid "recta"
 msgstr ""
 
-#: ui/equipo.c:209
+#: ui/equipo.c:210
 msgid "exposición (s)"
 msgstr ""
 
-#: ui/equipo.c:209
+#: ui/equipo.c:210
 msgid "señal (ADU)"
 msgstr ""
 
-#: ui/equipo.c:210
+#: ui/equipo.c:211
 msgid "Linealidad"
 msgstr ""
 
-#: ui/equipo.c:229
+#: ui/equipo.c:230
 #, c-format
 msgid "Leyendo %s…"
 msgstr ""
 
-#: ui/equipo.c:247
+#: ui/equipo.c:248
 #, c-format
 msgid "Cámara analizada con %d imágenes."
 msgstr ""
 
-#: ui/equipo.c:259
+#: ui/equipo.c:260
 #, c-format
 msgid ""
 "Configuración: ganancia %.3f e⁻/ADU, ruido de lectura %.2f e⁻, saturación "
 "%.0f ADU."
 msgstr ""
 
-#: ui/equipo.c:269
+#: ui/equipo.c:270
 #, c-format
 msgid "%d estrellas · FWHM mediana %.2f px = %.2f″\n"
 msgstr ""
 
-#: ui/equipo.c:270
+#: ui/equipo.c:271
 #, c-format
 msgid "%d estrellas · FWHM mediana %.2f px\n"
 msgstr ""
 
-#: ui/equipo.c:272
+#: ui/equipo.c:273
 msgid "la derecha"
 msgstr ""
 
-#: ui/equipo.c:272 ui/equipo.c:413
+#: ui/equipo.c:273 ui/equipo.c:414
 msgid "arriba a la derecha"
 msgstr ""
 
-#: ui/equipo.c:272
+#: ui/equipo.c:273
 msgid "arriba"
 msgstr ""
 
-#: ui/equipo.c:272 ui/equipo.c:413
+#: ui/equipo.c:273 ui/equipo.c:414
 msgid "arriba a la izquierda"
 msgstr ""
 
-#: ui/equipo.c:273
+#: ui/equipo.c:274
 msgid "la izquierda"
 msgstr ""
 
-#: ui/equipo.c:273 ui/equipo.c:413
+#: ui/equipo.c:274 ui/equipo.c:414
 msgid "abajo a la izquierda"
 msgstr ""
 
-#: ui/equipo.c:273
+#: ui/equipo.c:274
 msgid "abajo"
 msgstr ""
 
-#: ui/equipo.c:273 ui/equipo.c:413
+#: ui/equipo.c:274 ui/equipo.c:414
 msgid "abajo a la derecha"
 msgstr ""
 
-#: ui/equipo.c:275
+#: ui/equipo.c:276
 #, c-format
 msgid ""
 "Inclinación: el FWHM cambia %.0f %% de un lado al otro y aumenta hacia %s.\n"
 msgstr ""
 
-#: ui/equipo.c:277
+#: ui/equipo.c:278
 #, c-format
 msgid "Centro frente a esquinas: %.2f px y %.2f px (%+.0f %%).\n"
 msgstr ""
 
-#: ui/equipo.c:278
+#: ui/equipo.c:279
 msgid ""
 "→ Posible sensor inclinado o colimación corrida (el foco cambia de un lado "
 "al otro).\n"
 msgstr ""
 
-#: ui/equipo.c:279
+#: ui/equipo.c:280
 msgid ""
 "→ Las esquinas están peor que el centro: curvatura de campo (falta o sobra "
 "aplanador; los trazos rojos apuntan hacia el centro o lo rodean).\n"
 msgstr ""
 
-#: ui/equipo.c:280
+#: ui/equipo.c:281
 msgid "→ El campo es parejo.\n"
 msgstr ""
 
-#: ui/equipo.c:289
+#: ui/equipo.c:290
 msgid "Abrí una imagen con estrellas."
 msgstr ""
 
-#: ui/equipo.c:388 ui/limmag.c:493
+#: ui/equipo.c:389 ui/limmag.c:493
 msgid "FWHM px"
 msgstr ""
 
-#: ui/equipo.c:399
+#: ui/equipo.c:400
 msgid "Abrí un flat (mejor el master)."
 msgstr ""
 
-#: ui/equipo.c:414
+#: ui/equipo.c:415
 msgid "Luz que llega, respecto del centro óptico:\n"
 msgstr ""
 
-#: ui/equipo.c:416
+#: ui/equipo.c:415
+msgid "Luz que llega, respecto del centro de la imagen:\n"
+msgstr ""
+
+#: ui/equipo.c:417
 #, c-format
 msgid "  esquina %-22s %5.1f %%  (%.2f mag)\n"
 msgstr ""
 
-#: ui/equipo.c:417
+#: ui/equipo.c:418
 #, c-format
 msgid ""
 "  borde, lo más oscuro     %5.1f %%\n"
 "  promedio del campo       %5.1f %%\n"
 msgstr ""
 
-#: ui/equipo.c:418
+#: ui/equipo.c:419
 #, c-format
 msgid "Baja al 90 %% a %.0f px del centro óptico"
 msgstr ""
 
-#: ui/equipo.c:419
+#: ui/equipo.c:420
 #, c-format
 msgid "No baja del 90 %% en ningún lado"
 msgstr ""
 
-#: ui/equipo.c:420
+#: ui/equipo.c:421
 #, c-format
 msgid " y al 80 %% a %.0f px"
 msgstr ""
 
-#: ui/equipo.c:421
+#: ui/equipo.c:423
 #, c-format
 msgid ""
 ".\n"
 "Centro óptico: (%.0f, %.0f), corrido %.0f px del centro de la imagen.\n"
 msgstr ""
 
-#: ui/equipo.c:424
+#: ui/equipo.c:425
+msgid ""
+".\n"
+"La luz no cae hacia los bordes: no hay un centro óptico que ubicar (se "
+"compara con el centro de la imagen).\n"
+msgstr ""
+
+#: ui/equipo.c:426
+#, c-format
+msgid ""
+"Hay zonas más iluminadas que el centro (hasta %.1f %%): luz parásita, "
+"reflejos o un flat desparejo.\n"
+msgstr ""
+
+#: ui/equipo.c:428
 msgid ""
 "→ El centro de la luz está corrido: la cámara o el portaocular no están "
 "centrados en el eje.\n"
 msgstr ""
 
-#: ui/equipo.c:488
+#: ui/equipo.c:494
 msgid "Luz"
 msgstr ""
 
-#: ui/equipo.c:519
+#: ui/equipo.c:525
 msgid "Cámara y óptica — Photometria"
 msgstr ""
 
-#: ui/equipo.c:547 ui/pixmath.c:276
+#: ui/equipo.c:553 ui/pixmath.c:276
 msgid "Tipo"
 msgstr ""
 
-#: ui/equipo.c:558 ui/series.c:669
+#: ui/equipo.c:564 ui/series.c:669
 msgid "Agregar…"
 msgstr ""
 
-#: ui/equipo.c:558
+#: ui/equipo.c:564
 msgid ""
 "Pares de flats de varias exposiciones, dos o más bias y darks (opcional)"
 msgstr ""
 
-#: ui/equipo.c:559
+#: ui/equipo.c:565
 msgid "Las abiertas"
 msgstr ""
 
-#: ui/equipo.c:559
+#: ui/equipo.c:565
 msgid "Agregar las imágenes abiertas en la mesa"
 msgstr ""
 
-#: ui/equipo.c:563 ui/series.c:676
+#: ui/equipo.c:569 ui/series.c:676
 msgid "Analizar"
 msgstr ""
 
-#: ui/equipo.c:564
+#: ui/equipo.c:570
 msgid "Usar en la configuración"
 msgstr ""
 
-#: ui/equipo.c:564
+#: ui/equipo.c:570
 msgid ""
 "Ganancia, ruido de lectura y saturación medidos pasan a Telescopio, cámara y "
 "escala"
 msgstr ""
 
-#: ui/equipo.c:586 ui/equipo.c:604
+#: ui/equipo.c:592 ui/equipo.c:610
 msgid "Medir la activa"
 msgstr ""
 
-#: ui/equipo.c:586
+#: ui/equipo.c:592
 msgid "Una imagen con muchas estrellas repartidas en todo el campo"
 msgstr ""
 
-#: ui/equipo.c:587
+#: ui/equipo.c:593
 msgid "Celdas a lo ancho"
 msgstr ""
 
-#: ui/equipo.c:593
+#: ui/equipo.c:599
 msgid ""
 "Color: FWHM mediano de cada celda. Trazos rojos: elipticidad y dirección de "
 "cada estrella (largo según cuán alargada)"
 msgstr ""
 
-#: ui/equipo.c:598
+#: ui/equipo.c:604
 msgid "Campo (FWHM)"
 msgstr ""
 
-#: ui/equipo.c:604
+#: ui/equipo.c:610
 msgid "Un flat, mejor el master (sin bias ni dark)"
 msgstr ""
 
-#: ui/equipo.c:607
+#: ui/equipo.c:613
 msgid ""
 "Curvas al 95, 90, 80, 70, 60 y 50 %. Cruz roja: centro óptico; círculo "
 "blanco: centro de la imagen"
 msgstr ""
 
-#: ui/equipo.c:612
+#: ui/equipo.c:618
 msgid "Viñeteo"
 msgstr ""
 
