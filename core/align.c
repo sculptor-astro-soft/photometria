@@ -57,9 +57,12 @@ int pm_detect_stars(const PmImage *img, int c, double nsigma, PmStar *out, int m
                     if (!isnan(u)) f += u - bg;
                 }
             if (n == cap) {
-                /* Muchos candidatos: quedarse con los más brillantes. */
-                qsort(cand, (size_t)n, sizeof *cand, cmp_star);
-                n = cap / 2;
+                /* Muchos candidatos (cúmulos globulares): se agranda la lista.
+                 * Recortarla a las más brillantes sobre la marcha favorecía
+                 * las filas leídas al final. */
+                PmStar *nc = cap < 4000000 ? realloc(cand, sizeof(PmStar) * (size_t)cap * 2) : NULL;
+                if (nc) { cand = nc; cap *= 2; }
+                else { qsort(cand, (size_t)n, sizeof *cand, cmp_star); n = cap / 2; }
             }
             cand[n].x = cx; cand[n].y = cy; cand[n].flux = f; cand[n].peak = v;
             n++;

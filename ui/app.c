@@ -1345,6 +1345,7 @@ static void act_rgb(GtkAction *a, gpointer d) { pm_rgb_window(0); }
 static void act_rgbalign(GtkAction *a, gpointer d) { pm_rgb_window(1); }
 static void act_split(GtkAction *a, gpointer d) { pm_rgb_split_active(); }
 static void act_cam(GtkAction *a, gpointer d) { pm_equipo_window(0); }
+static void act_cumulo(GtkAction *a, gpointer d) { pm_cumulo_window(); }
 static void act_fieldmap(GtkAction *a, gpointer d) { pm_equipo_window(1); }
 static void act_vignette(GtkAction *a, gpointer d) { pm_equipo_window(2); }
 static void act_bands(GtkAction *a, gpointer d) { pm_bands_dialog(); }
@@ -1436,6 +1437,7 @@ static const GtkActionEntry entries[] = {
     { "Radial", NULL, N_("_Perfil radial en la mirilla"), NULL, N_("Perfil radial con ajuste de Moffat y gauss (P)"), G_CALLBACK(act_radial) },
     { "CalZP", NULL, N_("_Calibrar el punto cero…"), NULL, N_("Magnitudes calibradas a partir de estrellas de catálogo"), G_CALLBACK(act_calzp) },
     { "HdrFix", NULL, N_("Sanear las _cabeceras FITS…"), NULL, N_("Completar y corregir las palabras clave de las imágenes abiertas y de la serie: fecha, hora, masa de aire, sitio, cámara…"), G_CALLBACK(act_hdrfix) },
+    { "Cluster", NULL, N_("Cúmulo: diagrama _color-magnitud…"), NULL, N_("Fotometría de todas las estrellas en varios filtros, calibración con APASS o una tabla, isocrona, perfil de King y función de luminosidad"), G_CALLBACK(act_cumulo) },
     { "EquipMenu", NULL, N_("_Equipo"), NULL, NULL, NULL },
     { "CamChar", NULL, N_("Caracterizar la _cámara…"), NULL, N_("Ganancia, ruido de lectura, linealidad, saturación y corriente oscura con flats, bias y darks"), G_CALLBACK(act_cam) },
     { "FieldMap", NULL, N_("Mapa de _FWHM en el campo…"), NULL, N_("Cómo cambian el FWHM y la elipticidad en el campo: inclinación del sensor, colimación, curvatura"), G_CALLBACK(act_fieldmap) },
@@ -1510,7 +1512,7 @@ static const char *ui_xml =
 "  <menu action='AnalyzeMenu'>"
 "   <menuitem action='Measure'/><menuitem action='PhotTable'/><menuitem action='Radial'/><menuitem action='Stats'/>"
 "   <separator/><menuitem action='Solve'/><separator/><menuitem action='CalZP'/><menuitem action='Camera'/><menuitem action='HdrFix'/>"
-"   <separator/><menu action='EquipMenu'><menuitem action='CamChar'/><menuitem action='FieldMap'/><menuitem action='Vignette'/></menu>"
+"   <separator/><menuitem action='Cluster'/><menu action='EquipMenu'><menuitem action='CamChar'/><menuitem action='FieldMap'/><menuitem action='Vignette'/></menu>"
 "  </menu>"
 "  <menu action='CalibMenu'>"
 "   <menuitem action='Calib'/><menuitem action='Cosmic'/><separator/><menuitem action='StdCal'/>"

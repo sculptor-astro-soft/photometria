@@ -21,6 +21,14 @@ Referencias básicas de cada operación de Photometria: los métodos que se usan
 - **WCS** (escala de placa desde CD/CDELT): Greisen, E. W. & Calabretta, M. R. 2002, A&A 395, 1061; Calabretta, M. R. & Greisen, E. W. 2002, A&A 395, 1077.
 - Palabras clave de cámara y observatorio (EXPTIME, XPIXSZ, FOCALLEN, SITELAT…): convención de MaxIm DL y ACP, y las de IRAF (BIASSEC, TRIMSEC, ZEROCOR, DARKCOR, FLATCOR).
 
+## Cúmulos estelares
+
+- **Diagrama color-magnitud**: fotometría de apertura chica (1.5 FWHM) en cada filtro sobre las posiciones de la referencia, llevadas a cada imagen con la transformación de alineado (Stetson, P. B. 1987, PASP 99, 191, sobre fotometría en campos densos; en el centro de un globular haría falta fotometría por PSF).
+- **Calibración con término de color**: m_inst − M = zp + k·(B−V)_catálogo, ajustado por filtro con arranque por mediana y MAD y rechazo a 2.5σ; el color de cada estrella se despeja de su color instrumental (Harris, W. E., Fitzgerald, M. P. & Reed, B. C. 1981, PASP 93, 507).
+- **APASS DR9**: Henden, A. A. et al. 2016, VizieR II/336. **R de Cousins desde Sloan**: R − r = −0.153·(r − i) − 0.117 (Jordi, K., Grebel, E. K. & Ammon, K. 2006, A&A 460, 339).
+- **Isocronas**: PARSEC (Bressan, A. et al. 2012, MNRAS 427, 127) o MIST (Choi, J. et al. 2016, ApJ 823, 102); se cargan como tabla. **Extinción**: A_V = 3.1·E(B−V) (Cardelli, J. A., Clayton, G. C. & Mathis, J. S. 1989, ApJ 345, 245).
+- **Perfil de King**: King, I. 1962, AJ 67, 471: Σ(r) = k·[1/√(1 + (r/rc)²) − 1/√(1 + (rt/rc)²)]² + fondo, ajustado por χ² con Nelder-Mead; anillos con el área dentro de la imagen. Comparación: Harris, W. E. 1996 (edición 2010), catálogo de cúmulos globulares (Omega Centauri: rc = 2.37′).
+
 ## Cámara y óptica
 
 - **Curva de transferencia de fotones**: Janesick, J. R. 2007, *Photon Transfer: DN → λ*, SPIE Press; Janesick, J. R. 2001, *Scientific Charge-Coupled Devices*, SPIE. Con dos imágenes iguales, la varianza de su diferencia dividida por 2 no tiene el patrón fijo del flat; varianza = señal / g + ruido de lectura². La ganancia es la inversa de la pendiente; el ruido de lectura, la de la diferencia de dos bias; la saturación, donde la varianza deja de crecer (los píxeles llenos ya no tienen ruido).

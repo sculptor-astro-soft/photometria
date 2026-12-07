@@ -40,7 +40,7 @@ void pm_cmd_defaults(PmCmdParams *p)
     p->ap = 1.5;
     p->nsigma = 5;
     p->crowd = 3;
-    p->max_stars = 3000;
+    p->max_stars = 20000;
     p->satlevel = 0;
 }
 
@@ -91,7 +91,7 @@ int pm_cmd_measure(PmImage *const *imgs, const int *band, int nimg, int ref, con
     r->nimg = nimg;
     for (int k = 0; k < nimg; k++) r->band[k] = band[k];
     const PmImage *R = imgs[ref];
-    int cap = p->max_stars > 0 ? p->max_stars : 3000;
+    int cap = p->max_stars > 0 ? p->max_stars : 20000;
     PmStar *det = malloc(sizeof(PmStar) * (size_t)cap);
     if (!det) { snprintf(msg, len, "%s", _("Sin memoria.")); return -1; }
     int nd = pm_detect_stars(R, 0, p->nsigma, det, cap);
@@ -273,14 +273,20 @@ int pm_cmd_calibrate(PmCmd *r, const PmCmdCat *cat, int ncat, int ca, int cb, do
 
 /* ---------- centro y perfil de King ---------- */
 
+/* Las estrellas débiles se pierden en el centro (encimadas): para el centro
+ * y el perfil se usan las más brillantes (la lista está ordenada por flujo
+ * al detectar). */
+#define BRIGHT_N 2500
+
 void pm_cmd_center(PmCmd *r, int w, int h)
 {
+    int nuse = r->n < BRIGHT_N ? r->n : BRIGHT_N;
     /* densidad en una grilla de 32 px suavizada; centro = máximo refinado
      * con el promedio de las posiciones a menos de 1/8 del campo */
     int g = 32, gw = w / g + 1, gh = h / g + 1;
     double *d = calloc((size_t)gw * gh, sizeof(double));
     if (!d || r->n == 0) { free(d); r->cx = w / 2.0; r->cy = h / 2.0; return; }
-    for (int i = 0; i < r->n; i++) {
+    for (int i = 0; i < nuse; i++) {
         int gx = (int)(r->st[i].x / g), gy = (int)(r->st[i].y / g);
         if (gx >= 0 && gy >= 0 && gx < gw && gy < gh) d[(size_t)gy * gw + gx] += 1;
     }
@@ -297,7 +303,7 @@ void pm_cmd_center(PmCmd *r, int w, int h)
     for (int it = 0; it < 10; it++) {
         double sx = 0, sy = 0;
         int n = 0;
-        for (int i = 0; i < r->n; i++)
+        for (int i = 0; i < nuse; i++)
             if (hypot(r->st[i].x - cx, r->st[i].y - cy) < rad) { sx += r->st[i].x; sy += r->st[i].y; n++; }
         if (!n) break;
         double nx = sx / n, ny = sy / n;
@@ -361,20 +367,22 @@ static void simplex(PmKing *k, double *p, int np)
         int sh = lo;
         for (int i = 0; i <= np; i++) if (i != hi && f[i] > f[sh]) sh = i;
         if (fabs(f[hi] - f[lo]) < 1e-9 * (fabs(f[lo]) + 1e-9)) break;
+        /* los parámetros que no se ajustan (j ≥ np) quedan fijos: rt puede ser ∞ */
         double c[4] = { 0 }, xr[4], xe[4];
-        for (int i = 0; i <= np; i++) if (i != hi) for (int j = 0; j < 4; j++) c[j] += v[i][j] / np;
-        for (int j = 0; j < 4; j++) xr[j] = c[j] + (c[j] - v[hi][j]);
+        for (int j = np; j < 4; j++) c[j] = xr[j] = xe[j] = v[0][j];
+        for (int i = 0; i <= np; i++) if (i != hi) for (int j = 0; j < np; j++) c[j] += v[i][j] / np;
+        for (int j = 0; j < np; j++) xr[j] = c[j] + (c[j] - v[hi][j]);
         double fr = king_chi2(k, xr);
         if (fr < f[lo]) {
-            for (int j = 0; j < 4; j++) xe[j] = c[j] + 2 * (c[j] - v[hi][j]);
+            for (int j = 0; j < np; j++) xe[j] = c[j] + 2 * (c[j] - v[hi][j]);
             double fe = king_chi2(k, xe);
             if (fe < fr) { memcpy(v[hi], xe, sizeof xe); f[hi] = fe; } else { memcpy(v[hi], xr, sizeof xr); f[hi] = fr; }
         } else if (fr < f[sh]) { memcpy(v[hi], xr, sizeof xr); f[hi] = fr; }
         else {
-            for (int j = 0; j < 4; j++) xe[j] = c[j] + 0.5 * (v[hi][j] - c[j]);
+            for (int j = 0; j < np; j++) xe[j] = c[j] + 0.5 * (v[hi][j] - c[j]);
             double fc = king_chi2(k, xe);
             if (fc < f[hi]) { memcpy(v[hi], xe, sizeof xe); f[hi] = fc; }
-            else for (int i = 0; i <= np; i++) if (i != lo) { for (int j = 0; j < 4; j++) v[i][j] = v[lo][j] + 0.5 * (v[i][j] - v[lo][j]); f[i] = king_chi2(k, v[i]); }
+            else for (int i = 0; i <= np; i++) if (i != lo) { for (int j = 0; j < np; j++) v[i][j] = v[lo][j] + 0.5 * (v[i][j] - v[lo][j]); f[i] = king_chi2(k, v[i]); }
         }
     }
     int lo = 0;
@@ -399,7 +407,7 @@ int pm_cmd_king(const PmCmd *r, int w, int h, double maglim, int band, int nbins
             const PmCmdStar *s = &r->st[i];
             double m = isfinite(s->cal[band]) ? s->cal[band] : s->inst[band];
             if (isfinite(maglim) && !(m <= maglim)) continue;
-            if (!isfinite(maglim) && !isfinite(m)) continue;
+            if (!isfinite(maglim) && (i >= BRIGHT_N || !isfinite(m))) continue;
             if (s->r >= r0 && s->r < r1) n++;
         }
         if (area < 20) continue;
@@ -419,7 +427,8 @@ int pm_cmd_king(const PmCmd *r, int w, int h, double maglim, int band, int nbins
     double q[4] = { p[0], p[1], p[2], 3 * rmax };
     simplex(k, q, 4);
     double chi4 = king_chi2(k, q);
-    if (isfinite(q[3]) && q[3] > q[1] && q[3] < 0.9 * rmax && chi4 < chi3 - 4) { memcpy(p, q, sizeof q); k->rt_free = 1; }
+    /* rt libre si mejora el ajuste; más allá de la mitad del campo es una extrapolación (rt_free = 2) */
+    if (isfinite(q[3]) && q[3] > q[1] && chi4 < chi3 - 4) { memcpy(p, q, sizeof q); k->rt_free = q[3] < 0.5 * rmax ? 1 : 2; }
     k->k = p[0]; k->rc = p[1]; k->bg = p[2]; k->rt = p[3];
     /* error de rc por la curvatura de χ² */
     double c0 = king_chi2(k, p), dr = 0.05 * p[1], pp[4], pm_[4];

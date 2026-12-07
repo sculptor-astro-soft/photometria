@@ -38,7 +38,7 @@ typedef struct {
     double ap;              /* radio de apertura en FWHM (1.5) */
     double nsigma;          /* umbral de detección (5) */
     double crowd;           /* vecina (más del 10 % del flujo) a menos de crowd·FWHM: «amontonada» (3) */
-    int    max_stars;       /* 3000 */
+    int    max_stars;       /* 20000 */
     double satlevel;        /* ADU (≤ 0: la meseta de cada imagen) */
 } PmCmdParams;
 
@@ -86,9 +86,10 @@ typedef struct {
     double r[64], dens[64], err[64];
     double k, rc, rt, bg;            /* NaN si no se pudo */
     double rc_err;
-    int    rt_free;                  /* rt ajustado (1) o fuera del campo (0, rt = ∞) */
+    int    rt_free;                  /* 0: rt = ∞; 1: ajustado; 2: ajustado pero fuera del campo (extrapolado) */
 } PmKing;
 
+/* maglim NaN: las 2500 más brillantes (las débiles faltan en el centro). */
 int  pm_cmd_king(const PmCmd *r, int w, int h, double maglim, int band, int nbins, PmKing *k);
 double pm_king_eval(const PmKing *k, double r);
 

@@ -39,7 +39,7 @@ APP  = photometria
 CORE = core/header.o core/image.o core/fits.o core/stats.o core/stretch.o \
        core/phot.o core/bmp.o core/load.o core/filter.o core/profile.o core/align.o core/calib.o core/seeing.o core/growth.o core/series.o core/diffphot.o core/period.o core/cosmic.o core/timescale.o core/psfphot.o core/activity.o core/limmag.o core/airmass.o core/stdcal.o core/platesolve.o core/contour.o core/pixmath.o core/adjust.o core/rgb.o core/camchar.o core/cmd.o core/comet.o core/deconv.o core/ag/catalog.o core/ag/plate.o core/ag/wcs.o core/ag/match.o core/ag/hdrfix.o
 UI   = ui/main.o ui/sculptor_icons.o ui/icons.o ui/blink.o ui/splash.o ui/i18n.o ui/app_icon.o ui/about.o ui/app.o ui/mdi.o ui/view.o ui/histo.o ui/mirilla.o \
-       ui/headedit.o ui/export.o ui/cli.o ui/config.o ui/plot.o ui/plots.o ui/process.o ui/calibui.o ui/cosmic.o ui/seeing.o ui/growth.o ui/series.o ui/diffphot.o ui/period.o ui/activity.o ui/limmag.o ui/stdcal.o ui/help.o ui/region.o ui/solve.o ui/isophote.o ui/contourmap.o ui/pixmath.o ui/adjust.o ui/rgb.o ui/equipo.o ui/filters2.o ui/hdrfixui.o
+       ui/headedit.o ui/export.o ui/cli.o ui/config.o ui/plot.o ui/plots.o ui/process.o ui/calibui.o ui/cosmic.o ui/seeing.o ui/growth.o ui/series.o ui/diffphot.o ui/period.o ui/activity.o ui/limmag.o ui/stdcal.o ui/help.o ui/region.o ui/solve.o ui/isophote.o ui/contourmap.o ui/pixmath.o ui/adjust.o ui/rgb.o ui/equipo.o ui/cumulo.o ui/filters2.o ui/hdrfixui.o
 
 all: $(APP) $(MO)
 

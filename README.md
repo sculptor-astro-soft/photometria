@@ -119,6 +119,24 @@ niveles logarítmicos desde 3σ sobre el cielo y suavizado de 1.5 px.
 
 Las isofotas ya no fallan con planetas y la Luna sobre cielo negro sin ruido: el primer nivel se toma del objeto.
 
+### Cúmulos: diagrama color-magnitud (desde la 0.13)
+
+**Analizar → Cúmulo: diagrama color-magnitud**, con imágenes del mismo campo en dos o más filtros:
+
+- Las imágenes se asignan solas por el `FILTER`: B, V, R, I, L (sin filtro); los filtros Blue, Green y Red de las
+  ruedas SBIG cuentan como B, V y R.
+- Detecta todas las estrellas en la referencia (V si hay), alinea las demás imágenes por estrellas y mide con una
+  apertura en FWHM de cada imagen. Marca las que tienen **vecinas** que les aportan luz (en el centro de un globular
+  son casi todas) y las saturadas.
+- **Calibración** con **APASS** en línea (necesita el WCS de la placa) o con una **tabla CSV** (x, y o ra, dec, y las
+  magnitudes B, V, R, I): punto cero y **término de color** por filtro, para llevar filtros que no son exactamente los
+  estándar (como los RGB) al sistema de Johnson-Cousins.
+- **Diagrama color-magnitud** interactivo (clic en una estrella: se muestra en la imagen) e **isocrona** cargada de
+  un archivo, que se corre con el módulo de distancia y el enrojecimiento; con B−V y V da la distancia.
+- **Perfil de densidad** con ajuste de **King**: centro del cúmulo, radio del núcleo y, si el campo alcanza, radio de
+  marea. Usa las estrellas brillantes, porque las débiles faltan en el centro.
+- **Función de luminosidad** y la tabla completa en CSV.
+
 ### Cámara y óptica (desde la 0.13)
 
 **Analizar → Equipo**, para conocer el instrumento con imágenes de calibración:
@@ -721,6 +739,9 @@ F1 muestra la lista completa. Las teclas de una letra no actúan mientras se esc
   39, 289).
 - Color RGB: correlación de fase de Kuglin y Hines (1975), con la FFT de la deconvolución; el emparejado de estrellas
   de Alinear.
+- Cúmulos: King (1962, AJ 67, 471); APASS DR9 (Henden et al. 2016, VizieR II/336); R de Cousins desde r′ e i′ de
+  Jordi, Grebel y Ammon (2006, A&A 460, 339); extinción A_V = 3.1·E(B−V) (Cardelli, Clayton y Mathis 1989, ApJ 345,
+  245).
 - Cámara: curva de transferencia de fotones de Janesick (2007, *Photon Transfer*, SPIE) y Howell (2006,
   *Handbook of CCD Astronomy*).
 - Los métodos y las fuentes de cada parte, con sus referencias, están en [`docs/REFERENCIAS.md`](docs/REFERENCIAS.md)
