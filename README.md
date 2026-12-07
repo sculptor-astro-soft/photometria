@@ -226,7 +226,7 @@ un **patrón de franjas** escalado en cada imagen (Gullixson 1992; Snodgrass y C
 
 **Analizar → Sanear las cabeceras FITS…** revisa las cabeceras de las imágenes abiertas (las que vienen de un
 archivo) y de los cuadros de la serie, y propone qué agregar, qué corregir y qué revisar a mano. Es el mismo núcleo
-que Astrographia 0.9 (`core/ag/hdrfix.c`):
+que Astrographia (`core/sac/hdrfix.c`, del núcleo común):
 
 - **Fecha y hora**: DATE-OBS en la forma de la norma (desde `DD/MM/AA`, la fecha sola más TIME-OBS o UT, DATE-BEG,
   DATE-AVG, MJD-OBS o JD), y UT, JD, MJD-OBS, DATE-AVG y TIMESYS a partir de ella; EXPTIME desde EXPOSURE o ITIME.
@@ -375,7 +375,7 @@ Prueba con BQ Ind (100 cuadros de 15 s, 2014-08-18): alinea y mide los 100 en un
 ### WCS con la placa de Astrographia, y región con estadística (desde la 0.8)
 
 **Analizar → Resolver placa (WCS)** (Ctrl+P) agrega el WCS a la cabecera con la reducción de placa de Astrographia
-(su código está copiado en `core/ag/`):
+(la del núcleo común, `core/sac/`):
 
 - Centro de la cabecera (WCS anterior, OBJCTRA/OBJCTDEC o RA/DEC) o escrito a mano, y escala aproximada de la
   configuración, con un 5 % de tolerancia.
@@ -738,13 +738,29 @@ F1 muestra la lista completa. Las teclas de una letra no actúan mientras se esc
 | Ctrl+I | Operaciones entre imágenes | Ctrl+Mayús+A | Escala, curvas y color |
 | Ctrl+Mayús+R | Combinar RGB / LRGB | Ctrl+Mayús+O | Mapa de isofotas |
 
+## Núcleo común
+
+La reducción de placa, los catálogos (Gaia DR3 por VizieR, paquetes de Uranographia, CSV), el emparejado por
+triángulos, el WCS y el saneamiento de cabeceras vienen de
+[**Sculptor Astro Core**](https://github.com/sculptor-astro-soft/sculptor-astro-core), el núcleo que Photometria
+comparte con Astrographia. Está en `core/sac/` como subárbol de git: viene con el código y no hace falta bajarlo aparte.
+
+- **Cabecera**: Photometria compila solo los archivos que usa, con su propio `PmHeader`, a través de
+  `core/sac_host.h` y `-DSAC_HOST_HEADER`. No hay copias ni adaptadores por archivo.
+- **Arreglos**: se hacen en el repositorio del núcleo y se traen con:
+
+```
+git subtree pull --prefix=core/sac https://github.com/sculptor-astro-soft/sculptor-astro-core main --squash
+```
+
 ## Créditos
 
 - Fuentes de la presentación: Marcellus SC y EB Garamond (SIL Open Font License, en `data/fonts`).
 - Módulos comunes de la familia (iguales en todas las apps): `splash` (la presentación), `i18n` (los idiomas),
   `app_icon` (el ícono) y `sculptor_icons` (la barra de herramientas).
-- El núcleo de astrometría y de saneamiento de cabeceras (`core/ag`) y la ventana del saneamiento
-  (`ui/hdrfixui.c`) vienen de Astrographia. El saneamiento usa la precesión y el Sol de Meeus (*Astronomical
+- El núcleo de astrometría y de saneamiento de cabeceras (`core/sac`) es
+  [Sculptor Astro Core](https://github.com/sculptor-astro-soft/sculptor-astro-core), compartido con Astrographia; la
+  ventana del saneamiento (`ui/hdrfixui.c`) viene de Astrographia. El saneamiento usa la precesión y el Sol de Meeus (*Astronomical
   Algorithms*), la masa de aire de Hardie (1962) y de Kasten y Young (1989), y las palabras clave de la norma FITS 4.0,
   de la convención SBFITSEXT (SBIG, MaxIm DL) y de NOAO/IRAF.
 - Rayos cósmicos: L.A.Cosmic de van Dokkum (2001, PASP 113, 1420), escrito desde el artículo; los valores por omisión

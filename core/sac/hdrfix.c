@@ -1,7 +1,7 @@
 /* hdrfix — FITS header sanitization. See hdrfix.h.
  * Copyright (C) 2026 Sculptor Astro Soft. GPL v3 or later. */
 #include "hdrfix.h"
-#include "../gettext.h"
+#include "gettext.h"
 
 #include <ctype.h>
 #include <math.h>

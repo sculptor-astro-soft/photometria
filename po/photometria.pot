@@ -9,7 +9,7 @@ msgstr ""
 "Project-Id-Version: Photometria\n"
 "Report-Msgid-Bugs-To: https://github.com/sculptor-astro-soft/photometria/"
 "issues\n"
-"POT-Creation-Date: 2026-12-07 11:03-0300\n"
+"POT-Creation-Date: 2026-12-07 11:32-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -27,7 +27,7 @@ msgstr ""
 #: core/calib.c:483 core/calib.c:860 core/calib.c:929 core/calib.c:1107
 #: core/cosmic.c:221 core/cosmic.c:231 core/deconv.c:97 core/filter.c:223
 #: core/limmag.c:302 core/limmag.c:307 core/limmag.c:351 core/platesolve.c:108
-#: core/stdcal.c:339 core/ag/plate.c:259 core/ag/plate.c:273
+#: core/stdcal.c:339 core/sac/plate.c:303 core/sac/plate.c:317
 #, c-format
 msgid "sin memoria"
 msgstr ""
@@ -853,7 +853,7 @@ msgstr ""
 msgid "no hay paquetes de estrellas de Uranographia en %s"
 msgstr ""
 
-#: core/platesolve.c:133 core/ag/catalog.c:327
+#: core/platesolve.c:133 core/sac/catalog.c:337
 #, c-format
 msgid "no se pudo leer %s"
 msgstr ""
@@ -1107,486 +1107,504 @@ msgstr ""
 msgid "Bandas"
 msgstr ""
 
-#: core/ag/catalog.c:136
+#: core/sac/catalog.c:136
 #, c-format
 msgid "Gaia DR3 (paquetes de Uranographia)"
 msgstr ""
 
-#: core/ag/catalog.c:315
+#: core/sac/catalog.c:325
 #, c-format
 msgid "no se encontró curl ni wget"
 msgstr ""
 
-#: core/ag/catalog.c:316
+#: core/sac/catalog.c:326
 #, c-format
 msgid "VizieR (%s) no respondió (¿sin conexión?)"
 msgstr ""
 
-#: core/ag/catalog.c:320
+#: core/sac/catalog.c:330
 #, c-format
 msgid "VizieR (%s) devolvió algo que no es una tabla"
 msgstr ""
 
-#: core/ag/catalog.c:324
+#: core/sac/catalog.c:334
 #, c-format
 msgid "no se pudo guardar en %s"
 msgstr ""
 
-#: core/ag/catalog.c:331
+#: core/sac/catalog.c:341
 #, c-format
 msgid "VizieR no tiene estrellas en ese campo y rango de magnitudes"
 msgstr ""
 
-#: core/ag/hdrfix.c:427
+#: core/sac/plate.c:138
+#, c-format
+msgid "el catálogo no trae BP−RP: magnitudes en G, no en %c"
+msgstr ""
+
+#: core/sac/plate.c:139
+#, c-format
+msgid "con %s no se puede reducir en %c: magnitudes en %s"
+msgstr ""
+
+#: core/sac/plate.c:139
+msgid "la banda del catálogo"
+msgstr ""
+
+#: core/sac/plate.c:294
+#, c-format
+msgid "falta la escala aproximada (focal y tamaño del píxel)"
+msgstr ""
+
+#: core/sac/plate.c:295
+#, c-format
+msgid "hay pocas estrellas detectadas (%d)"
+msgstr ""
+
+#: core/sac/plate.c:306
+#, c-format
+msgid "el catálogo tiene %d estrellas en el campo"
+msgstr ""
+
+#: core/sac/plate.c:334
+#, c-format
+msgid ""
+"no se pudo identificar el campo: revisar el centro, la escala y el catálogo"
+msgstr ""
+
+#: core/sac/plate.c:337
+#, c-format
+msgid "transformación degenerada"
+msgstr ""
+
+#: core/sac/plate.c:351
+#, c-format
+msgid "la reducción no convergió (%d estrellas de referencia)"
+msgstr ""
+
+#: core/sac/plate.c:356
+#, c-format
+msgid ""
+"orden %d, %d de %d estrellas de referencia, rms %.2f\" en AR y %.2f\" en Dec"
+msgstr ""
+
+#: core/sac/photband.c:82
+msgid "sin filtro"
+msgstr ""
+
+#: core/sac/hdrfix.c:427
 #, c-format
 msgid ""
 "%s aparece dos veces con valores distintos («%s» y «%s»); los programas leen "
 "el primero."
 msgstr ""
 
-#: core/ag/hdrfix.c:452
+#: core/sac/hdrfix.c:452
 #, c-format
 msgid ""
 "%s está escrito como texto o con coma decimal («%s»); muchos programas no lo "
 "leen como número."
 msgstr ""
 
-#: core/ag/hdrfix.c:465
+#: core/sac/hdrfix.c:465
 #, c-format
 msgid "Falta EXPTIME, el tiempo de exposición estándar: se toma de %s (%g s)."
 msgstr ""
 
-#: core/ag/hdrfix.c:468
+#: core/sac/hdrfix.c:468
 msgid ""
 "No hay tiempo de exposición (EXPTIME ni EXPOSURE): la hora a mitad de la "
 "exposición no se puede saber."
 msgstr ""
 
-#: core/ag/hdrfix.c:473
+#: core/sac/hdrfix.c:473
 #, c-format
 msgid "EXPTIME (%g s) y EXPOSURE (%g s) no coinciden; se usa EXPTIME."
 msgstr ""
 
-#: core/ag/hdrfix.c:477
+#: core/sac/hdrfix.c:477
 #, c-format
 msgid "%s = %g s es mucho: ¿está en milisegundos?"
 msgstr ""
 
-#: core/ag/hdrfix.c:495
+#: core/sac/hdrfix.c:495
 #, c-format
 msgid "No se entiende la fecha de %s («%s»)."
 msgstr ""
 
-#: core/ag/hdrfix.c:507
+#: core/sac/hdrfix.c:507
 #, c-format
 msgid "%s tiene solo la fecha y no hay hora (TIME-OBS, UT) en la cabecera."
 msgstr ""
 
-#: core/ag/hdrfix.c:516
+#: core/sac/hdrfix.c:516
 #, c-format
 msgid "Falta DATE-OBS; está como %s."
 msgstr ""
 
-#: core/ag/hdrfix.c:517
+#: core/sac/hdrfix.c:517
 #, c-format
 msgid ""
 "DATE-OBS tiene solo la fecha; la norma FITS pide fecha y hora juntas: se le "
 "agrega la hora de %s."
 msgstr ""
 
-#: core/ag/hdrfix.c:518
+#: core/sac/hdrfix.c:518
 msgid "DATE-OBS no está en la forma de la norma FITS (AAAA-MM-DDThh:mm:ss)."
 msgstr ""
 
-#: core/ag/hdrfix.c:528
+#: core/sac/hdrfix.c:528
 #, c-format
 msgid "La hora de DATE-OBS y la de %s difieren en %.0f s; se usa DATE-OBS."
 msgstr ""
 
-#: core/ag/hdrfix.c:546
+#: core/sac/hdrfix.c:546
 #, c-format
 msgid "Falta DATE-OBS, la fecha y hora del comienzo: se calcula de %s."
 msgstr ""
 
-#: core/ag/hdrfix.c:549
+#: core/sac/hdrfix.c:549
 msgid "No hay fecha ni hora de la observación (DATE-OBS, MJD-OBS, JD)."
 msgstr ""
 
-#: core/ag/hdrfix.c:555
+#: core/sac/hdrfix.c:555
 msgid ""
 "En Preferencias DATE-OBS es la mitad de la exposición (la norma FITS dice el "
 "comienzo): lo que se agrega usa el comienzo = DATE-OBS − EXPTIME/2."
 msgstr ""
 
-#: core/ag/hdrfix.c:564
+#: core/sac/hdrfix.c:564
 msgid ""
 "Falta UT, la hora del comienzo (la leen IRAF y otros programas): sale de "
 "DATE-OBS."
 msgstr ""
 
-#: core/ag/hdrfix.c:568
+#: core/sac/hdrfix.c:568
 msgid "Falta JD, la fecha juliana del comienzo."
 msgstr ""
 
-#: core/ag/hdrfix.c:572
+#: core/sac/hdrfix.c:572
 msgid "Falta MJD-OBS, la fecha juliana modificada del comienzo (norma FITS)."
 msgstr ""
 
-#: core/ag/hdrfix.c:577
+#: core/sac/hdrfix.c:577
 msgid ""
 "Falta DATE-AVG, la hora a mitad de la exposición (norma FITS): DATE-OBS + "
 "EXPTIME/2."
 msgstr ""
 
-#: core/ag/hdrfix.c:581
+#: core/sac/hdrfix.c:581
 msgid "Falta TIMESYS: las horas de la cabecera son UTC."
 msgstr ""
 
-#: core/ag/hdrfix.c:587
+#: core/sac/hdrfix.c:587
 msgid ""
 "La fecha es posterior a hoy: ¿el reloj de la computadora de la cámara estaba "
 "mal?"
 msgstr ""
 
-#: core/ag/hdrfix.c:593
+#: core/sac/hdrfix.c:593
 #, c-format
 msgid "La fecha es del año %d: ¿el reloj de la cámara sin configurar?"
 msgstr ""
 
-#: core/ag/hdrfix.c:616
+#: core/sac/hdrfix.c:616
 #, c-format
 msgid ""
 "%s = %s: en algunos observatorios se escribe positiva al oeste y en otros al "
 "este; sin el sitio en Preferencias no se puede saber cuál."
 msgstr ""
 
-#: core/ag/hdrfix.c:628
+#: core/sac/hdrfix.c:628
 #, c-format
 msgid ""
 "Falta SITELAT (latitud del sitio, como la escriben MaxIm y N.I.N.A.): sale "
 "de %s."
 msgstr ""
 
-#: core/ag/hdrfix.c:630
+#: core/sac/hdrfix.c:630
 #, c-format
 msgid "Falta SITELONG (longitud del sitio, positiva al este): sale de %s."
 msgstr ""
 
-#: core/ag/hdrfix.c:633
+#: core/sac/hdrfix.c:633
 #, c-format
 msgid "Falta SITEELEV (altura del sitio): sale de %s."
 msgstr ""
 
-#: core/ag/hdrfix.c:641
+#: core/sac/hdrfix.c:641
 msgid ""
 "SITELAT y SITELONG están en 0 (el sitio no estaba configurado en el programa "
 "de captura): se ponen los de Preferencias."
 msgstr ""
 
-#: core/ag/hdrfix.c:642
+#: core/sac/hdrfix.c:642
 msgid "La cabecera no dice dónde se observó: la latitud sale de Preferencias."
 msgstr ""
 
-#: core/ag/hdrfix.c:645
+#: core/sac/hdrfix.c:645
 msgid "SITELONG en 0: se pone la de Preferencias."
 msgstr ""
 
-#: core/ag/hdrfix.c:646
+#: core/sac/hdrfix.c:646
 msgid "La longitud sale de Preferencias (positiva al este)."
 msgstr ""
 
-#: core/ag/hdrfix.c:650
+#: core/sac/hdrfix.c:650
 msgid "La altura del sitio sale de Preferencias."
 msgstr ""
 
-#: core/ag/hdrfix.c:655
+#: core/sac/hdrfix.c:655
 msgid ""
 "Con el sitio en 0, la masa de aire y la altura que escribió el programa de "
 "captura no sirven."
 msgstr ""
 
-#: core/ag/hdrfix.c:660
+#: core/sac/hdrfix.c:660
 #, c-format
 msgid ""
 "El sitio de la cabecera (%.2f°, %.2f°) no es el de Preferencias (%.2f°, "
 "%.2f°); se usa el de la cabecera."
 msgstr ""
 
-#: core/ag/hdrfix.c:663
+#: core/sac/hdrfix.c:663
 msgid ""
 "No se sabe dónde se observó (ni en la cabecera ni en Preferencias): no se "
 "pueden calcular la altura ni la masa de aire."
 msgstr ""
 
-#: core/ag/hdrfix.c:675
+#: core/sac/hdrfix.c:675
 msgid ""
 "Falta EQUINOX; el equinoccio está en EPOCH, que la norma FITS ya no usa."
 msgstr ""
 
-#: core/ag/hdrfix.c:721
+#: core/sac/hdrfix.c:721
 #, c-format
 msgid "RA = «%s» no dice si está en horas o en grados; se toma en grados."
 msgstr ""
 
-#: core/ag/hdrfix.c:741
+#: core/sac/hdrfix.c:741
 #, c-format
 msgid ""
 "Falta OBJCTRA (ascensión recta del centro, la que leen Astrometrica y "
 "MaxIm): sale de %s."
 msgstr ""
 
-#: core/ag/hdrfix.c:743
+#: core/sac/hdrfix.c:743
 #, c-format
 msgid "Falta OBJCTDEC (declinación del centro): sale de %s."
 msgstr ""
 
-#: core/ag/hdrfix.c:747
+#: core/sac/hdrfix.c:747
 #, c-format
 msgid "Falta RA (en grados, la leen N.I.N.A., Siril y ASTAP): sale de %s."
 msgstr ""
 
-#: core/ag/hdrfix.c:749
+#: core/sac/hdrfix.c:749
 #, c-format
 msgid "Falta DEC (en grados): sale de %s."
 msgstr ""
 
-#: core/ag/hdrfix.c:753
+#: core/sac/hdrfix.c:753
 msgid ""
 "No hay EQUINOX: las coordenadas se toman como J2000 (algunos programas de "
 "captura escriben las del día)."
 msgstr ""
 
-#: core/ag/hdrfix.c:757
+#: core/sac/hdrfix.c:757
 msgid ""
 "No hay coordenadas del centro (OBJCTRA, RA ni WCS): sin ellas no se calculan "
 "la altura ni la masa de aire."
 msgstr ""
 
-#: core/ag/hdrfix.c:770
+#: core/sac/hdrfix.c:770
 #, c-format
 msgid ""
 "Con esta hora, sitio y coordenadas el campo queda %.0f° bajo el horizonte: "
 "revisá si la hora es local y no UT, o el signo de la longitud."
 msgstr ""
 
-#: core/ag/hdrfix.c:775
+#: core/sac/hdrfix.c:775
 #, c-format
 msgid "Falta OBJCTALT, la altura del centro a mitad de la exposición: %.1f°."
 msgstr ""
 
-#: core/ag/hdrfix.c:780
+#: core/sac/hdrfix.c:780
 #, c-format
 msgid "OBJCTALT dice %.1f° y con la hora, el sitio y las coordenadas da %.1f°."
 msgstr ""
 
-#: core/ag/hdrfix.c:786
+#: core/sac/hdrfix.c:786
 #, c-format
 msgid ""
 "Falta OBJCTAZ, el acimut del centro (desde el norte por el este): %.1f°."
 msgstr ""
 
-#: core/ag/hdrfix.c:791
+#: core/sac/hdrfix.c:791
 #, c-format
 msgid "Falta OBJCTHA, el ángulo horario del centro: %+.2f h."
 msgstr ""
 
-#: core/ag/hdrfix.c:798
+#: core/sac/hdrfix.c:798
 #, c-format
 msgid "Falta AIRMASS, la masa de aire a mitad de la exposición: %.3f."
 msgstr ""
 
-#: core/ag/hdrfix.c:802
+#: core/sac/hdrfix.c:802
 #, c-format
 msgid "AIRMASS se calculó con el sitio en 0; con el de Preferencias da %.3f."
 msgstr ""
 
-#: core/ag/hdrfix.c:806
+#: core/sac/hdrfix.c:806
 #, c-format
 msgid ""
 "AIRMASS dice %.3f y a mitad de la exposición da %.3f (¿calculada al "
 "comienzo, o con otro sitio?)."
 msgstr ""
 
-#: core/ag/hdrfix.c:810
+#: core/sac/hdrfix.c:810
 #, c-format
 msgid ""
 "El campo está a %.0f° de altura: la extinción y la refracción diferencial "
 "pesan."
 msgstr ""
 
-#: core/ag/hdrfix.c:817
+#: core/sac/hdrfix.c:817
 msgid "Falta LST, el tiempo sidéreo local a mitad de la exposición."
 msgstr ""
 
-#: core/ag/hdrfix.c:823
+#: core/sac/hdrfix.c:823
 msgid ""
 "Falta JD-HELIO, la fecha juliana heliocéntrica a mitad de la exposición "
 "(para curvas de luz)."
 msgstr ""
 
-#: core/ag/hdrfix.c:836
+#: core/sac/hdrfix.c:836
 #, c-format
 msgid "Falta XBINNING: sale de %s."
 msgstr ""
 
-#: core/ag/hdrfix.c:839
+#: core/sac/hdrfix.c:839
 #, c-format
 msgid "Falta YBINNING: sale de %s."
 msgstr ""
 
-#: core/ag/hdrfix.c:842
+#: core/sac/hdrfix.c:842
 #, c-format
 msgid "Falta XBINNING: sale de CCDSUM («%s»)."
 msgstr ""
 
-#: core/ag/hdrfix.c:843
+#: core/sac/hdrfix.c:843
 #, c-format
 msgid "Falta YBINNING: sale de CCDSUM («%s»)."
 msgstr ""
 
-#: core/ag/hdrfix.c:852
+#: core/sac/hdrfix.c:852
 #, c-format
 msgid "Falta XPIXSZ (ancho del píxel en µm): sale de %s."
 msgstr ""
 
-#: core/ag/hdrfix.c:855
+#: core/sac/hdrfix.c:855
 #, c-format
 msgid "Falta YPIXSZ: sale de %s."
 msgstr ""
 
-#: core/ag/hdrfix.c:858
+#: core/sac/hdrfix.c:858
 #, c-format
 msgid "Falta XPIXSZ: sale de Preferencias (%.2f µm)."
 msgstr ""
 
-#: core/ag/hdrfix.c:859
+#: core/sac/hdrfix.c:859
 msgid "Falta YPIXSZ: sale de Preferencias."
 msgstr ""
 
-#: core/ag/hdrfix.c:865
+#: core/sac/hdrfix.c:865
 #, c-format
 msgid "Falta EGAIN (ganancia en e⁻/ADU): GAIN = %g parece estar en e⁻/ADU."
 msgstr ""
 
-#: core/ag/hdrfix.c:867
+#: core/sac/hdrfix.c:867
 #, c-format
 msgid "Falta EGAIN (ganancia en e⁻/ADU): sale de Preferencias (%.2f)."
 msgstr ""
 
-#: core/ag/hdrfix.c:870
+#: core/sac/hdrfix.c:870
 #, c-format
 msgid ""
 "GAIN = %g es el ajuste de ganancia de la cámara, no e⁻/ADU; la ganancia en "
 "e⁻/ADU va en Preferencias."
 msgstr ""
 
-#: core/ag/hdrfix.c:877
+#: core/sac/hdrfix.c:877
 #, c-format
 msgid "Falta CCD-TEMP (temperatura del sensor): sale de %s."
 msgstr ""
 
-#: core/ag/hdrfix.c:884
+#: core/sac/hdrfix.c:884
 #, c-format
 msgid "Falta FOCALLEN (distancia focal en mm): sale de %s."
 msgstr ""
 
-#: core/ag/hdrfix.c:886
+#: core/sac/hdrfix.c:886
 #, c-format
 msgid "Falta FOCALLEN: sale de Preferencias (%.0f mm)."
 msgstr ""
 
-#: core/ag/hdrfix.c:890
+#: core/sac/hdrfix.c:890
 #, c-format
 msgid ""
 "FOCALLEN = %s parece estar en metros; MaxIm y los demás la esperan en "
 "milímetros."
 msgstr ""
 
-#: core/ag/hdrfix.c:895
+#: core/sac/hdrfix.c:895
 msgid "Falta APTDIA (apertura en mm): sale de APERTURE."
 msgstr ""
 
-#: core/ag/hdrfix.c:897
+#: core/sac/hdrfix.c:897
 #, c-format
 msgid "Falta APTDIA: sale de Preferencias (%.0f mm)."
 msgstr ""
 
-#: core/ag/hdrfix.c:903
+#: core/sac/hdrfix.c:903
 #, c-format
 msgid "Falta INSTRUME (la cámara): sale de %s."
 msgstr ""
 
-#: core/ag/hdrfix.c:907
+#: core/sac/hdrfix.c:907
 #, c-format
 msgid "Falta FILTER: sale de %s («%s»)."
 msgstr ""
 
-#: core/ag/hdrfix.c:910
+#: core/sac/hdrfix.c:910
 msgid "No dice el filtro: se toma como sin filtro (clear)."
 msgstr ""
 
-#: core/ag/hdrfix.c:917
+#: core/sac/hdrfix.c:917
 #, c-format
 msgid "Falta IMAGETYP: %s dice «%s»."
 msgstr ""
 
-#: core/ag/hdrfix.c:926
+#: core/sac/hdrfix.c:926
 msgid "Falta OBSERVER: sale de Preferencias."
 msgstr ""
 
-#: core/ag/hdrfix.c:926
+#: core/sac/hdrfix.c:926
 msgid "OBSERVER está vacío: se completa con Preferencias."
 msgstr ""
 
-#: core/ag/hdrfix.c:932
+#: core/sac/hdrfix.c:932
 msgid "Falta TELESCOP: sale de Preferencias."
 msgstr ""
 
-#: core/ag/hdrfix.c:932
+#: core/sac/hdrfix.c:932
 msgid "TELESCOP está vacío: se completa con Preferencias."
 msgstr ""
 
-#: core/ag/hdrfix.c:936
+#: core/sac/hdrfix.c:936
 msgid ""
 "OBJECT está vacío o falta: no se puede deducir; conviene escribir el nombre "
 "del objeto."
-msgstr ""
-
-#: core/ag/plate.c:250
-#, c-format
-msgid "falta la escala aproximada (focal y tamaño del píxel)"
-msgstr ""
-
-#: core/ag/plate.c:251
-#, c-format
-msgid "hay pocas estrellas detectadas (%d)"
-msgstr ""
-
-#: core/ag/plate.c:262
-#, c-format
-msgid "el catálogo tiene %d estrellas en el campo"
-msgstr ""
-
-#: core/ag/plate.c:290
-#, c-format
-msgid ""
-"no se pudo identificar el campo: revisar el centro, la escala y el catálogo"
-msgstr ""
-
-#: core/ag/plate.c:293
-#, c-format
-msgid "transformación degenerada"
-msgstr ""
-
-#: core/ag/plate.c:307
-#, c-format
-msgid "la reducción no convergió (%d estrellas de referencia)"
-msgstr ""
-
-#: core/ag/plate.c:312
-#, c-format
-msgid ""
-"orden %d, %d de %d estrellas de referencia, rms %.2f\" en AR y %.2f\" en Dec"
 msgstr ""
 
 #: ui/about.c:67
