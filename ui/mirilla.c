@@ -55,6 +55,9 @@ static gboolean on_lupa_expose(GtkWidget *wd, GdkEventExpose *ev, gpointer d)
                     if (img->nchan == 3) {
                         g = pm_lut_apply(&w->lut, img->data[plane + k]) / 255.0;
                         b = pm_lut_apply(&w->lut, img->data[2 * plane + k]) / 255.0;
+                    } else if (w->lut.cmap) {
+                        const unsigned char *c = w->lut.rgb[pm_lut_apply(&w->lut, img->data[k])];
+                        r = c[0] / 255.0; g = c[1] / 255.0; b = c[2] / 255.0;
                     } else g = b = r;
                     if (A.night) { r = 0.3 * r + 0.59 * g + 0.11 * b; g = b = 0; }
                 }
