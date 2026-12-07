@@ -151,6 +151,12 @@ Las isofotas ya no fallan con planetas y la Luna sobre cielo negro sin ruido: el
   [12.29, 12.43] y G = 0.06 [−0.04, 0.16], como el artículo.
 - Gráfico de la magnitud reducida contra el ángulo de fase con la curva ajustada, noches que se pueden quitar del
   ajuste y la tabla con los residuos en CSV.
+- **Período con la fase corregida**: cada observación se lleva a r = Δ = 1 UA y α = 0 con la curva ajustada, se le
+  resta el tiempo de luz y se abre el periodograma con todas las noches juntas. Al elegir el período se ajusta una
+  serie de Fourier y se toma la **amplitud**. Las observaciones corregidas también se guardan en CSV.
+- **Tamaño y forma**: el **diámetro** a partir de H y el albedo (con el rango del tipo taxonómico y el intervalo de
+  H; H se lleva a V con el color V − R) y la **elongación mínima** a/b ≥ 10^(0.4·A), con la amplitud llevada a
+  fase 0 según el tipo.
 
 ### Cámara y óptica (desde la 0.13)
 
@@ -760,7 +766,8 @@ F1 muestra la lista completa. Las teclas de una letra no actúan mientras se esc
   245).
 - Curva de fase: H, G de Bowell et al. (1989, *Asteroids II*, 524); H, G1, G2 de Muinonen et al. (2010, Icarus 209,
   542); H, G12\* de Penttilä et al. (2016, Planet. Space Sci. 123, 117). Método y datos de prueba de Tancredi et al.
-  (2012, Minor Planet Bull. 39, 14).
+  (2012, Minor Planet Bull. 39, 14). Diámetro: Fowler y Chillemi (1992) y Harris y Lagerros (2002); albedos por tipo
+  de Mainzer et al. (2011) y DeMeo y Carry (2013); amplitud y fase: Zappalà et al. (1990, A&A 231, 548).
 - Cámara: curva de transferencia de fotones de Janesick (2007, *Photon Transfer*, SPIE) y Howell (2006,
   *Handbook of CCD Astronomy*).
 - Los métodos y las fuentes de cada parte, con sus referencias, están en [`docs/REFERENCIAS.md`](docs/REFERENCIAS.md)

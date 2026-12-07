@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Photometria\n"
 "Report-Msgid-Bugs-To: https://github.com/sculptor-astro-soft/photometria/issues\n"
-"POT-Creation-Date: 2026-12-07 10:13-0300\n"
+"POT-Creation-Date: 2026-12-07 11:03-0300\n"
 "PO-Revision-Date: 2026-12-01\n"
 "Last-Translator: Sculptor Astro Soft\n"
 "Language-Team: French\n"
@@ -559,7 +559,7 @@ msgstr ""
 "l’ensemble (ou une seule comparaison, en DIF)"
 
 #: core/diffphot.c:903 core/diffphot.c:1050 core/diffphot.c:1073
-#: core/phase.c:401
+#: core/phase.c:401 ui/fase.c:464
 #, c-format
 msgid "no se pudo escribir «%s»"
 msgstr "impossible d’écrire « %s »"
@@ -1957,7 +1957,7 @@ msgstr ""
 msgid "Dónde empieza el cielo, como fracción del radio del recorte"
 msgstr "Où commence le ciel, en fraction du rayon de la vignette"
 
-#: ui/activity.c:412 ui/fase.c:382
+#: ui/activity.c:412 ui/fase.c:622
 msgid "α (°)"
 msgstr "α (°)"
 
@@ -4033,7 +4033,7 @@ msgstr "De la séance"
 msgid "Quitar"
 msgstr "Retirer"
 
-#: ui/calibui.c:575 ui/diffphot.c:2871 ui/fase.c:368 ui/series.c:671
+#: ui/calibui.c:575 ui/diffphot.c:2871 ui/fase.c:608 ui/series.c:671
 msgid "Vaciar"
 msgstr "Vider"
 
@@ -5323,7 +5323,7 @@ msgstr ""
 msgid "Guardar la tabla de estrellas"
 msgstr "Enregistrer la table d'étoiles"
 
-#: ui/cumulo.c:576 ui/fase.c:255
+#: ui/cumulo.c:576 ui/fase.c:293 ui/fase.c:463
 #, c-format
 msgid "Tabla guardada en %s"
 msgstr "Table enregistrée dans %s"
@@ -5369,7 +5369,7 @@ msgstr "Images"
 msgid "Color"
 msgstr "Couleur"
 
-#: ui/cumulo.c:660 ui/fase.c:383 ui/limmag.c:547 ui/mirilla.c:18
+#: ui/cumulo.c:660 ui/fase.c:623 ui/limmag.c:547 ui/mirilla.c:18
 msgid "Magnitud"
 msgstr "Magnitude"
 
@@ -5453,7 +5453,7 @@ msgstr "Rougissement : décale l'isochrone en couleur"
 msgid "Isocrona"
 msgstr "Isochrone"
 
-#: ui/cumulo.c:709 ui/fase.c:369
+#: ui/cumulo.c:709 ui/fase.c:609
 msgid "Guardar la tabla…"
 msgstr "Enregistrer la table…"
 
@@ -6080,7 +6080,7 @@ msgstr "Courbe de la nuit enregistrée : %s (%s)"
 msgid "Esta serie no se quita: se puede ocultar con su casilla."
 msgstr "Cette série ne se retire pas : masquez-la avec sa case."
 
-#: ui/diffphot.c:2323 ui/fase.c:379
+#: ui/diffphot.c:2323 ui/fase.c:619
 msgid "Noche"
 msgstr "Nuit"
 
@@ -7384,48 +7384,48 @@ msgstr "mémoire insuffisante pour exporter"
 msgid "no se pudo guardar"
 msgstr "impossible d'enregistrer"
 
-#: ui/fase.c:82
+#: ui/fase.c:105
 #, c-format
 msgid "ajuste %s"
 msgstr "ajustement %s"
 
-#: ui/fase.c:84
+#: ui/fase.c:107
 msgid "noches usadas"
 msgstr "nuits utilisées"
 
-#: ui/fase.c:87
+#: ui/fase.c:110
 msgid "noches quitadas"
 msgstr "nuits écartées"
 
-#: ui/fase.c:88
+#: ui/fase.c:111
 msgid "ángulo de fase α (°)"
 msgstr "angle de phase α (°)"
 
-#: ui/fase.c:88
+#: ui/fase.c:111
 msgid "magnitud reducida m − 5 log(rΔ)"
 msgstr "magnitude réduite m − 5 log(rΔ)"
 
-#: ui/fase.c:118
+#: ui/fase.c:144
 msgid "Agregá las curvas de cada noche (.pmcurve) o abrí una tabla de noches."
 msgstr ""
 "Ajoutez les courbes de chaque nuit (.pmcurve) ou ouvrez une table de nuits."
 
-#: ui/fase.c:120
+#: ui/fase.c:146
 #, c-format
 msgid "<b>%s</b> con %d noches, intervalos del 95 %%:\n"
 msgstr "<b>%s</b> avec %d nuits, intervalles à 95 %% :\n"
 
-#: ui/fase.c:124
+#: ui/fase.c:150
 #, c-format
 msgid "Residuo rms %.3f mag."
 msgstr "Résidu rms %.3f mag."
 
-#: ui/fase.c:127
+#: ui/fase.c:153
 #, c-format
 msgid " Fases de %.1f° a %.1f°."
 msgstr " Phases de %.1f° à %.1f°."
 
-#: ui/fase.c:129
+#: ui/fase.c:155
 msgid ""
 "\n"
 "<span foreground='#a05000'>La pendiente sale fuera del rango físico: las noches de fase chica pesan mucho o la rotación no se promedió bien.</span>"
@@ -7433,7 +7433,7 @@ msgstr ""
 "\n"
 "<span foreground='#a05000'>La pente sort du domaine physique : les nuits à faible phase pèsent beaucoup ou la rotation n’a pas été bien moyennée.</span>"
 
-#: ui/fase.c:131
+#: ui/fase.c:157
 msgid ""
 "\n"
 "<span foreground='#a05000'>Con fases menores que 30° G1 y G2 quedan poco determinados; H, G12* es más estable.</span>"
@@ -7441,7 +7441,7 @@ msgstr ""
 "\n"
 "<span foreground='#a05000'>Avec des phases inférieures à 30°, G1 et G2 sont mal déterminés ; H, G12* est plus stable.</span>"
 
-#: ui/fase.c:133
+#: ui/fase.c:159
 msgid ""
 "\n"
 "<span foreground='#a05000'>Sin fases chicas el efecto de oposición no se ve y H sale incierto.</span>"
@@ -7449,7 +7449,7 @@ msgstr ""
 "\n"
 "<span foreground='#a05000'>Sans petites phases, l’effet d’opposition n’apparaît pas et H est incertain.</span>"
 
-#: ui/fase.c:135
+#: ui/fase.c:161
 msgid ""
 "\n"
 "<span foreground='#a05000'>Hay noches en magnitudes diferenciales: la pendiente vale si las comparaciones son las mismas, pero H no queda en una escala absoluta.</span>"
@@ -7457,40 +7457,90 @@ msgstr ""
 "\n"
 "<span foreground='#a05000'>Certaines nuits sont en magnitudes différentielles : la pente est valable si les comparaisons sont les mêmes, mais H n’est pas sur une échelle absolue.</span>"
 
-#: ui/fase.c:202
+#: ui/fase.c:239
 msgid "Curvas de cada noche"
 msgstr "Courbes de chaque nuit"
 
-#: ui/fase.c:204
+#: ui/fase.c:241
 msgid "Curvas de luz (*.pmcurve)"
 msgstr "Courbes de lumière (*.pmcurve)"
 
-#: ui/fase.c:232
+#: ui/fase.c:270
 msgid "Tabla de noches"
 msgstr "Table de nuits"
 
-#: ui/fase.c:233
+#: ui/fase.c:271
 msgid "Tablas (*.csv, *.txt)"
 msgstr "Tables (*.csv, *.txt)"
 
-#: ui/fase.c:249
+#: ui/fase.c:287
 msgid "Guardar la tabla de noches"
 msgstr "Enregistrer la table de nuits"
 
-#: ui/fase.c:264
+#: ui/fase.c:302
 #, c-format
 msgid "noche %d"
 msgstr "nuit %d"
 
-#: ui/fase.c:323
+#: ui/fase.c:351
+#, c-format
+msgid "H en V = %.2f  →  <b>D ≈ %.1f km</b> con albedo %.3f"
+msgstr "H en V = %.2f  →  <b>D ≈ %.1f km</b> avec albédo %.3f"
+
+#: ui/fase.c:354
+#, c-format
+msgid ""
+" (de %.1f a %.1f km con el intervalo de H y los albedos %.2f–%.2f del tipo "
+"%s)"
+msgstr ""
+" (de %.1f à %.1f km avec l’intervalle de H et les albédos %.2f–%.2f du type "
+"%s)"
+
+#: ui/fase.c:358
+msgid "Falta el ajuste de la curva de fase para el diámetro.\n"
+msgstr "Il faut l’ajustement de la courbe de phase pour le diamètre.\n"
+
+#: ui/fase.c:362
+#, c-format
+msgid ""
+"Amplitud a fase 0: %.2f mag (pendiente %.3f mag/°)  →  <b>a/b ≥ %.2f</b>"
+msgstr ""
+"Amplitude à phase 0 : %.2f mag (pente %.3f mag/°)  →  <b>a/b ≥ %.2f</b>"
+
+#: ui/fase.c:365
+#, c-format
+msgid ""
+"\n"
+"Período %.5f h (%.6f d)."
+msgstr ""
+"\n"
+"Période %.5f h (%.6f j)."
+
+#: ui/fase.c:369 ui/fase.c:440 ui/fase.c:447
+msgid "El período necesita las curvas de cada noche (.pmcurve)."
+msgstr "La période a besoin des courbes de chaque nuit (.pmcurve)."
+
+#: ui/fase.c:435
+msgid "Primero hace falta el ajuste de la curva de fase."
+msgstr "Il faut d’abord l’ajustement de la courbe de phase."
+
+#: ui/fase.c:441
+msgid "corregida a fase 0"
+msgstr "corrigée à phase 0"
+
+#: ui/fase.c:448
+msgid "Guardar las observaciones corregidas"
+msgstr "Enregistrer les observations corrigées"
+
+#: ui/fase.c:504
 msgid "Curva de fase de asteroides — Photometria"
 msgstr "Courbe de phase d’astéroïdes — Photometria"
 
-#: ui/fase.c:339 ui/limmag.c:547
+#: ui/fase.c:520 ui/limmag.c:547
 msgid "Modelo"
 msgstr "Modèle"
 
-#: ui/fase.c:343
+#: ui/fase.c:524
 msgid ""
 "H, G: el sistema de la UAI desde 1985. H, G12*: un solo parámetro de "
 "pendiente, estable con pocas noches. H, G1, G2: el sistema de la UAI desde "
@@ -7500,11 +7550,11 @@ msgstr ""
 "pente, stable avec peu de nuits. H, G1, G2 : le système de l’UAI depuis "
 "2012, demande de grandes phases."
 
-#: ui/fase.c:347
+#: ui/fase.c:528
 msgid "Pesar con los errores de cada noche"
 msgstr "Pondérer par l’erreur de chaque nuit"
 
-#: ui/fase.c:348
+#: ui/fase.c:529
 msgid ""
 "Sin pesos, todas las noches cuentan igual: la rotación del asteroide suele "
 "dominar el error de una noche, no la fotometría"
@@ -7512,15 +7562,87 @@ msgstr ""
 "Sans poids, toutes les nuits comptent pareil : la rotation de l’astéroïde "
 "domine en général l’erreur d’une nuit, pas la photométrie"
 
-#: ui/fase.c:357
+#: ui/fase.c:544
+#, c-format
+msgid "tipo %s"
+msgstr "type %s"
+
+#: ui/fase.c:547
+msgid ""
+"Pone el albedo, el color V − R y el aumento de la amplitud con la fase "
+"típicos del tipo"
+msgstr ""
+"Règle l’albédo, la couleur V − R et l’augmentation de l’amplitude avec la "
+"phase typiques du type"
+
+#: ui/fase.c:550
+msgid "Albedo geométrico en V"
+msgstr "Albédo géométrique en V"
+
+#: ui/fase.c:553
+msgid ""
+"Color del asteroide entre V y el filtro de las magnitudes, para llevar H a V"
+" (0 si se midió en V; con R o sin filtro calibrado a R, V − R)"
+msgstr ""
+"Couleur de l’astéroïde entre V et le filtre des magnitudes, pour ramener H "
+"en V (0 si mesuré en V ; avec R ou sans filtre étalonné en R, V − R)"
+
+#: ui/fase.c:556
+msgid "Amplitud pico a pico de la curva de rotación (la pone el período)"
+msgstr ""
+"Amplitude crête à crête de la courbe de rotation (fixée par la période)"
+
+#: ui/fase.c:559
+msgid "Ángulo de fase al que se midió la amplitud"
+msgstr "Angle de phase auquel l’amplitude a été mesurée"
+
+#: ui/fase.c:561
+msgid "Albedo"
+msgstr "Albédo"
+
+#: ui/fase.c:565 ui/fase.c:626
+msgid "Amplitud"
+msgstr "Amplitude"
+
+#: ui/fase.c:567
+msgid "a α (°)"
+msgstr "à α (°)"
+
+#: ui/fase.c:570
+msgid "Período…"
+msgstr "Période…"
+
+#: ui/fase.c:570
+msgid ""
+"Periodograma de las observaciones llevadas a fase 0 con la curva ajustada y "
+"sin el tiempo de luz; al elegir un período se ajusta una serie de Fourier y "
+"se toma la amplitud"
+msgstr ""
+"Périodogramme des observations ramenées à phase 0 avec la courbe ajustée et "
+"sans le temps de lumière ; en choisissant une période, on ajuste une série "
+"de Fourier et on prend l’amplitude"
+
+#: ui/fase.c:571
+msgid "Guardar corregidas…"
+msgstr "Enregistrer corrigées…"
+
+#: ui/fase.c:571
+msgid "Las observaciones llevadas a fase 0, en CSV"
+msgstr "Les observations ramenées à phase 0, en CSV"
+
+#: ui/fase.c:585
+msgid "Tamaño y forma"
+msgstr "Taille et forme"
+
+#: ui/fase.c:597
 msgid "Guardar el gráfico…"
 msgstr "Enregistrer le graphique…"
 
-#: ui/fase.c:364
+#: ui/fase.c:604
 msgid "Agregar curvas…"
 msgstr "Ajouter des courbes…"
 
-#: ui/fase.c:364
+#: ui/fase.c:604
 msgid ""
 "Las curvas .pmcurve que guarda la Fotometría diferencial, una por noche: se "
 "toma la mediana de la noche y la geometría r, Δ, α guardada con el móvil"
@@ -7529,85 +7651,81 @@ msgstr ""
 " nuit : on prend la médiane de la nuit et la géométrie r, Δ, α enregistrée "
 "avec l’objet mobile"
 
-#: ui/fase.c:365
+#: ui/fase.c:605
 msgid "Abrir tabla…"
 msgstr "Ouvrir une table…"
 
-#: ui/fase.c:365
+#: ui/fase.c:605
 msgid "Columnas: noche, r, Δ, α, magnitud y error"
 msgstr "Colonnes : nuit, r, Δ, α, magnitude et erreur"
 
-#: ui/fase.c:366
+#: ui/fase.c:606
 msgid "Nueva fila"
 msgstr "Nouvelle ligne"
 
-#: ui/fase.c:367
+#: ui/fase.c:607
 msgid "Quitar fila"
 msgstr "Retirer la ligne"
 
-#: ui/fase.c:378 ui/process.c:310
+#: ui/fase.c:618 ui/process.c:310
 msgid "Usar"
 msgstr "Utiliser"
 
-#: ui/fase.c:380
+#: ui/fase.c:620
 msgid "r (UA)"
 msgstr "r (UA)"
 
-#: ui/fase.c:380
+#: ui/fase.c:620
 msgid "Distancia al Sol"
 msgstr "Distance au Soleil"
 
-#: ui/fase.c:381
+#: ui/fase.c:621
 msgid "Δ (UA)"
 msgstr "Δ (UA)"
 
-#: ui/fase.c:381
+#: ui/fase.c:621
 msgid "Distancia a la Tierra"
 msgstr "Distance à la Terre"
 
-#: ui/fase.c:382
+#: ui/fase.c:622
 msgid "Ángulo de fase"
 msgstr "Angle de phase"
 
-#: ui/fase.c:383
+#: ui/fase.c:623
 msgid "Mediana de la noche"
 msgstr "Médiane de la nuit"
 
-#: ui/fase.c:384
+#: ui/fase.c:624
 msgid "Error"
 msgstr "Erreur"
 
-#: ui/fase.c:384
+#: ui/fase.c:624
 msgid "√(Σσ²)/N de los puntos de la noche"
 msgstr "√(Σσ²)/N des points de la nuit"
 
-#: ui/fase.c:385
+#: ui/fase.c:625
 msgid "Puntos de la noche"
 msgstr "Points de la nuit"
 
-#: ui/fase.c:386
-msgid "Amplitud"
-msgstr "Amplitude"
-
-#: ui/fase.c:386
+#: ui/fase.c:626
 msgid ""
 "Percentil 90 menos percentil 10 de la noche: la variación por la rotación"
 msgstr ""
 "Centile 90 moins centile 10 de la nuit : la variation due à la rotation"
 
-#: ui/fase.c:387
+#: ui/fase.c:627
 msgid "Reducida"
 msgstr "Réduite"
 
-#: ui/fase.c:387
+#: ui/fase.c:627
 msgid "m − 5 log(rΔ)"
 msgstr "m − 5 log(rΔ)"
 
-#: ui/fase.c:388
+#: ui/fase.c:628
 msgid "Residuo"
 msgstr "Résidu"
 
-#: ui/fase.c:388
+#: ui/fase.c:628
 msgid "Reducida menos el modelo"
 msgstr "Réduite moins le modèle"
 

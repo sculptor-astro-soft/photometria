@@ -991,6 +991,21 @@ static void test_phase(void)
     CHECK(n == 2 && rd && !strcmp(rd[1].night, "2009-01-16") && fabs(rd[1].alpha - 0.6) < 1e-9 && fabs(rd[1].err - 0.024) < 1e-9,
           "lee la tabla (%d noches): %s", n, msg);
     free(rd);
+
+    /* Tamaño y forma. 1 Ceres: H = 3.34, p = 0.090 → D ≈ 950 km; ida y vuelta con el albedo. */
+    double D = pm_ast_diameter(3.34, 0.090);
+    CHECK(fabs(D - 950) < 15, "diámetro de Ceres %.0f km", D);
+    CHECK(fabs(pm_ast_albedo(3.34, D) - 0.090) < 1e-9, "albedo desde el diámetro");
+    /* 5088 Tancredi: A = 0.31 mag a α ≈ 7°, tipo C → a/b ≥ 1.29. */
+    double a0 = pm_amp_at_zero(0.31, 7, 0.015);
+    CHECK(fabs(a0 - 0.2813) < 1e-3 && fabs(pm_ast_elongation(a0) - 1.296) < 2e-3, "A(0) %.3f, a/b ≥ %.3f", a0, pm_ast_elongation(a0));
+    CHECK(pm_ast_types()[0].name && pm_ast_types()[0].pv > 0, "tabla de tipos");
+    /* Corrección de fase: en una noche sobre la curva da exactamente H. */
+    pm_phase_fit(PM_PHASE_HG, a, h, NULL, 15, 0, &f, msg, sizeof msg);
+    double m5 = pm_phase_eval(PM_PHASE_HG, f.p, 5.0) + 5 * log10(2.66 * 1.7);
+    CHECK(fabs(pm_phase_correct(&f, m5, 2.66, 1.7, 5.0) - f.p[0]) < 1e-9, "corrección a fase 0");
+    double c4[9] = { 12, 0.1, 0, 0.15, 0, 0, 0, 0, 0 };
+    CHECK(fabs(pm_fourier_amplitude(c4, 4) - 0.4) < 0.01, "amplitud de la serie %.3f", pm_fourier_amplitude(c4, 4));
 }
 
 static void test_cmd(void)

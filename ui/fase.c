@@ -7,6 +7,7 @@
 #include "plot.h"
 #include "../core/phase.h"
 #include "../core/diffphot.h"
+#include "../core/period.h"
 #include "i18n.h"
 
 #include <math.h>
@@ -23,12 +24,34 @@ static struct {
     int n, cap;
     int diff;                 /* alguna noche viene en magnitudes diferenciales */
     PmPhaseFit f;
+    /* Puntos de cada noche (solo las que vinieron de una curva). */
+    struct { double *jd, *m, *e; int n; } *pt;
+    GtkWidget *type, *albedo, *vr, *amp, *amp_alpha, *size_lbl, *per_lbl;
+    double P;                 /* período elegido (días), NaN si no */
 } F;
 
-static void add_night(const PmPhaseNight *p)
+static void add_night_pts(const PmPhaseNight *p, const double *jd, const double *m, const double *e, int n)
 {
-    if (F.n == F.cap) { F.cap = F.cap ? 2 * F.cap : 32; F.nt = realloc(F.nt, sizeof *F.nt * (size_t)F.cap); }
-    F.nt[F.n++] = *p;
+    if (F.n == F.cap) {
+        F.cap = F.cap ? 2 * F.cap : 32;
+        F.nt = realloc(F.nt, sizeof *F.nt * (size_t)F.cap);
+        F.pt = realloc(F.pt, sizeof *F.pt * (size_t)F.cap);
+    }
+    F.nt[F.n] = *p;
+    F.pt[F.n].n = jd ? n : 0;
+    F.pt[F.n].jd = jd ? g_memdup(jd, sizeof(double) * (guint)n) : NULL;
+    F.pt[F.n].m = jd ? g_memdup(m, sizeof(double) * (guint)n) : NULL;
+    F.pt[F.n].e = jd ? g_memdup(e, sizeof(double) * (guint)n) : NULL;
+    F.n++;
+}
+
+static void add_night(const PmPhaseNight *p) { add_night_pts(p, NULL, NULL, NULL, 0); }
+
+static void free_pts(int i)
+{
+    g_free(F.pt[i].jd); g_free(F.pt[i].m); g_free(F.pt[i].e);
+    F.pt[i].jd = F.pt[i].m = F.pt[i].e = NULL;
+    F.pt[i].n = 0;
 }
 
 static void fmt(char *o, size_t n, const char *f, double v)
@@ -101,6 +124,9 @@ static void plot(void)
     g_free(px); g_free(py); g_free(pe); g_free(ux); g_free(uy);
 }
 
+static void size_update(void);
+static GtkWidget *chooser(const char *title, GtkFileChooserAction act);
+
 static void refit(void)
 {
     double *a = g_new(double, F.n + 1), *h = g_new(double, F.n + 1), *e = g_new(double, F.n + 1);
@@ -142,6 +168,7 @@ static void refit(void)
     g_free(a); g_free(h); g_free(e);
     fill_store();
     plot();
+    size_update();
 }
 
 static void on_change(void) { refit(); }
@@ -197,6 +224,16 @@ static void add_filter(GtkWidget *fc, const char *name, const char *pat)
     gtk_file_chooser_add_filter(GTK_FILE_CHOOSER(fc), f);
 }
 
+/* Orden por fecha de la noche (las tablas y las curvas pueden llegar en cualquier orden). */
+static void sort_nights(void)
+{
+    for (int i = 1; i < F.n; i++)
+        for (int j = i; j > 0 && strcmp(F.nt[j].night, F.nt[j - 1].night) < 0; j--) {
+            PmPhaseNight t = F.nt[j]; F.nt[j] = F.nt[j - 1]; F.nt[j - 1] = t;
+            __typeof__(*F.pt) u = F.pt[j]; F.pt[j] = F.pt[j - 1]; F.pt[j - 1] = u;
+        }
+}
+
 static void on_add_curves(GtkButton *b, gpointer d)
 {
     GtkWidget *fc = chooser(_("Curvas de cada noche"), GTK_FILE_CHOOSER_ACTION_OPEN);
@@ -216,10 +253,11 @@ static void on_add_curves(GtkButton *b, gpointer d)
             p.r = c.r; p.delta = c.delta; p.alpha = c.alpha;
             p.use = isfinite(p.alpha) && isfinite(p.r) && isfinite(p.delta);
             if (!c.catalog) F.diff = 1;
-            add_night(&p);
+            add_night_pts(&p, c.jd, c.y, c.e, c.n);
             pm_curve_free(&c);
         }
         g_slist_free_full(l, g_free);
+        sort_nights();
         if (err->len) pm_status(0, "%s", err->str);
         g_string_free(err, TRUE);
         refit();
@@ -275,16 +313,159 @@ static void on_remove(GtkButton *b, gpointer d)
     int i;
     gtk_tree_model_get(m, &it, C_IDX, &i, -1);
     if (i < 0 || i >= F.n) return;
+    free_pts(i);
     memmove(&F.nt[i], &F.nt[i + 1], sizeof *F.nt * (size_t)(F.n - i - 1));
+    memmove(&F.pt[i], &F.pt[i + 1], sizeof *F.pt * (size_t)(F.n - i - 1));
     F.n--;
     refit();
 }
 
 static void on_clear(GtkButton *b, gpointer d)
 {
+    for (int i = 0; i < F.n; i++) free_pts(i);
     F.n = 0;
     F.diff = 0;
+    F.P = NAN;
     refit();
+}
+
+
+/* ---------- tamaño y forma ---------- */
+
+static int n_points(void)
+{
+    int k = 0;
+    for (int i = 0; i < F.n; i++) if (F.nt[i].use) k += F.pt[i].n;
+    return k;
+}
+
+static void size_update(void)
+{
+    if (!F.size_lbl) return;
+    GString *s = g_string_new(NULL);
+    int ti = gtk_combo_box_get_active(GTK_COMBO_BOX(F.type));
+    const PmAstType *ty = ti >= 0 && ti < 6 ? &pm_ast_types()[ti] : NULL;
+    double pv = gtk_spin_button_get_value(GTK_SPIN_BUTTON(F.albedo)), vr = gtk_spin_button_get_value(GTK_SPIN_BUTTON(F.vr));
+    if (F.f.ok) {
+        double hv = F.f.p[0] + vr, D = pm_ast_diameter(hv, pv);
+        g_string_append_printf(s, _("H en V = %.2f  →  <b>D ≈ %.1f km</b> con albedo %.3f"), hv, D, pv);
+        if (ty) {
+            double dmin = pm_ast_diameter(F.f.hi[0] + vr, ty->pv_hi), dmax = pm_ast_diameter(F.f.lo[0] + vr, ty->pv_lo);
+            g_string_append_printf(s, _(" (de %.1f a %.1f km con el intervalo de H y los albedos %.2f–%.2f del tipo %s)"),
+                                   dmin, dmax, ty->pv_lo, ty->pv_hi, ty->name);
+        }
+        g_string_append(s, ".\n");
+    } else g_string_append(s, _("Falta el ajuste de la curva de fase para el diámetro.\n"));
+    double A = gtk_spin_button_get_value(GTK_SPIN_BUTTON(F.amp)), al = gtk_spin_button_get_value(GTK_SPIN_BUTTON(F.amp_alpha));
+    if (A > 0) {
+        double slope = ty ? ty->slope : 0.018, a0 = pm_amp_at_zero(A, al, slope);
+        g_string_append_printf(s, _("Amplitud a fase 0: %.2f mag (pendiente %.3f mag/°)  →  <b>a/b ≥ %.2f</b>"), a0, slope, pm_ast_elongation(a0));
+    }
+    if (isfinite(F.P))
+        g_string_append_printf(s, _("\nPeríodo %.5f h (%.6f d)."), F.P * 24, F.P);
+    gtk_label_set_markup(GTK_LABEL(F.size_lbl), s->str);
+    g_string_free(s, TRUE);
+    gtk_label_set_text(GTK_LABEL(F.per_lbl), "");
+    if (!n_points()) gtk_label_set_text(GTK_LABEL(F.per_lbl), _("El período necesita las curvas de cada noche (.pmcurve)."));
+}
+
+static void on_type(GtkComboBox *c, gpointer d)
+{
+    int i = gtk_combo_box_get_active(c);
+    if (i >= 0 && i < 6) {
+        const PmAstType *t = &pm_ast_types()[i];
+        gtk_spin_button_set_value(GTK_SPIN_BUTTON(F.albedo), t->pv);
+        gtk_spin_button_set_value(GTK_SPIN_BUTTON(F.vr), t->vr);
+    }
+    size_update();
+}
+
+/* Observaciones llevadas a α = 0 y r = Δ = 1 UA, con el tiempo de luz restado. */
+static int corrected(double **t, double **y, double **e, int **night, char (**labels)[24], int *nn)
+{
+    int k = n_points();
+    *t = g_new(double, k + 1); *y = g_new(double, k + 1); *e = g_new(double, k + 1); *night = g_new(int, k + 1);
+    *labels = (char (*)[24])g_malloc0(24 * PM_NIGHTS_MAX);
+    int j = 0, nj = 0;
+    for (int i = 0; i < F.n; i++) {
+        const PmPhaseNight *p = &F.nt[i];
+        if (!p->use || !F.pt[i].n) continue;
+        int ni = nj < PM_NIGHTS_MAX ? nj : PM_NIGHTS_MAX - 1;
+        if (nj < PM_NIGHTS_MAX) snprintf((*labels)[nj], 24, "%s", p->night);
+        nj++;
+        for (int q = 0; q < F.pt[i].n; q++) {
+            double v = pm_phase_correct(&F.f, F.pt[i].m[q], p->r, p->delta, p->alpha);
+            if (!isfinite(v) || !isfinite(F.pt[i].jd[q])) continue;
+            (*t)[j] = F.pt[i].jd[q] - pm_light_time(p->delta);
+            (*y)[j] = v; (*e)[j] = F.pt[i].e[q]; (*night)[j] = ni; j++;
+        }
+    }
+    *nn = nj < PM_NIGHTS_MAX ? nj : PM_NIGHTS_MAX;
+    return j;
+}
+
+static void use_period(double P, double T0, void *d)
+{
+    double *t, *y, *e;
+    int *night, nn;
+    char (*labels)[24];
+    int n = corrected(&t, &y, &e, &night, &labels, &nn);
+    F.P = P;
+    double c[2 * PM_FOURIER_MAX + 1], off[PM_NIGHTS_MAX] = { 0 }, rms;
+    int m = 4, ok;
+    if (nn > 1) ok = pm_fourier_fit_nights(t, y, e, night, nn, n, 1 / P, m, T0, c, off, &rms) == 0;
+    else ok = pm_fourier_fit(t, y, e, n, 1 / P, m, T0, c, &rms) == 0;
+    if (ok) {
+        gtk_spin_button_set_value(GTK_SPIN_BUTTON(F.amp), pm_fourier_amplitude(c, m));
+        /* α típica de las noches usadas, para llevar la amplitud a fase 0. */
+        double *al = g_new(double, F.n + 1);
+        int k = 0;
+        for (int i = 0; i < F.n; i++) if (F.nt[i].use && F.pt[i].n && isfinite(F.nt[i].alpha)) al[k++] = F.nt[i].alpha;
+        for (int i = 1; i < k; i++) for (int q = i; q > 0 && al[q] < al[q - 1]; q--) { double x = al[q]; al[q] = al[q - 1]; al[q - 1] = x; }
+        if (k) gtk_spin_button_set_value(GTK_SPIN_BUTTON(F.amp_alpha), k % 2 ? al[k / 2] : 0.5 * (al[k / 2 - 1] + al[k / 2]));
+        g_free(al);
+    }
+    g_free(t); g_free(y); g_free(e); g_free(night); g_free(labels);
+    size_update();
+    gtk_window_present(GTK_WINDOW(F.win));
+}
+
+static void on_period(GtkButton *b, gpointer d)
+{
+    if (!F.f.ok) { pm_status(0, "%s", _("Primero hace falta el ajuste de la curva de fase.")); return; }
+    double *t, *y, *e;
+    int *night, nn;
+    char (*labels)[24];
+    int n = corrected(&t, &y, &e, &night, &labels, &nn);
+    if (n < 10) pm_status(0, "%s", _("El período necesita las curvas de cada noche (.pmcurve)."));
+    else pm_period_window(GTK_WINDOW(F.win), _("corregida a fase 0"), t, y, e, n, night, nn, labels, use_period, NULL);
+    g_free(t); g_free(y); g_free(e); g_free(night); g_free(labels);
+}
+
+static void on_save_corr(GtkButton *b, gpointer d)
+{
+    if (!F.f.ok || !n_points()) { pm_status(0, "%s", _("El período necesita las curvas de cada noche (.pmcurve).")); return; }
+    GtkWidget *fc = chooser(_("Guardar las observaciones corregidas"), GTK_FILE_CHOOSER_ACTION_SAVE);
+    gtk_file_chooser_set_do_overwrite_confirmation(GTK_FILE_CHOOSER(fc), TRUE);
+    gtk_file_chooser_set_current_name(GTK_FILE_CHOOSER(fc), "fase0.csv");
+    if (gtk_dialog_run(GTK_DIALOG(fc)) == GTK_RESPONSE_ACCEPT) {
+        char *p = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(fc));
+        double *t, *y, *e;
+        int *night, nn;
+        char (*labels)[24];
+        int n = corrected(&t, &y, &e, &night, &labels, &nn);
+        FILE *o = fopen(p, "w");
+        if (o) {
+            fprintf(o, "# %s; H = %.4f; JD sin el tiempo de luz; magnitud a r = Δ = 1 UA y α = 0\n", pm_phase_model_name(F.f.model), F.f.p[0]);
+            fprintf(o, "noche,jd,mag_fase0,error\n");
+            for (int i = 0; i < n; i++) fprintf(o, "%s,%.6f,%.4f,%.4f\n", labels[night[i]], t[i], y[i], e[i]);
+            fclose(o);
+            pm_status(1, _("Tabla guardada en %s"), p);
+        } else pm_status(0, _("no se pudo escribir «%s»"), p);
+        g_free(t); g_free(y); g_free(e); g_free(night); g_free(labels);
+        g_free(p);
+    }
+    gtk_widget_destroy(fc);
 }
 
 static void on_plot_save(GtkButton *b, gpointer d) { pm_plot_export_dialog(F.pl, GTK_WINDOW(F.win), "curva_de_fase.png"); }
@@ -323,7 +504,7 @@ static void build(void)
     gtk_window_set_title(GTK_WINDOW(F.win), _("Curva de fase de asteroides — Photometria"));
     gtk_window_set_transient_for(GTK_WINDOW(F.win), GTK_WINDOW(A.window));
     gtk_window_set_destroy_with_parent(GTK_WINDOW(F.win), TRUE);
-    gtk_window_set_default_size(GTK_WINDOW(F.win), 1000, 720);
+    gtk_window_set_default_size(GTK_WINDOW(F.win), 1040, 760);
     g_signal_connect(F.win, "delete-event", G_CALLBACK(gtk_widget_hide_on_delete), NULL);
     GtkWidget *vp = gtk_vpaned_new();
     gtk_container_add(GTK_CONTAINER(F.win), vp);
@@ -354,6 +535,65 @@ static void build(void)
     gtk_misc_set_alignment(GTK_MISC(F.res), 0, 0);
     gtk_widget_set_size_request(F.res, 310, -1);
     gtk_box_pack_start(GTK_BOX(side), F.res, FALSE, FALSE, 6);
+
+    /* tamaño y forma */
+    GtkWidget *sf = gtk_table_new(4, 4, FALSE);
+    F.type = gtk_combo_box_new_text();
+    for (const PmAstType *t = pm_ast_types(); t->name; t++) {
+        char b[32];
+        snprintf(b, sizeof b, _("tipo %s"), t->name);
+        gtk_combo_box_append_text(GTK_COMBO_BOX(F.type), b);
+    }
+    gtk_widget_set_tooltip_text(F.type, _("Pone el albedo, el color V − R y el aumento de la amplitud con la fase típicos del tipo"));
+    F.albedo = gtk_spin_button_new_with_range(0.01, 1, 0.01);
+    gtk_spin_button_set_digits(GTK_SPIN_BUTTON(F.albedo), 3);
+    gtk_widget_set_tooltip_text(F.albedo, _("Albedo geométrico en V"));
+    F.vr = gtk_spin_button_new_with_range(-1, 2, 0.01);
+    gtk_spin_button_set_digits(GTK_SPIN_BUTTON(F.vr), 2);
+    gtk_widget_set_tooltip_text(F.vr, _("Color del asteroide entre V y el filtro de las magnitudes, para llevar H a V (0 si se midió en V; con R o sin filtro calibrado a R, V − R)"));
+    F.amp = gtk_spin_button_new_with_range(0, 3, 0.01);
+    gtk_spin_button_set_digits(GTK_SPIN_BUTTON(F.amp), 2);
+    gtk_widget_set_tooltip_text(F.amp, _("Amplitud pico a pico de la curva de rotación (la pone el período)"));
+    F.amp_alpha = gtk_spin_button_new_with_range(0, 120, 0.1);
+    gtk_spin_button_set_digits(GTK_SPIN_BUTTON(F.amp_alpha), 1);
+    gtk_widget_set_tooltip_text(F.amp_alpha, _("Ángulo de fase al que se midió la amplitud"));
+    gtk_table_attach(GTK_TABLE(sf), F.type, 0, 2, 0, 1, GTK_FILL, 0, 2, 1);
+    gtk_table_attach(GTK_TABLE(sf), gtk_label_new(_("Albedo")), 0, 1, 1, 2, GTK_FILL, 0, 2, 1);
+    gtk_table_attach(GTK_TABLE(sf), F.albedo, 1, 2, 1, 2, GTK_FILL, 0, 2, 1);
+    gtk_table_attach(GTK_TABLE(sf), gtk_label_new("V − R"), 2, 3, 1, 2, GTK_FILL, 0, 2, 1);
+    gtk_table_attach(GTK_TABLE(sf), F.vr, 3, 4, 1, 2, GTK_FILL, 0, 2, 1);
+    gtk_table_attach(GTK_TABLE(sf), gtk_label_new(_("Amplitud")), 0, 1, 2, 3, GTK_FILL, 0, 2, 1);
+    gtk_table_attach(GTK_TABLE(sf), F.amp, 1, 2, 2, 3, GTK_FILL, 0, 2, 1);
+    gtk_table_attach(GTK_TABLE(sf), gtk_label_new(_("a α (°)")), 2, 3, 2, 3, GTK_FILL, 0, 2, 1);
+    gtk_table_attach(GTK_TABLE(sf), F.amp_alpha, 3, 4, 2, 3, GTK_FILL, 0, 2, 1);
+    GtkWidget *pb = gtk_hbox_new(TRUE, 3);
+    gtk_box_pack_start(GTK_BOX(pb), button(_("Período…"), _("Periodograma de las observaciones llevadas a fase 0 con la curva ajustada y sin el tiempo de luz; al elegir un período se ajusta una serie de Fourier y se toma la amplitud"), G_CALLBACK(on_period)), TRUE, TRUE, 0);
+    gtk_box_pack_start(GTK_BOX(pb), button(_("Guardar corregidas…"), _("Las observaciones llevadas a fase 0, en CSV"), G_CALLBACK(on_save_corr)), TRUE, TRUE, 0);
+    gtk_table_attach(GTK_TABLE(sf), pb, 0, 4, 3, 4, GTK_FILL, 0, 2, 3);
+    GtkWidget *sv = gtk_vbox_new(FALSE, 3);
+    gtk_box_pack_start(GTK_BOX(sv), sf, FALSE, FALSE, 0);
+    F.size_lbl = gtk_label_new("");
+    F.per_lbl = gtk_label_new("");
+    for (int q = 0; q < 2; q++) {
+        GtkWidget *l = q ? F.per_lbl : F.size_lbl;
+        gtk_label_set_line_wrap(GTK_LABEL(l), TRUE);
+        gtk_label_set_selectable(GTK_LABEL(l), TRUE);
+        gtk_misc_set_alignment(GTK_MISC(l), 0, 0);
+        gtk_widget_set_size_request(l, 300, -1);
+        gtk_box_pack_start(GTK_BOX(sv), l, FALSE, FALSE, 0);
+    }
+    GtkWidget *fr = gtk_frame_new(_("Tamaño y forma"));
+    gtk_container_set_border_width(GTK_CONTAINER(sv), 4);
+    gtk_container_add(GTK_CONTAINER(fr), sv);
+    gtk_box_pack_start(GTK_BOX(side), fr, FALSE, FALSE, 0);
+    gtk_combo_box_set_active(GTK_COMBO_BOX(F.type), 0);
+    g_signal_connect(F.type, "changed", G_CALLBACK(on_type), NULL);
+    gtk_spin_button_set_value(GTK_SPIN_BUTTON(F.albedo), pm_ast_types()[0].pv);
+    gtk_spin_button_set_value(GTK_SPIN_BUTTON(F.vr), pm_ast_types()[0].vr);
+    g_signal_connect(F.albedo, "value-changed", G_CALLBACK(size_update), NULL);
+    g_signal_connect(F.vr, "value-changed", G_CALLBACK(size_update), NULL);
+    g_signal_connect(F.amp, "value-changed", G_CALLBACK(size_update), NULL);
+    g_signal_connect(F.amp_alpha, "value-changed", G_CALLBACK(size_update), NULL);
     gtk_box_pack_end(GTK_BOX(side), button(_("Guardar el gráfico…"), NULL, G_CALLBACK(on_plot_save)), FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(top), side, FALSE, FALSE, 0);
     gtk_paned_pack1(GTK_PANED(vp), top, TRUE, FALSE);
@@ -406,7 +646,12 @@ void pm_fase_window(const char *table)
         for (int i = 0; i < n; i++) add_night(&v[i]);
         free(v);
     }
-    if (!F.cap) { F.cap = 32; F.nt = calloc((size_t)F.cap, sizeof *F.nt); }
+    if (!F.cap) {
+        F.cap = 32;
+        F.nt = calloc((size_t)F.cap, sizeof *F.nt);
+        F.pt = calloc((size_t)F.cap, sizeof *F.pt);
+        F.P = NAN;
+    }
     gtk_widget_show(F.win);
     gtk_window_present(GTK_WINDOW(F.win));
     refit();

@@ -419,3 +419,62 @@ int pm_phase_save(const char *path, const PmPhaseNight *nt, int n, const PmPhase
     msg[0] = 0;
     return 0;
 }
+
+/* ---------- tamaño y forma ---------- */
+
+double pm_ast_diameter(double hv, double pv)
+{
+    if (!(pv > 0) || !isfinite(hv)) return NAN;
+    return 1329.0 / sqrt(pv) * pow(10, -hv / 5);
+}
+
+double pm_ast_albedo(double hv, double d_km)
+{
+    if (!(d_km > 0) || !isfinite(hv)) return NAN;
+    double x = 1329.0 / d_km * pow(10, -hv / 5);
+    return x * x;
+}
+
+const PmAstType *pm_ast_types(void)
+{
+    /* Albedos: Mainzer et al. (2011, ApJ 741, 90) y DeMeo y Carry (2013); pendientes de la
+     * amplitud: Zappalà et al. (1990, A&A 231, 548); colores V − R: Dandy et al. (2003). */
+    static const PmAstType t[] = {
+        { "C", 0.06, 0.03, 0.10, 0.015, 0.38 },
+        { "S", 0.25, 0.15, 0.35, 0.030, 0.46 },
+        { "M / X", 0.15, 0.10, 0.25, 0.013, 0.40 },
+        { "E", 0.45, 0.35, 0.60, 0.013, 0.40 },
+        { "V", 0.35, 0.25, 0.50, 0.030, 0.47 },
+        { "D / P", 0.05, 0.03, 0.08, 0.015, 0.45 },
+        { NULL, 0, 0, 0, 0, 0 } };
+    return t;
+}
+
+double pm_amp_at_zero(double amp, double alpha, double slope)
+{
+    if (!isfinite(amp) || !isfinite(alpha)) return NAN;
+    return amp / (1 + slope * fabs(alpha));
+}
+
+double pm_ast_elongation(double amp0)
+{
+    return isfinite(amp0) ? pow(10, 0.4 * amp0) : NAN;
+}
+
+double pm_phase_correct(const PmPhaseFit *f, double mag, double r, double delta, double alpha)
+{
+    if (!f || !f->ok) return NAN;
+    return pm_reduced_mag(mag, r, delta) - (pm_phase_eval(f->model, f->p, alpha) - f->p[0]);
+}
+
+double pm_fourier_amplitude(const double *c, int m)
+{
+    double lo = INFINITY, hi = -INFINITY;
+    for (int i = 0; i < 2000; i++) {
+        double ph = 2 * M_PI * i / 2000.0, v = c[0];
+        for (int k = 1; k <= m; k++) v += c[2 * k - 1] * cos(k * ph) + c[2 * k] * sin(k * ph);
+        if (v < lo) lo = v;
+        if (v > hi) hi = v;
+    }
+    return hi - lo;
+}

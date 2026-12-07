@@ -57,6 +57,35 @@ void   pm_phase_night_from(const double *mag, const double *err, int n, PmPhaseN
 int    pm_phase_load(const char *path, PmPhaseNight **out, char *msg, size_t len);
 int    pm_phase_save(const char *path, const PmPhaseNight *nt, int n, const PmPhaseFit *f, char *msg, size_t len);
 
+/* ---------- tamaño y forma ---------- */
+
+/* Diámetro (km) desde H en V y el albedo geométrico: D = 1329 / √p · 10^(−H/5)
+ * (Fowler y Chillemi 1992; Harris y Lagerros 2002). */
+double pm_ast_diameter(double hv, double pv);
+/* Albedo desde H en V y el diámetro (km). */
+double pm_ast_albedo(double hv, double d_km);
+
+typedef struct {
+    const char *name;         /* tipo taxonómico */
+    double pv, pv_lo, pv_hi;  /* albedo típico y rango */
+    double slope;             /* aumento de la amplitud con la fase (mag/°), Zappalà et al. 1990 */
+    double vr;                /* V − R típico */
+} PmAstType;
+/* Tabla de tipos (C, S, M, E, V…), terminada en name == NULL. */
+const PmAstType *pm_ast_types(void);
+
+/* Amplitud llevada a fase 0: A(0) = A(α) / (1 + s·α) (Zappalà et al. 1990). */
+double pm_amp_at_zero(double amp, double alpha, double slope);
+/* Elongación mínima a/b ≥ 10^(0.4·A) para un elipsoide visto de canto. */
+double pm_ast_elongation(double amp0);
+
+/* Magnitud de una observación llevada a r = Δ = 1 UA y α = 0 con la curva
+ * ajustada: m − 5 log(rΔ) − [Φ(α) − H]. */
+double pm_phase_correct(const PmPhaseFit *f, double mag, double r, double delta, double alpha);
+
+/* Amplitud pico a pico de una serie de Fourier de orden m (coeficientes de pm_fourier_fit). */
+double pm_fourier_amplitude(const double *c, int m);
+
 /* Cuantil de la t de Student con nu grados de libertad. */
 double pm_student_t(double p, int nu);
 
