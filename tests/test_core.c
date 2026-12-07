@@ -23,6 +23,7 @@
 #include "../core/adjust.h"
 #include "../core/rgb.h"
 #include "../core/camchar.h"
+#include "../core/cmd.h"
 #include "../core/contour.h"
 #include "../core/comet.h"
 #include "../core/deconv.h"
@@ -918,6 +919,109 @@ static void test_camchar(void)
           "viñeteo: centro óptico (%.1f, %.1f), esquina %.2f, 90 %% a %.0f px", vg.cx, vg.cy, vg.corner[0], vg.r90);
     if (ok) pm_vignette_free(&vg);
     pm_image_free(v);
+    rng = rng0;
+}
+
+static int cmp_double(const void *a, const void *b)
+{
+    double x = *(const double *)a, y = *(const double *)b;
+    return x < y ? -1 : x > y;
+}
+
+static void test_cmd(void)
+{
+    uint64_t rng0 = rng;
+    const int W = 500, H = 400, NS = 900;
+    /* cúmulo de King (rc = 40 px) con una secuencia: B − V = 0.3 + 0.12·(V − 12) y unas gigantes rojas */
+    double *X = malloc(sizeof(double) * NS), *Y = malloc(sizeof(double) * NS), *Vm = malloc(sizeof(double) * NS), *BV = malloc(sizeof(double) * NS);
+    int n = 0;
+    while (n < NS) {
+        double x, y;
+        if (n < 700) {
+            double r;
+            /* King con rt muy grande: Σ ∝ 1/(1 + (r/rc)²), rc = 40, hasta 500 px */
+            double u = urand(), X2 = 500.0 / 40;
+            r = 40 * sqrt(exp(u * log(1 + X2 * X2)) - 1);
+            double t = 2 * M_PI * urand();
+            x = 260 + r * cos(t); y = 190 + r * sin(t);
+        } else { x = W * urand(); y = H * urand(); }   /* campo */
+        if (x < 15 || y < 15 || x > W - 15 || y > H - 15) continue;
+        X[n] = x; Y[n] = y;
+        Vm[n] = 11 + 6 * pow(urand(), 0.6);
+        BV[n] = n % 9 == 0 ? 1.1 + 0.1 * urand() : 0.3 + 0.12 * (Vm[n] - 12);
+        n++;
+    }
+    /* sistema instrumental: b = B + 1.2 + 0.08·(B − V), v = V + 0.9 − 0.03·(B − V) */
+    PmImage *im[2];
+    for (int k = 0; k < 2; k++) {
+        im[k] = pm_image_new(W, H, 1);
+        for (int i = 0; i < W * H; i++) im[k]->data[i] = (float)(200 + 6 * gauss());
+        double dx = k ? 0 : 3.3, dy = k ? 0 : -2.1;
+        for (int i = 0; i < NS; i++) {
+            double B = Vm[i] + BV[i], m = k ? Vm[i] + 0.9 - 0.03 * BV[i] : B + 1.2 + 0.08 * BV[i];
+            add_gauss_star(im[k], X[i] + dx, Y[i] + dy, pow(10, -0.4 * (m - 25)), 1.3);
+        }
+        pm_header_set_double(im[k]->hdr, "EXPTIME", 1, NULL);
+    }
+    int band[2] = { 0, 1 };
+    PmCmdParams p;
+    pm_cmd_defaults(&p);
+    PmCmd c;
+    char msg[400];
+    int ok = pm_cmd_measure(im, band, 2, 1, &p, &c, msg, sizeof msg) == 0;
+    CHECK(ok && c.n > 500 && fabs(c.xf[0].c + 3.3) < 0.1 && fabs(c.xf[0].f - 2.1) < 0.1,
+          "cúmulo: %d estrellas medidas, B alineada (%.2f, %.2f) (%s)", c.n, c.xf[0].c, c.xf[0].f, msg);
+    CHECK(ok && fabs(c.cx - 260) < 8 && fabs(c.cy - 190) < 8, "cúmulo: centro (%.1f, %.1f)", c.cx, c.cy);
+    /* catálogo: 120 estrellas sueltas del campo con B y V */
+    PmCmdCat *cat = calloc(150, sizeof *cat);
+    int nc = 0;
+    for (int i = 0; i < NS && nc < 150; i += 3) {
+        cat[nc].x = X[i]; cat[nc].y = Y[i];
+        for (int b = 0; b < PM_CMD_NB; b++) cat[nc].mag[b] = NAN;
+        cat[nc].mag[0] = Vm[i] + BV[i]; cat[nc].mag[1] = Vm[i];
+        nc++;
+    }
+    ok = ok && pm_cmd_calibrate(&c, cat, nc, 0, 1, 1.5, 1, msg, sizeof msg) == 0;
+    if (getenv("PM_DEBUG_CMD"))
+        for (int i = 0; i < c.n; i++) if (c.st[i].cat >= 0 && !c.st[i].crowded) {
+            const PmCmdCat *q = &cat[c.st[i].cat];
+            printf("DBG\t%.1f\t%.1f\t%.3f\t%.3f\t%.3f\t%.3f\n", c.st[i].x, c.st[i].y, q->mag[0] - q->mag[1],
+                   c.st[i].inst[0] - q->mag[0] - 1.2 - 0.08 * (q->mag[0] - q->mag[1]), c.st[i].inst[1] - q->mag[1] - 0.9 + 0.03 * (q->mag[0] - q->mag[1]), q->mag[1]);
+        }
+    CHECK(ok && fabs(c.zp[0] + 0.08 * 0.6 - 1.2 - 0.08 * 0.6) < 0.04 && fabs(c.kcol[0] - 0.08) < 0.06 && fabs(c.zp[1] - 0.9) < 0.04 && fabs(c.kcol[1] + 0.03) < 0.06,
+          "cúmulo: calibración B zp %.3f k %.3f, V zp %.3f k %.3f (%s)", c.zp[0], c.kcol[0], c.zp[1], c.kcol[1], msg);
+    /* color calibrado de una estrella suelta brillante */
+    double dev[400];
+    int nchk = 0;
+    for (int i = 0; ok && i < c.n; i++) {
+        PmCmdStar *s = &c.st[i];
+        if (s->crowded || s->saturated || !isfinite(s->cal[0]) || !isfinite(s->cal[1]) || s->cal[1] > 14) continue;
+        for (int j = 0; j < NS; j++)
+            if (hypot(X[j] - s->x, Y[j] - s->y) < 0.7 && nchk < 400) { dev[nchk++] = fabs(s->cal[0] - s->cal[1] - BV[j]); break; }
+    }
+    qsort(dev, (size_t)nchk, sizeof(double), cmp_double);
+    double medd = nchk ? dev[nchk / 2] : 9;
+    CHECK(nchk > 20 && medd < 0.03, "cúmulo: B − V calibrado de las brillantes (error mediano %.3f en %d)", medd, nchk);
+    PmKing kg;
+    {
+        /* el ajuste solo, con las posiciones verdaderas */
+        PmCmd t;
+        memset(&t, 0, sizeof t);
+        t.st = calloc(NS, sizeof(PmCmdStar));
+        for (int i = 0; i < NS; i++) { t.st[i].x = X[i]; t.st[i].y = Y[i]; for (int b = 0; b < PM_CMD_NB; b++) t.st[i].inst[b] = t.st[i].cal[b] = NAN; t.st[i].inst[1] = Vm[i]; }
+        t.n = NS;
+        pm_cmd_center(&t, W, H);
+        int r0 = pm_cmd_king(&t, W, H, NAN, 1, 16, &kg);
+        if (getenv("PM_DEBUG_CMD")) for (int i = 0; i < kg.nb; i++) printf("KG %.1f %.6f %.6f model %.6f\n", kg.r[i], kg.dens[i], kg.err[i], pm_king_eval(&kg, kg.r[i]));
+        CHECK(r0 == 0 && kg.rc > 30 && kg.rc < 52, "King: con las posiciones verdaderas rc %.1f ± %.1f px (verdadero 40), fondo %.2g", kg.rc, kg.rc_err, kg.bg);
+        free(t.st);
+    }
+    ok = ok && pm_cmd_king(&c, W, H, 15.5, 1, 16, &kg) == 0;
+    /* con las detecciones el centro queda incompleto (estrellas encimadas) y rc sale más grande */
+    CHECK(ok && kg.rc > 30 && kg.rc < 100, "cúmulo: King con las detecciones rc %.1f ± %.1f px (verdadero 40, el centro incompleto lo agranda)", kg.rc, kg.rc_err);
+    pm_cmd_free(&c);
+    free(cat); free(X); free(Y); free(Vm); free(BV);
+    pm_image_free(im[0]); pm_image_free(im[1]);
     rng = rng0;
 }
 
@@ -2441,6 +2545,7 @@ int main(void)
     test_adjust();
     test_rgb();
     test_camchar();
+    test_cmd();
     test_seeing();
     test_growth();
     test_series();
