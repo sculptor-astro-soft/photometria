@@ -1,10 +1,11 @@
-/* Photometria — adaptador para el código de Astrographia en core/ag/:
- * su Header es el PmHeader de Photometria (las funciones son las mismas).
+/* Photometria — la cabecera para el núcleo común (core/sac, Sculptor Astro Core).
+ * Se compila con -DSAC_HOST_HEADER='"sac_host.h"' (ver el Makefile): así wcs, hdrfix y la
+ * reducción de placa del núcleo trabajan sobre el PmHeader de Photometria, sin copias.
  * Copyright (C) 2026 Sculptor Astro Soft. GPL v3 o posterior. */
-#ifndef AG_FITS_H
-#define AG_FITS_H
+#ifndef PM_SAC_HOST_H
+#define PM_SAC_HOST_H
 
-#include "../header.h"
+#include "header.h"
 
 typedef PmHeader Header;
 

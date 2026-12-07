@@ -1,5 +1,5 @@
 /* Photometria — solución de placa para agregar el WCS a la imagen, con la
- * reducción de Astrographia (core/ag/: plate, catalog, wcs, match).
+ * reducción de placa del núcleo común (core/sac/: plate, catalog, wcs, match).
  * Copyright (C) 2026 Sculptor Astro Soft. GPL v3 o posterior. */
 #ifndef PM_PLATESOLVE_H
 #define PM_PLATESOLVE_H
