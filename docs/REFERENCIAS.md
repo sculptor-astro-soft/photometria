@@ -86,6 +86,28 @@ Referencias básicas de cada operación de Photometria: los métodos que se usan
 - **FFT** radix 2 (Cooley, J. W. & Tukey, J. W. 1965, Math. Comp. 19, 297).
 - **Wavelets à trous** (B3-spline), previstas: Starck & Murtagh 2006.
 
+## Escalas, falso color y ajustes de los datos
+
+- **Escala asinh** que conserva el color: Lupton, R., Gunn, J. E. & Szalay, A. 1999, AJ 118, 1406; Lupton, R. et al. 2004, PASP 116, 133.
+- **Escalas logarítmica, potencia, cuadrática y sinh** de la vista: como las de SAOImage DS9 (Joye, W. A. & Mandel, E. 2003, ASP Conf. Ser. 295, 489).
+- **Función de tonos medios** (MTF): la de la transformación de histograma de PixInsight (Pleiades Astrophoto); lleva el gris m al 0.5.
+- **Ecualización adaptativa limitada (CLAHE)**: Zuiderveld, K. 1994, «Contrast Limited Adaptive Histogram Equalization», *Graphics Gems IV*, 474; Pizer, S. M. et al. 1987, *Computer Vision, Graphics and Image Processing* 39, 355.
+- **Curvas suaves que no oscilan** (cúbica de Hermite monótona): Fritsch, F. N. & Carlson, R. E. 1980, SIAM J. Numer. Anal. 17, 238.
+- **Mapas de color**: Viridis (van der Walt, S. & Smith, N. 2015, matplotlib); Cubehelix (Green, D. A. 2011, Bull. Astr. Soc. India 39, 289), con brillo creciente que también se lee impreso en gris. Divergente de ColorBrewer (Brewer, C. A., RdBu).
+- **Luminancia y saturación**: coeficientes de Rec. ITU-R BT.709.
+
+## Operaciones entre imágenes
+
+- **Lenguaje de la cuenta**: análisis descendente recursivo (Aho, A. V., Lam, M. S., Sethi, R. & Ullman, J. D., *Compilers: Principles, Techniques, and Tools*, 2.ª ed., 2006); la idea de operar con imágenes por letras, como `imexpr` de IRAF y PixelMath de PixInsight.
+
+## Color RGB
+
+- **Correlación de fase** para el corrimiento entre canales: Kuglin, C. D. & Hines, D. C. 1975, Proc. IEEE Int. Conf. on Cybernetics and Society, 163; refinamiento subpíxel iterando el corrimiento (ver Guizar-Sicairos, M., Thurman, S. T. & Fienup, J. R. 2008, Opt. Lett. 33, 156, sobre el sesgo del ajuste del pico).
+- **Ventana de Hann** para evitar el efecto de los bordes en la FFT.
+- **LRGB**: luminancia de alta resolución con color de menor señal (técnica de Kunihiko Okano, 1990s; ver Wodaski, R. 2002, *The New CCD Astronomy*).
+- **Balance de blanco con las estrellas**: las estrellas del campo blancas en promedio (mediana de los cocientes de flujo de apertura). La calibración con el color de catálogo (Gaia) queda para la etapa de astrofotografía.
+- **Dispersión atmosférica** en planetaria: la refracción depende de la longitud de onda y separa los colores cerca del horizonte (Filippenko, A. V. 1982, PASP 94, 715).
+
 ## Series, fotometría diferencial y curvas de luz
 
 - **Fotometría diferencial con ensamble** de comparaciones: Gilliland, R. L. & Brown, T. M. 1988, PASP 100, 754; Honeycutt, R. K. 1992, PASP 104, 435.

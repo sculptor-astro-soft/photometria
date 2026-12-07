@@ -186,7 +186,8 @@ Si la imagen ya tiene restado el dark, el término *D·t* se pone en 0. Los par�
 El histograma ajusta **solo la vista**; nunca cambia los datos.
 
 - **Puntos negro y blanco** con manijas arrastrables, y **medios tonos** (gamma).
-- **Funciones de transferencia:** lineal, raíz, logarítmica, asinh y ecualización.
+- **Funciones de transferencia:** lineal, raíz, logarítmica, asinh, ecualización, cuadrática, potencia (como DS9) y sinh.
+- **Falso color** (solo imágenes de un canal): Grises, Calor, Arcoíris, Viridis, Cubehelix, Frío, Divergente (para restas y cocientes) y Bandas (escalones, como isofotas); e Invertir. La tabla de 8 bits elige la entrada de un mapa de 256 colores; la barra bajo el histograma muestra el resultado.
 - **Zoom en el histograma:** rueda sobre el gráfico o arrastrar un rango. Eje Y lineal o logarítmico.
 - **Presets:**
 
@@ -282,6 +283,7 @@ photometria --batch calib.apply in=... out=...
 ### 10.3 Geometría y aritmética
 - Recorte, binning, rotación de 90° y 180°, rotación arbitraria, espejo, desplazamiento subpíxel y remuestreo (bilineal, bicúbico, Lanczos-3).
 - Operaciones con constantes o entre imágenes: + − × ÷, normalizar, pedestal, recorte de valores y combinación de pesos.
+  **Hecho en la 0.13** (`core/pixmath`, `ui/pixmath.c`): una cuenta escrita con letras para las imágenes abiertas. Análisis descendente recursivo a un árbol; evaluación por tramos de 16384 píxeles (cada nodo tiene su búfer), así la memoria extra no depende del tamaño salvo en las funciones de toda la imagen que necesitan un plano (median, bg, noise). Las reducciones se calculan antes, de adentro hacia afuera y por canal. Dividir por cero da NaN. `--calc` por línea de comandos.
 
 ### 10.4 Alineado y apilado (cielo profundo)
 - Alineado por estrellas: detección, emparejado por triángulos y transformación por semejanza o afín. Usa el núcleo común con Astrographia.
@@ -326,13 +328,15 @@ photometria --batch calib.apply in=... out=...
 - **Línea de corte:** se traza con el mouse y se grafica el perfil de intensidad, con ancho promediado ajustable. Exportable.
 - **Perfil radial** de una estrella con ajuste de gaussiana y de **Moffat** (FWHM, β, elipticidad, ángulo y residuos).
 - **Gráfico 3D** de un área: malla o superficie sombreada con Cairo, rotable con el mouse, con escala lineal o logarítmica.
-- **Contornos** del área o de toda la imagen.
+- **Contornos** del área o de toda la imagen. **Mapa de isofotas (0.13, `ui/contourmap.c`):** gráfico de curvas de nivel con ejes, leyenda y exportación vectorial (Cairo PDF y SVG); la imagen se agrupa en bloques hasta 1200 px de lado antes de trazar. Niveles en σ sobre el fondo (con el primer nivel tomado del pico si el cielo no tiene ruido), entre dos valores o a mano.
 - **Estadística de región:** rectángulo o círculo, con media, mediana, σ, mín, máx y fondo con sigma-clip.
 
 Todos los gráficos usan un **único widget de gráficos propio** en Cairo: el mismo para histograma, perfiles, curvas de luz y Bouguer.
 
 ### 10.9 Color y planetaria
 - **Color:** debayer (RGGB, BGGR, GRBG y GBRG, según `BAYERPAT` o configuración), bilineal primero y VNG después. Separar y unir canales, LRGB, balance de blanco y **alineado de canales R, G y B** para corregir la dispersión atmosférica en planetas.
+  **Hecho en la 0.13** (`core/rgb`, `ui/rgb.c`): combinar R, G, B y L con corrimientos estimados por correlación de fase (recuadro de hasta 512² centrado en el brillo, ventana de Hann, pico refinado con parábola y luego dos vueltas corriendo la imagen y midiendo el resto, porque la parábola está sesgada hacia el píxel entero), por estrellas o por centro de brillo; fondo restado; balance con la mediana de los cocientes de flujo de las estrellas sin saturar; LRGB escalando L por mínimos cuadrados a la luminancia del RGB. Alinear los canales de una color y separar canales. El debayer queda para la etapa 1 de astrofotografía.
+- **Ajustes que cambian los datos (0.13, `core/adjust`, `ui/adjust.c`):** escala (lineal, log, potencia, exponencial, asinh, MTF, ecualización, CLAHE de Zuiderveld con 256 casilleros e interpolación bilineal entre celdas), gamma, niveles de salida, curvas (Fritsch-Carlson o rectas) por canal, brillo, contraste, balance y saturación (mezcla con la luminancia Rec. 709). En color la escala puede ir sobre la luminancia multiplicando los tres canales por L′/L (como asinh de Lupton), bajando el factor si un canal se pasa de 1 para no cambiar el tono. La vista previa trabaja sobre una copia de hasta 420 px; CLAHE usa celdas por lado y no píxeles, así la vista previa y el resultado coinciden.
 - **Secuencias planetarias (BMP, SER o FITS):**
   1. **Calidad de cada cuadro:** varianza del laplaciano, Brenner o energía de gradiente, sobre el disco o una región. Gráfico de calidad por cuadro.
   2. **Cuadro de referencia:** el mejor, o un promedio de los N mejores.

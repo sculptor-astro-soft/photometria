@@ -14,7 +14,7 @@ Soft, que reúne los programas de escritorio. Está escrita en C con GTK2 y Cair
 
 ![Photometria 0.1](docs/captura.png)
 
-## Qué hace (versión 0.12)
+## Qué hace (versión 0.13)
 
 - **Abre FITS** de cualquier BITPIX (8, 16, 32, 64, −32, −64), con BZERO, BSCALE y BLANK. También abre FITS en color
   (NAXIS3 = 3) y **BMP** de 8, 24 y 32 bits, para secuencias planetarias. Un archivo truncado se lee igual: lo que
@@ -29,7 +29,9 @@ Soft, que reúne los programas de escritorio. Está escrita en C con GTK2 y Cair
     Ventana → Intervalo del blink.
 - **Histograma** de la ventana activa:
   - manijas de negro y blanco arrastrables, y zoom con la rueda;
-  - curvas lineal, raíz, logarítmica, asinh y ecualización, con gamma;
+  - curvas lineal, raíz, logarítmica, asinh, ecualización, cuadrática, potencia y sinh, con gamma;
+  - **falso color** para imágenes de un canal (Grises, Calor, Arcoíris, Viridis, Cubehelix, Frío, Divergente y
+    Bandas) e **Invertir** (negativo), con una barra que muestra cómo queda cada valor; solo cambia la vista;
   - presets: Mín/Máx, Auto, Débil, Brillante, Planetario y Luna;
   - **Aplicar a todas**, en ADU o en unidades de fondo y σ de cada imagen.
 - **Mirilla:** un cursor en cruz con la apertura y el anillo de cielo dibujados, más una lupa de 15×15 píxeles. Mide
@@ -52,6 +54,69 @@ Soft, que reúne los programas de escritorio. Está escrita en C con GTK2 y Cair
   `~/.local/share/photometria/logs/AAAA-MM-DD.log`.
 - **Visión nocturna** (N o F12): rojo sobre negro en toda la ventana, incluida la imagen.
 - **Tema clásico Unix**, opcional.
+
+### Escala, curvas y color de los datos (desde la 0.13)
+
+Menú **Imagen**: a diferencia del histograma, que solo cambia cómo se ve, estos ajustes **cambian los datos** y dan
+una imagen nueva (para ver, publicar o seguir procesando; no para medir flujos). Una sola ventana con vista previa en
+vivo y la casilla **Ver el original** para comparar:
+
+- **Transformación de escala** (Ctrl+Mayús+A): entre un negro y un blanco (o **Como la vista**, que deja los datos
+  tal como se ven), escala **lineal, logarítmica, potencia** (p = 2 es la raíz), **exponencial, asinh, tonos medios**,
+  **ecualización** y **ecualización adaptativa (CLAHE)**, que realza el contraste por zonas (Luna, planetas,
+  nebulosas). Cada una con su parámetro y el gráfico de la curva sobre el histograma. En color, la escala puede
+  **conservar el color**: se aplica al brillo y el tono no cambia.
+- **Curvas:** se agregan puntos con clic, se arrastran y se quitan con doble clic; **suaves** (cúbica que no oscila)
+  o **a trazos** (rectas: una escala por tramos). Una curva para los tres canales y una para cada uno, sobre el
+  histograma de lo que entra. Botones Curva en S y Recta.
+- **Color y tono:** gamma, brillo, contraste, **saturación**, balance R, G, B, **Fondo neutro** (el cielo gris) y
+  niveles de salida.
+- El resultado puede quedar entre el negro y el blanco de entrada, en 0 … 1 o en 0 … 65535.
+
+### Operaciones entre imágenes (desde la 0.13)
+
+**Imagen → Operaciones entre imágenes** (Ctrl+I). Cada imagen abierta tiene una letra (A, B, C…) y se escribe la
+cuenta, por ejemplo `(A - B) / median(A - B)` o `iif(A > bg(A) + 5*noise(A), A, 0)`.
+
+- Operadores `+ - * / ^`, paréntesis y comparaciones (`< > <= >= == !=`, que dan 1 o 0, para máscaras).
+- Funciones de cada píxel: `sqrt log log10 exp abs pow min(a,b) max(a,b) clip(v,lo,hi) iif(cond,sí,no) round` y las
+  trigonométricas; `x`, `y`, `w`, `h` son la posición y el tamaño.
+- Funciones de toda la imagen: `mean median std sum min(X) max(X) bg` (fondo del cielo), `noise` (σ del fondo) y
+  `norm(X)` (lleva a 0 … 1).
+- **Operación rápida:** dos imágenes (o una imagen y un número) y la operación, y las normalizaciones de una imagen
+  (a 0 … 1, a 0 … 65535, dividir por la mediana, restar el fondo, en σ sobre el fondo…).
+- Las imágenes tienen que ser del mismo tamaño; una de un canal se usa igual en los tres de una color. Dividir por
+  cero deja el píxel sin dato. Las cuentas usadas quedan en la lista para la próxima vez y la cabecera del resultado
+  anota la cuenta y qué imagen era cada letra.
+
+### Color RGB (desde la 0.13)
+
+**Imagen → Combinar RGB / LRGB** (Ctrl+Mayús+R):
+
+- Las imágenes de cada filtro se reconocen por el `FILTER` de la cabecera, o se eligen a mano. La referencia es G.
+- **Estimar corrimientos** por **correlación de fase** (planetas, Luna, nebulosas; con fracciones de píxel), por
+  **estrellas** (también giro y escala) o por **centro de brillo**. Los valores quedan a la vista y se pueden retocar.
+- **Restar el fondo** de cada canal (cielo neutro) y **Balance con las estrellas**: los pesos para que las estrellas
+  del campo salgan blancas en promedio.
+- Con una imagen **L** hace **LRGB**: el detalle sale de L y el color de R, G y B.
+
+**Alinear los canales RGB** corrige la dispersión atmosférica de una imagen color (planetas bajos con un borde rojo y
+otro azul): estima y corre R y B para que coincidan con G. **Separar canales** da tres imágenes R, G y B.
+
+### Mapa de isofotas (desde la 0.13)
+
+**Ver → Mapa de isofotas** (Ctrl+Mayús+O, o Mapa… desde las isofotas sobre la imagen): la imagen dibujada como
+**curvas de nivel**, al estilo de las figuras de galaxias y cometas. De entrada, curvas negras finas sobre blanco,
+niveles logarítmicos desde 3σ sobre el cielo y suavizado de 1.5 px.
+
+- Niveles sobre el fondo en σ, **entre dos valores** (de la vista) o **escritos a mano**; espaciado lineal,
+  logarítmico o raíz.
+- Toda la imagen, lo que se ve en la ventana o el rectángulo marcado; las imágenes grandes se agrupan en bloques.
+- Fondo blanco, la imagen como se ve o atenuada; curvas negras, blancas o de un color por nivel; ejes en píxeles o en
+  segundos de arco, o **sin ejes ni leyenda**.
+- Se guarda en **PNG, SVG o PDF** (vectorial, para publicar).
+
+Las isofotas ya no fallan con planetas y la Luna sobre cielo negro sin ruido: el primer nivel se toma del objeto.
 
 ### Rayos cósmicos (desde la 0.12)
 
@@ -572,6 +637,8 @@ photometria --stats imagen.fits                   # mín, máx, media, mediana, 
 photometria --header imagen.fits                  # la cabecera FITS
 photometria --phot imagen.fits 512.3 400.8 --ap 6 --in 10 --out 16
 photometria --export imagen.fits vista.png --preset auto --curve asinh
+photometria --export imagen.fits falso.png --cmap viridis   # con falso color
+photometria --calc "(A-B)/median(A-B)" cociente.fits a.fits b.fits   # operación entre imágenes (A, B… en orden)
 photometria --tofits jupiter_0001.bmp jupiter_0001.fits
 photometria --diferencial --estrellas campo.pmdiff --medir *.fits   # fotometría diferencial por lote
 photometria --fix-header *.fits                   # lo que se puede completar o corregir en las cabeceras
@@ -604,6 +671,8 @@ F1 muestra la lista completa. Las teclas de una letra no actúan mientras se esc
 | Ctrl+P | Resolver placa (WCS) | Arrastrar (izq.) | Región con estadística; clic la borra |
 | Arrastrar (medio) | Mover la imagen | O / Mayús+O | Isofotas aquí / en toda la imagen |
 | Ctrl+D | Fotometría diferencial | V / C / K / M (en ella) | Marcar variable, comparación, chequeo; corregir a mano |
+| Ctrl+I | Operaciones entre imágenes | Ctrl+Mayús+A | Escala, curvas y color |
+| Ctrl+Mayús+R | Combinar RGB / LRGB | Ctrl+Mayús+O | Mapa de isofotas |
 
 ## Créditos
 
@@ -620,6 +689,14 @@ F1 muestra la lista completa. Las teclas de una letra no actúan mientras se esc
 - Corrección de fringing: el patrón como mediana de imágenes de la noche (Gullixson 1992, IRAF; la receta de ESO para
   EFOSC2) y la escala por pares de control de Snodgrass y Carry (2013, *The Messenger* 152, 14). Sobre el fenómeno:
   Howell (2012, PASP 124, 263).
+- Escala, curvas y color: asinh de Lupton, Gunn y Szalay (1999, AJ 118, 1406) y Lupton et al. (2004, PASP 116, 133);
+  la función de tonos medios de la transformación de histograma de PixInsight; cúbica monótona de Fritsch y Carlson
+  (1980, SIAM J. Numer. Anal. 17, 238); CLAHE de Zuiderveld (1994, *Graphics Gems IV*); escala de potencia como la
+  de DS9.
+- Falso color: Viridis de van der Walt y Smith (2015, matplotlib) y Cubehelix de Green (2011, Bull. Astr. Soc. India
+  39, 289).
+- Color RGB: correlación de fase de Kuglin y Hines (1975), con la FFT de la deconvolución; el emparejado de estrellas
+  de Alinear.
 - Los métodos y las fuentes de cada parte, con sus referencias, están en [`docs/REFERENCIAS.md`](docs/REFERENCIAS.md)
   (también en Ayuda → Referencias y métodos, Mayús+F1).
 
