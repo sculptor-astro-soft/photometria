@@ -27,6 +27,7 @@
 #include "../core/phase.h"
 #include "../core/minima.h"
 #include "../core/cometphys.h"
+#include "../core/galaxy.h"
 #include "../core/contour.h"
 #include "../core/comet.h"
 #include "../core/deconv.h"
@@ -1136,6 +1137,72 @@ static void test_cometphys(void)
     int no = pm_find_outbursts(t, m, er2, 80, 10, 0.15, 4, ob, 4, base);
     CHECK(no == 1 && ob[0].t_onset == 30 && ob[0].t_before == 29.5 && fabs(ob[0].dm_peak - 0.6) < 0.15,
           "%d estallido(s): entre %.1f y %.1f d, %.2f mag", no, no ? ob[0].t_before : 0, no ? ob[0].t_onset : 0, no ? ob[0].dm_peak : 0);
+}
+
+static PmImage *fake_galaxy(int W, double x0, double y0, double eps, double pa, int bd, unsigned *st)
+{
+    PmImage *im = pm_image_new(W, W, 1);
+    double c = cos(pa * M_PI / 180), s = sin(pa * M_PI / 180), q = 1 - eps;
+    for (int j = 0; j < W; j++)
+        for (int i = 0; i < W; i++) {
+            double dx = i + 0.5 - x0, dy = j + 0.5 - y0, u = dx * c + dy * s, v = (-dx * s + dy * c) / q, r = hypot(u, v);
+            double val = bd ? pm_sersic_eval(r, 300, 6, 4) + 150 * exp(-r / 25) : pm_sersic_eval(r, 200, 25, 2);
+            im->data[(size_t)j * W + i] = (float)(100 + val + 2 * gauss_rnd(st));
+        }
+    return im;
+}
+
+static void test_galaxy(void)
+{
+    printf("galaxias: isofotas, Sérsic y bulbo + disco\n");
+    unsigned st = 21;
+    PmImage *im = fake_galaxy(320, 150.3, 160.7, 0.4, 30, 0, &st);
+    PmIsoParams p;
+    pm_iso_defaults(&p);
+    p.x0 = 152; p.y0 = 159; p.eps = 0.15; p.pa = 0;
+    p.sma0 = 15; p.sma_max = 110; p.sky = 100;
+    PmIsophote iso[200];
+    char msg[256];
+    int n = pm_isophotes(im, 0, &p, iso, 200, msg, sizeof msg);
+    CHECK(n > 20, "%d isofotas: %s", n, msg);
+    int bad = 0;
+    double me = 0, mp = 0, mx = 0, my = 0;
+    int k = 0;
+    for (int i = 0; i < n; i++) {
+        if (iso[i].sma < 4 || iso[i].sma > 80 || iso[i].fixed) continue;
+        if (fabs(iso[i].eps - 0.4) > 0.03 || fabs(iso[i].pa - 30) > 3 || hypot(iso[i].x0 - 150.3, iso[i].y0 - 160.7) > 0.2 + 0.01 * iso[i].sma) { bad++; printf("    fuera: a %.1f ε %.3f PA %.1f (%.2f, %.2f)\n", iso[i].sma, iso[i].eps, iso[i].pa, iso[i].x0, iso[i].y0); }
+        me += iso[i].eps; mp += iso[i].pa; mx += iso[i].x0; my += iso[i].y0; k++;
+    }
+    CHECK(k > 10 && bad == 0, "geometría recuperada en %d isofotas (%d fuera): ε %.3f, PA %.1f°, centro %.2f %.2f", k, bad, me / k, mp / k, mx / k, my / k);
+    PmSersicFit f;
+    CHECK(pm_sersic_fit(iso, n, 3, 100, 0, 0, &f, msg, sizeof msg) == 0, "Sérsic: %s", msg);
+    CHECK(fabs(f.n - 2) < 0.1 && fabs(f.re - 25) < 1, "Sérsic n = %.2f ± %.2f (2), re = %.1f ± %.1f px (25)", f.n, f.en, f.re, f.ere);
+    PmGalPhot g;
+    pm_gal_photometry(iso, n, &g);
+    printf("    r_e %.1f, r_P %.1f, C %.2f, total %.0f\n", g.r_e, g.r_pet, g.conc, g.total);
+    CHECK(fabs(g.r_e - 25) < 2.5, "radio efectivo de la curva de crecimiento %.1f px (25)", g.r_e);
+    PmImage *mod = pm_iso_model(im, iso, n);
+    double rs = 0;
+    long kk = 0;
+    /* Fuera del centro (la cúspide de Sérsic no se muestrea bien con píxeles). */
+    for (int j = 60; j < 260; j++) for (int i = 50; i < 250; i++) {
+        if (hypot(i + 0.5 - 150.3, j + 0.5 - 160.7) < 8) continue;
+        double d = im->data[j * 320 + i] - 100 - mod->data[j * 320 + i]; rs += d * d; kk++;
+    }
+    CHECK(sqrt(rs / kk) < 3, "residuo del modelo %.2f ADU (ruido 2)", sqrt(rs / kk));
+    pm_image_free(mod);
+    pm_image_free(im);
+
+    /* Bulbo de Vaucouleurs (re 6) + disco (h 25). */
+    im = fake_galaxy(320, 160.5, 160.5, 0.3, 120, 1, &st);
+    pm_iso_defaults(&p);
+    p.x0 = 160; p.y0 = 161; p.eps = 0.2; p.pa = 100; p.sma0 = 12; p.sma_max = 130; p.sky = 100;
+    n = pm_isophotes(im, 0, &p, iso, 200, msg, sizeof msg);
+    CHECK(pm_sersic_fit(iso, n, 1.5, 120, 1, 4, &f, msg, sizeof msg) == 0, "bulbo + disco: %s", msg);
+    double lb = pm_sersic_total(300, 6, 4, 1), ld = 2 * M_PI * 25 * 25 * 150;
+    CHECK(fabs(f.re - 6) < 1 && fabs(f.h - 25) < 2 && fabs(f.bt - lb / (lb + ld)) < 0.05,
+          "bulbo re %.2f (6), disco h %.1f (25), B/T %.3f (%.3f)", f.re, f.h, f.bt, lb / (lb + ld));
+    pm_image_free(im);
 }
 
 static void test_cmd(void)
@@ -2759,6 +2826,7 @@ int main(void)
     test_phase();
     test_minima();
     test_cometphys();
+    test_galaxy();
     test_seeing();
     test_growth();
     test_series();

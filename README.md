@@ -187,6 +187,22 @@ Las isofotas ya no fallan con planetas y la Luna sobre cielo negro sin ruido: el
 - **Estallidos** en las curvas `.pmcurve` del cometa: puntos más brillantes que la mediana de los días anteriores en
   más de un umbral en magnitudes y en σ, con el intervalo en que empezó cada uno.
 
+### Galaxias: isofotas y perfil (desde la 0.13)
+
+**Analizar → Galaxia: isofotas y perfil**:
+
+- **Isofotas elípticas** por el método de **Jedrzejewski** (1987), desde un semieje inicial hacia afuera y hacia
+  adentro: centro, elipticidad y ángulo de cada una, con los armónicos de orden 3 y 4 (a4 > 0 disco, < 0 caja). Las
+  estrellas del contorno se descartan con un recorte a 3σ, y cuando el gradiente se pierde en el ruido la geometría
+  queda fija. Las elipses se dibujan sobre la imagen.
+- **Perfil de brillo superficial** en mag/″² (con el punto cero, la exposición y la escala del WCS), contra a o a^(1/4),
+  y elipticidad, ángulo de posición en el cielo y a4 contra el radio.
+- **Ajuste de Sérsic** o de **bulbo + disco** (de Vaucouleurs o Sérsic más exponencial) con n, r_e, μ_e, h, μ_0 y B/T.
+- **Fotometría integrada**: curva de crecimiento, magnitud total, radio efectivo, radio de Petrosian y concentración
+  C = 5 log(r80/r20).
+- **Modelo y residuo** como imágenes nuevas: la imagen menos el modelo deja a la vista barras, brazos, anillos y
+  polvo.
+
 ### Cámara y óptica (desde la 0.13)
 
 **Analizar → Equipo**, para conocer el instrumento con imágenes de calibración:
@@ -804,6 +820,9 @@ F1 muestra la lista completa. Las teclas de una letra no actúan mientras se esc
 - Cometas: pendiente del perfil de Jewitt y Meech (1987, ApJ 317, 992); producción de polvo de Jorda (1995) según
   Lorin y Rousselot (2007, MNRAS 376, 881), con la velocidad de Rousselot (2008, A&A 480, 543); Sol de Meeus
   (*Astronomical Algorithms*, cap. 25).
+- Galaxias: isofotas elípticas de Jedrzejewski (1987, MNRAS 226, 747) como en IRAF/STSDAS `ellipse` y photutils
+  `isophote`; perfil de Sérsic (1963) con b_n de Ciotti y Bertin (1999, A&A 352, 447); radio de Petrosian (1976,
+  ApJ 209, L1) con η = 0.2 como en el SDSS; concentración de Bershady, Jangren y Conselice (2000, AJ 119, 2645).
 - Cámara: curva de transferencia de fotones de Janesick (2007, *Photon Transfer*, SPIE) y Howell (2006,
   *Handbook of CCD Astronomy*).
 - Los métodos y las fuentes de cada parte, con sus referencias, están en [`docs/REFERENCIAS.md`](docs/REFERENCIAS.md)
