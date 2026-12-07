@@ -33,6 +33,8 @@ void pm_config_defaults(void)
     c->zp_n = 0;
     c->zp_filter[0] = '\0';
     c->site_lat = c->site_lon = NAN;
+    c->cr_sigclip = 4.5;
+    c->cr_objlim = 5;
 }
 
 void pm_config_load(void)
@@ -56,6 +58,8 @@ void pm_config_load(void)
         GETD("fotometria", "zp_error", c->zp_err);
         GETD("sitio", "latitud", c->site_lat);
         GETD("sitio", "longitud_este", c->site_lon);
+        GETD("rayos_cosmicos", "umbral_sigma", c->cr_sigclip);
+        GETD("rayos_cosmicos", "limite_estrellas", c->cr_objlim);
         GETD("fotometria", "apertura", A.phot.r_ap);
         GETD("fotometria", "anillo_int", A.phot.r_in);
         GETD("fotometria", "anillo_ext", A.phot.r_out);
@@ -116,6 +120,8 @@ void pm_config_save(void)
     if (c->obs_mpc[0]) g_key_file_set_string(k, "observador", "codigo_mpc", c->obs_mpc);
     g_key_file_set_integer(k, "blink", "intervalo_ms", A.blink_ms);
     g_key_file_set_integer(k, "blink", "velocidad", A.blink_speed);
+    g_key_file_set_double(k, "rayos_cosmicos", "umbral_sigma", c->cr_sigclip);
+    g_key_file_set_double(k, "rayos_cosmicos", "limite_estrellas", c->cr_objlim);
     g_key_file_set_double(k, "fotometria", "apertura", A.phot.r_ap);
     g_key_file_set_double(k, "fotometria", "anillo_int", A.phot.r_in);
     g_key_file_set_double(k, "fotometria", "anillo_ext", A.phot.r_out);

@@ -288,12 +288,19 @@ void pm_isophote_overlay_dialog(void)
 {
     PmWin *w = A.active;
     if (!w) { pm_message(GTK_MESSAGE_INFO, _("Abrí una imagen.")); return; }
-    static int n = 10, lg = 1;
+    static int n = 10, lg = 1, mode = 0;
     static double kmin = 3, smooth = 1;
     GtkWidget *dlg = gtk_dialog_new_with_buttons(_("Isofotas sobre la imagen"), GTK_WINDOW(A.window), GTK_DIALOG_MODAL | GTK_DIALOG_DESTROY_WITH_PARENT,
-        _("Quitar"), 1, GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL, _("Dibujar"), GTK_RESPONSE_OK, NULL);
+        _("Mapa…"), 2, _("Quitar"), 1, GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL, _("Dibujar"), GTK_RESPONSE_OK, NULL);
     gtk_dialog_set_default_response(GTK_DIALOG(dlg), GTK_RESPONSE_OK);
-    GtkWidget *t = gtk_table_new(4, 2, FALSE);
+    GtkWidget *t = gtk_table_new(5, 2, FALSE);
+    GtkWidget *cm = gtk_combo_box_new_text();
+    gtk_combo_box_append_text(GTK_COMBO_BOX(cm), _("Entre el negro y el blanco de la vista"));
+    gtk_combo_box_append_text(GTK_COMBO_BOX(cm), _("Sobre el fondo, en σ"));
+    gtk_combo_box_set_active(GTK_COMBO_BOX(cm), mode);
+    gtk_widget_set_tooltip_text(cm, _("«Entre el negro y el blanco» sirve para todo, también planetas y Luna sobre cielo negro (sin ruido de fondo)"));
+    gtk_table_attach(GTK_TABLE(t), gtk_label_new(_("Niveles entre")), 0, 1, 4, 5, GTK_FILL, 0, 4, 2);
+    gtk_table_attach(GTK_TABLE(t), cm, 1, 2, 4, 5, GTK_FILL, 0, 4, 2);
     gtk_container_set_border_width(GTK_CONTAINER(t), 6);
     GtkWidget *sn = gtk_spin_button_new_with_range(2, MAXLEV, 1), *sk = gtk_spin_button_new_with_range(1, 1000, 0.5);
     GtkWidget *ss = gtk_spin_button_new_with_range(0, 20, 0.5);
@@ -321,7 +328,9 @@ void pm_isophote_overlay_dialog(void)
     kmin = gtk_spin_button_get_value(GTK_SPIN_BUTTON(sk));
     lg = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(cl));
     smooth = gtk_spin_button_get_value(GTK_SPIN_BUTTON(ss));
+    mode = gtk_combo_box_get_active(GTK_COMBO_BOX(cm));
     gtk_widget_destroy(dlg);
+    if (r == 2) { pm_contourmap_window(); return; }
     if (r != GTK_RESPONSE_OK && r != 1) return;
     PmContours *old = w->iso;
     w->iso = NULL;
@@ -333,7 +342,10 @@ void pm_isophote_overlay_dialog(void)
         PmStats st;
         pm_stats_image(img, c, &st);
         double lev[MAXLEV];
-        int nl = pm_contour_levels(st.bg, st.bg_sigma, st.max, kmin, n, lg, lev);
+        int nl;
+        if (mode == 0)
+            nl = pm_contour_levels_range(w->disp.black + 0.05 * (w->disp.white - w->disp.black), w->disp.white, n, lg, lev);
+        else nl = pm_contour_levels(st.bg, st.bg_sigma, st.max, kmin, n, lg, lev);
         if (!nl) { pm_message(GTK_MESSAGE_INFO, _("No hay señal por encima de %.1f σ."), kmin); return; }
         PmContours *ct = g_new0(PmContours, 1);
         GdkCursor *cur = gdk_cursor_new(GDK_WATCH);
@@ -354,7 +366,7 @@ void pm_isophote_overlay_dialog(void)
         gdk_window_set_cursor(A.window->window, NULL);
         w->iso = ct;
         w->iso_nl = nl;
-        pm_status(1, _("Isofotas: %d niveles desde %.1f σ, suavizado %.1f px (%d segmentos). Mayús+O para quitarlas."), nl, kmin, smooth, ct->n);
+        pm_status(1, _("Isofotas: %d niveles de %.6g a %.6g, suavizado %.1f px (%d segmentos). Mayús+O para quitarlas."), nl, lev[0], lev[nl - 1], smooth, ct->n);
     }
     for (GList *l = A.wins; l; l = l->next) gtk_widget_queue_draw(((PmWin *)l->data)->area);
 }
@@ -388,6 +400,7 @@ void pm_isophote_draw(PmWin *w, cairo_t *cr)
 
 void pm_isophote_forget(PmWin *w)
 {
+    pm_contourmap_forget(w);
     if (I.src == w) I.src = NULL;
     if (w->iso) { pm_contours_free(w->iso); g_free(w->iso); w->iso = NULL; }
 }
