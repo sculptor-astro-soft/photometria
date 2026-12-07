@@ -238,12 +238,7 @@ static void on_compute(GtkWidget *w, gpointer d)
     for (int i = 0; i < 26; i++) if (used >> i & 1) g_string_append_printf(g, " %c=%s", 'A' + i, imgs[i]->path ? imgs[i]->path : pm_image_name(imgs[i]));
     pm_log("pixmath", "expr=\"%s\"%s out=%s", e, g->str, path);
     g_string_free(g, TRUE);
-    PmStats st;
-    pm_stats_image(out, out->nchan == 3 ? 1 : 0, &st);
-    char t[400];
-    snprintf(t, sizeof t, _("Listo: %s (%d×%d%s) · mín %.6g · máx %.6g · mediana %.6g"), file, out->w, out->h,
-             out->nchan == 3 ? " RGB" : "", st.min, st.max, st.median);
-    set_msg(t, 0);
+    set_msg("", 0);
     hist_add(e);
     pm_open_image(out, PM_PRESET_AUTO);
     g_free(dir);

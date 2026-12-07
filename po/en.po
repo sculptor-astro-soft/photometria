@@ -5,7 +5,7 @@ msgstr ""
 "Project-Id-Version: Photometria\n"
 "Report-Msgid-Bugs-To: https://github.com/sculptor-astro-soft/photometria/"
 "issues\n"
-"POT-Creation-Date: 2026-12-06 23:07-0300\n"
+"POT-Creation-Date: 2026-12-06 23:18-0300\n"
 "PO-Revision-Date: 2026-12-01\n"
 "Last-Translator: Sculptor Astro Soft\n"
 "Language-Team: English\n"
@@ -110,7 +110,7 @@ msgstr "White must be greater than black."
 #: core/adjust.c:222 core/adjust.c:234 core/adjust.c:240 core/adjust.c:254
 #: core/pixmath.c:293 core/pixmath.c:408 core/pixmath.c:453 core/rgb.c:186
 #: core/rgb.c:194 core/rgb.c:204 ui/filters2.c:115 ui/filters2.c:181
-#: ui/rgb.c:328
+#: ui/rgb.c:323
 msgid "Sin memoria."
 msgstr "Out of memory."
 
@@ -1019,7 +1019,7 @@ msgstr "Square root"
 msgid "Cuadrática"
 msgstr "Squared"
 
-#: core/stretch.c:14 ui/pixmath.c:354
+#: core/stretch.c:14 ui/pixmath.c:349
 msgid "Potencia"
 msgstr "Power"
 
@@ -1928,7 +1928,7 @@ msgstr "Show the original"
 msgid "Comparar: la imagen sin ajustes, lineal entre el negro y el blanco"
 msgstr "Compare: the image without adjustments, linear between black and white"
 
-#: ui/adjust.c:645 ui/contourmap.c:489 ui/rgb.c:467
+#: ui/adjust.c:645 ui/contourmap.c:489 ui/rgb.c:449
 msgid "Usar la activa"
 msgstr "Use the active one"
 
@@ -2163,7 +2163,7 @@ msgstr ""
 msgid "Reiniciar"
 msgstr "Reset"
 
-#: ui/adjust.c:783 ui/rgb.c:498
+#: ui/adjust.c:783 ui/rgb.c:482
 msgid "Aplicar (imagen nueva)"
 msgstr "Apply (new image)"
 
@@ -3611,8 +3611,8 @@ msgstr "Open"
 msgid "Ajustar"
 msgstr "Fit"
 
-#: ui/app.c:1631 ui/calibui.c:555 ui/pixmath.c:281 ui/process.c:311
-#: ui/rgb.c:401 ui/seeing.c:228
+#: ui/app.c:1631 ui/calibui.c:555 ui/pixmath.c:276 ui/process.c:311
+#: ui/rgb.c:384 ui/seeing.c:228
 msgid "Imagen"
 msgstr "Image"
 
@@ -3827,7 +3827,7 @@ msgstr "Exp."
 msgid "Filtro"
 msgstr "Filter"
 
-#: ui/calibui.c:555 ui/pixmath.c:281
+#: ui/calibui.c:555 ui/pixmath.c:276
 msgid "Tamaño"
 msgstr "Size"
 
@@ -3939,7 +3939,7 @@ msgstr ""
 "from the night-sky emission lines. A master already built (“Master Fringe”) "
 "can be used for other nights with the same camera and filter.</small>"
 
-#: ui/calibui.c:636 ui/pixmath.c:381
+#: ui/calibui.c:636 ui/pixmath.c:376
 msgid "Resultado"
 msgstr "Result"
 
@@ -4065,7 +4065,7 @@ msgstr ""
 "Where the normalised flat is lower (black edges, very dark dust) the image "
 "is left without data"
 
-#: ui/calibui.c:781 ui/process.c:568 ui/rgb.c:447
+#: ui/calibui.c:781 ui/process.c:568 ui/rgb.c:432
 msgid "Combinar"
 msgstr "Combine"
 
@@ -5013,7 +5013,7 @@ msgstr "   · EXCLUDED"
 msgid "sin alinear: usá «Alinear»"
 msgstr "not aligned: use “Align”"
 
-#: ui/diffphot.c:470 ui/rgb.c:147 ui/rgb.c:287
+#: ui/diffphot.c:470 ui/rgb.c:147 ui/rgb.c:285
 msgid "referencia"
 msgstr "reference"
 
@@ -6167,7 +6167,7 @@ msgstr "Open…"
 msgid "Abrir estrellas guardadas (.pmdiff)"
 msgstr "Open saved stars (.pmdiff)"
 
-#: ui/diffphot.c:2845 ui/rgb.c:491 ui/seeing.c:228 ui/series.c:687
+#: ui/diffphot.c:2845 ui/rgb.c:473 ui/seeing.c:228 ui/series.c:687
 msgid "Estrellas"
 msgstr "Stars"
 
@@ -8050,7 +8050,7 @@ msgstr ""
 "With several nights: Fourier fits one zero point per night together with the "
 "curve (Harris); Lomb-Scargle and PDM centre each night on its mean"
 
-#: ui/period.c:506 ui/pixmath.c:387
+#: ui/period.c:506 ui/pixmath.c:382
 msgid "Calcular"
 msgstr "Compute"
 
@@ -8120,140 +8120,135 @@ msgstr ""
 msgid "un número →"
 msgstr "a number →"
 
-#: ui/pixmath.c:244
-#, c-format
-msgid "Listo: %s (%d×%d%s) · mín %.6g · máx %.6g · mediana %.6g"
-msgstr "Done: %s (%d×%d%s) · min %.6g · max %.6g · median %.6g"
-
-#: ui/pixmath.c:268
+#: ui/pixmath.c:263
 msgid "Operaciones entre imágenes — Photometria"
 msgstr "Operations between images — Photometria"
 
-#: ui/pixmath.c:281
+#: ui/pixmath.c:276
 msgid "Letra"
 msgstr "Letter"
 
-#: ui/pixmath.c:281
+#: ui/pixmath.c:276
 msgid "Tipo"
 msgstr "Type"
 
-#: ui/pixmath.c:290
+#: ui/pixmath.c:285
 msgid "Doble clic: escribir la letra en la cuenta"
 msgstr "Double click: write the letter in the expression"
 
-#: ui/pixmath.c:297
+#: ui/pixmath.c:292
 msgid "Imágenes abiertas"
 msgstr "Open images"
 
-#: ui/pixmath.c:302
+#: ui/pixmath.c:297
 msgid "Operación rápida (escribe la cuenta)"
 msgstr "Quick operation (writes the expression)"
 
-#: ui/pixmath.c:309
+#: ui/pixmath.c:304
 msgid "+ sumar"
 msgstr "+ add"
 
-#: ui/pixmath.c:309
+#: ui/pixmath.c:304
 msgid "− restar"
 msgstr "− subtract"
 
-#: ui/pixmath.c:309
+#: ui/pixmath.c:304
 msgid "× multiplicar"
 msgstr "× multiply"
 
-#: ui/pixmath.c:309
+#: ui/pixmath.c:304
 msgid "÷ dividir"
 msgstr "÷ divide"
 
-#: ui/pixmath.c:309
+#: ui/pixmath.c:304
 msgid "^ potencia"
 msgstr "^ power"
 
-#: ui/pixmath.c:310
+#: ui/pixmath.c:305
 msgid "promedio"
 msgstr "average"
 
-#: ui/pixmath.c:310
+#: ui/pixmath.c:305
 msgid "mínimo"
 msgstr "minimum"
 
-#: ui/pixmath.c:310
+#: ui/pixmath.c:305
 msgid "máximo"
 msgstr "maximum"
 
-#: ui/pixmath.c:310
+#: ui/pixmath.c:305
 msgid "igualar la mediana a"
 msgstr "match the median to"
 
-#: ui/pixmath.c:310
+#: ui/pixmath.c:305
 msgid "igualar el fondo a"
 msgstr "match the background to"
 
-#: ui/pixmath.c:317
+#: ui/pixmath.c:312
 msgid "El número, si a la derecha elegiste «un número»"
 msgstr "The number, if «a number» is chosen on the right"
 
-#: ui/pixmath.c:318
+#: ui/pixmath.c:313
 msgid "Escribir"
 msgstr "Write"
 
-#: ui/pixmath.c:328
+#: ui/pixmath.c:323
 msgid "Normalizar o escalar la imagen de la izquierda…"
 msgstr "Normalize or scale the image on the left…"
 
-#: ui/pixmath.c:328
+#: ui/pixmath.c:323
 msgid "a 0 … 1 (mín y máx)"
 msgstr "to 0 … 1 (min and max)"
 
-#: ui/pixmath.c:328
+#: ui/pixmath.c:323
 msgid "a 0 … 65535"
 msgstr "to 0 … 65535"
 
-#: ui/pixmath.c:329
+#: ui/pixmath.c:324
 msgid "dividir por la mediana (cielo = 1)"
 msgstr "divide by the median (sky = 1)"
 
-#: ui/pixmath.c:329
+#: ui/pixmath.c:324
 msgid "dividir por la media"
 msgstr "divide by the mean"
 
-#: ui/pixmath.c:329
+#: ui/pixmath.c:324
 msgid "restar el fondo del cielo"
 msgstr "subtract the sky background"
 
-#: ui/pixmath.c:330
+#: ui/pixmath.c:325
 msgid "en σ sobre el fondo (S/R por píxel)"
 msgstr "in σ above the background (S/N per pixel)"
 
-#: ui/pixmath.c:330
+#: ui/pixmath.c:325
 msgid "estandarizar (media 0, σ 1)"
 msgstr "standardize (mean 0, σ 1)"
 
-#: ui/pixmath.c:330
+#: ui/pixmath.c:325
 msgid "cambiar el signo"
 msgstr "change the sign"
 
-#: ui/pixmath.c:331
+#: ui/pixmath.c:326
 msgid "negativo (máx − valor + mín)"
 msgstr "negative (max − value + min)"
 
-#: ui/pixmath.c:340
+#: ui/pixmath.c:335
 msgid "Cuenta"
 msgstr "Expression"
 
-#: ui/pixmath.c:349
+#: ui/pixmath.c:344
 msgid "Enter: calcular. La lista tiene las últimas cuentas usadas"
 msgstr "Enter: compute. The list has the latest expressions used"
 
-#: ui/pixmath.c:355
+#: ui/pixmath.c:350
 msgid "Comparar: da 1 o 0 (máscaras)"
 msgstr "Compare: gives 1 or 0 (masks)"
 
-#: ui/pixmath.c:359
+#: ui/pixmath.c:354
 msgid "Funciones…"
 msgstr "Functions…"
 
-#: ui/pixmath.c:366
+#: ui/pixmath.c:361
 msgid ""
 "Imágenes: A, B, C… (del mismo tamaño; una mono se usa igual en los tres "
 "canales de una color). Operadores + − * / ^ y comparaciones < > <= >= == != "
@@ -8269,7 +8264,7 @@ msgstr ""
 "median std sum min(X) max(X) bg (background) noise (σ of the background) "
 "norm(X) = 0…1. Dividing by zero leaves the pixel without data."
 
-#: ui/pixmath.c:384
+#: ui/pixmath.c:379
 msgid "Nombre del archivo nuevo (se abre en una ventana; se guarda con Ctrl+S)"
 msgstr "Name of the new file (it opens in a window; save it with Ctrl+S)"
 
@@ -8938,11 +8933,11 @@ msgstr "(none)"
 msgid "  (color)"
 msgstr "  (color)"
 
-#: ui/rgb.c:137 ui/rgb.c:209
+#: ui/rgb.c:137 ui/rgb.c:207
 msgid "Elegí al menos una imagen de color (R, G o B)."
 msgstr "Choose at least one color image (R, G or B)."
 
-#: ui/rgb.c:151 ui/rgb.c:277
+#: ui/rgb.c:151 ui/rgb.c:275
 msgid "no se pudo"
 msgstr "failed"
 
@@ -8951,18 +8946,14 @@ msgstr "failed"
 msgid "%.0f estrellas · giro %.2f° · escala %.4f"
 msgstr "%.0f stars · rotation %.2f° · scale %.4f"
 
-#: ui/rgb.c:155 ui/rgb.c:281
+#: ui/rgb.c:155 ui/rgb.c:279
 #, c-format
 msgid "pico %.2f"
 msgstr "peak %.2f"
 
-#: ui/rgb.c:156 ui/rgb.c:283
+#: ui/rgb.c:156 ui/rgb.c:281
 msgid "centro de brillo"
 msgstr "center of brightness"
-
-#: ui/rgb.c:161
-msgid "Corrimientos estimados: se pueden retocar a mano antes de combinar."
-msgstr "Shifts estimated: they can be adjusted by hand before combining."
 
 #: ui/rgb.c:188
 msgid "Hacen falta R, G y B."
@@ -8973,170 +8964,143 @@ msgid ""
 "No hay suficientes estrellas sin saturar para el balance (hacen falta 3)."
 msgstr "Not enough unsaturated stars for the balance (3 are needed)."
 
-#: ui/rgb.c:200
-#, c-format
-msgid ""
-"Balance con %d estrellas: R × %.3f, G × 1, B × %.3f (las estrellas quedan "
-"blancas en promedio)."
-msgstr ""
-"Balance with %d stars: R × %.3f, G × 1, B × %.3f (the stars are white on "
-"average)."
-
-#: ui/rgb.c:229
-msgid ""
-"Listo: se abrió la imagen color (Ctrl+S para guardarla). Para estirarla: "
-"Imagen → Transformación de escala."
-msgstr ""
-"Done: the color image was opened (Ctrl+S to save it). To stretch it: Image → "
-"Scale transformation."
-
-#: ui/rgb.c:252
+#: ui/rgb.c:250
 #, c-format
 msgid "Imagen color: %s"
 msgstr "Color image: %s"
 
-#: ui/rgb.c:253 ui/rgb.c:326
+#: ui/rgb.c:251 ui/rgb.c:321
 msgid "La ventana activa no es una imagen color."
 msgstr "The active window is not a color image."
 
-#: ui/rgb.c:269 ui/rgb.c:297
+#: ui/rgb.c:267 ui/rgb.c:292
 msgid "Elegí una imagen color y apretá «Usar la activa»."
 msgstr "Choose a color image and press «Use the active one»."
 
-#: ui/rgb.c:282
+#: ui/rgb.c:280
 #, c-format
 msgid "%.0f estrellas"
 msgstr "%.0f stars"
 
-#: ui/rgb.c:291
-#, c-format
-msgid "R se corre %.2f, %.2f px y B %.2f, %.2f px para coincidir con G."
-msgstr "R is shifted %.2f, %.2f px and B %.2f, %.2f px to match G."
-
-#: ui/rgb.c:318
-msgid ""
-"Listo: imagen nueva con los canales alineados (los bordes corridos quedan "
-"sin dato)."
-msgstr ""
-"Done: new image with the channels aligned (the shifted edges have no data)."
-
-#: ui/rgb.c:338
+#: ui/rgb.c:333
 msgid "canal de una imagen color"
 msgstr "channel of a color image"
 
-#: ui/rgb.c:387
+#: ui/rgb.c:370
 msgid "Color RGB — Photometria"
 msgstr "RGB color — Photometria"
 
-#: ui/rgb.c:401 ui/rgb.c:473
+#: ui/rgb.c:384 ui/rgb.c:455
 msgid "Canal"
 msgstr "Channel"
 
-#: ui/rgb.c:401
+#: ui/rgb.c:384
 msgid "Peso"
 msgstr "Weight"
 
-#: ui/rgb.c:401 ui/rgb.c:473
+#: ui/rgb.c:384 ui/rgb.c:455
 msgid "Corregir x"
 msgstr "Correct x"
 
-#: ui/rgb.c:401 ui/rgb.c:473
+#: ui/rgb.c:384 ui/rgb.c:455
 msgid "Corregir y"
 msgstr "Correct y"
 
-#: ui/rgb.c:401 ui/rgb.c:473
+#: ui/rgb.c:384 ui/rgb.c:455
 msgid "Estimación"
 msgstr "Estimate"
 
-#: ui/rgb.c:411
+#: ui/rgb.c:392
+msgid ""
+"Se eligen solas por el FILTER de la cabecera; L (luminancia) es opcional y "
+"da el detalle (LRGB)"
+msgstr ""
+"Chosen automatically from the FILTER header keyword; L (luminance) is "
+"optional and gives the detail (LRGB)"
+
+#: ui/rgb.c:395
 msgid "Multiplicador del canal (balance de color)"
 msgstr "Channel multiplier (color balance)"
 
-#: ui/rgb.c:411
+#: ui/rgb.c:395
 msgid "La luminancia se escala sola; el peso casi no influye"
 msgstr "The luminance is scaled automatically; the weight hardly matters"
 
-#: ui/rgb.c:415 ui/rgb.c:416
+#: ui/rgb.c:399 ui/rgb.c:400
 msgid "Píxeles que se corre el canal para coincidir con la referencia (G)"
 msgstr "Pixels the channel is shifted to match the reference (G)"
 
-#: ui/rgb.c:426
+#: ui/rgb.c:410
 msgid "Alinear con"
 msgstr "Align with"
 
-#: ui/rgb.c:428
+#: ui/rgb.c:412
 msgid "Nada (ya están alineadas)"
 msgstr "Nothing (already aligned)"
 
-#: ui/rgb.c:429
+#: ui/rgb.c:413
 msgid "Correlación de fase (planetas, Luna, nebulosas)"
 msgstr "Phase correlation (planets, Moon, nebulae)"
 
-#: ui/rgb.c:430
+#: ui/rgb.c:414
 msgid "Estrellas (también giro y escala)"
 msgstr "Stars (also rotation and scale)"
 
-#: ui/rgb.c:431 ui/rgb.c:492
+#: ui/rgb.c:415 ui/rgb.c:474
 msgid "Centro de brillo"
 msgstr "Center of brightness"
 
-#: ui/rgb.c:434
+#: ui/rgb.c:418
 msgid "Estimar corrimientos"
 msgstr "Estimate shifts"
 
-#: ui/rgb.c:439
-msgid "Restar el fondo de cada canal"
-msgstr "Subtract each channel's background"
+#: ui/rgb.c:423
+msgid "Cielo negro"
+msgstr "Black sky"
+
+#: ui/rgb.c:424
+msgid ""
+"Resta el brillo del cielo de cada filtro, así el fondo queda negro y no "
+"teñido de un color"
+msgstr ""
+"Subtracts the sky brightness of each filter, so the background is black and "
+"not tinted with a color"
+
+#: ui/rgb.c:427
+msgid "Equilibrar los colores"
+msgstr "Balance the colors"
+
+#: ui/rgb.c:428
+msgid ""
+"Calcula los pesos de R y B para que las estrellas del campo salgan blancas "
+"en promedio (corrige que cada filtro deja pasar distinta cantidad de luz)"
+msgstr ""
+"Computes the R and B weights so that the field stars come out white on "
+"average (corrects for each filter letting through a different amount of "
+"light)"
 
 #: ui/rgb.c:440
-msgid "El cielo queda en cero en los tres canales: fondo neutro"
-msgstr "The sky ends up at zero in the three channels: neutral background"
-
-#: ui/rgb.c:443
-msgid "Balance con las estrellas"
-msgstr "Balance with the stars"
-
-#: ui/rgb.c:444
-msgid "Pesos para que las estrellas del campo salgan blancas en promedio"
-msgstr "Weights so that the field stars come out white on average"
-
-#: ui/rgb.c:455
-msgid ""
-"Las imágenes se reconocen por el FILTER de la cabecera. La referencia es G "
-"(o el primer canal que haya); el resultado tiene su tamaño. Con L "
-"(luminancia) se hace LRGB: el detalle sale de L y el color de R, G y B. Las "
-"imágenes color de la lista aportan el canal que corresponde."
-msgstr ""
-"Images are recognized by the FILTER header keyword. The reference is G (or "
-"the first channel available); the result has its size. With L (luminance) "
-"LRGB is made: detail comes from L and color from R, G and B. Color images in "
-"the list contribute the matching channel."
-
-#: ui/rgb.c:458
 msgid "Combinar R, G, B (y L)"
 msgstr "Combine R, G, B (and L)"
 
-#: ui/rgb.c:490
+#: ui/rgb.c:472
 msgid "Correlación de fase"
 msgstr "Phase correlation"
 
-#: ui/rgb.c:495
+#: ui/rgb.c:476
+msgid ""
+"Cerca del horizonte la atmósfera separa los colores (borde rojo de un lado, "
+"azul del otro): R y B se corren, con fracciones de píxel, para coincidir con "
+"G"
+msgstr ""
+"Near the horizon the atmosphere separates the colors (red edge on one side, "
+"blue on the other): R and B are shifted, by fractions of a pixel, to match G"
+
+#: ui/rgb.c:479
 msgid "Estimar"
 msgstr "Estimate"
 
-#: ui/rgb.c:506
-msgid ""
-"Cerca del horizonte la atmósfera separa los colores: el planeta queda con un "
-"borde rojo de un lado y azul del otro. Se corren R y B, con fracciones de "
-"píxel, para que coincidan con G (como el «RGB align» de los programas de "
-"planetaria). Conviene hacerlo antes de enfocar o estirar."
-msgstr ""
-"Near the horizon the atmosphere separates the colors: the planet gets a red "
-"edge on one side and a blue one on the other. R and B are shifted, by "
-"fractions of a pixel, to match G (like the «RGB align» of planetary "
-"programs). Best done before sharpening or stretching."
-
-#: ui/rgb.c:509
+#: ui/rgb.c:490
 msgid "Alinear los canales de una imagen color"
 msgstr "Align the channels of a color image"
 

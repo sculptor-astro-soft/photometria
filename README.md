@@ -96,8 +96,9 @@ cuenta, por ejemplo `(A - B) / median(A - B)` o `iif(A > bg(A) + 5*noise(A), A, 
 - Las imágenes de cada filtro se reconocen por el `FILTER` de la cabecera, o se eligen a mano. La referencia es G.
 - **Estimar corrimientos** por **correlación de fase** (planetas, Luna, nebulosas; con fracciones de píxel), por
   **estrellas** (también giro y escala) o por **centro de brillo**. Los valores quedan a la vista y se pueden retocar.
-- **Restar el fondo** de cada canal (cielo neutro) y **Balance con las estrellas**: los pesos para que las estrellas
-  del campo salgan blancas en promedio.
+- **Cielo negro:** resta el brillo del cielo de cada filtro, así el fondo no queda teñido.
+- **Equilibrar los colores:** calcula los pesos de R y B para que las estrellas del campo salgan blancas en promedio
+  (cada filtro deja pasar distinta cantidad de luz).
 - Con una imagen **L** hace **LRGB**: el detalle sale de L y el color de R, G y B.
 
 **Alinear los canales RGB** corrige la dispersión atmosférica de una imagen color (planetas bajos con un borde rojo y

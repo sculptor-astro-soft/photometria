@@ -158,7 +158,7 @@ static void on_estimate(GtkButton *b, gpointer d)
         show_xf(k);
     }
     busy(0);
-    set_msg(R.msg, g->len ? g->str : _("Corrimientos estimados: se pueden retocar a mano antes de combinar."), g->len > 0);
+    set_msg(R.msg, g->str, 1);
     g_string_free(g, TRUE);
 }
 
@@ -196,9 +196,7 @@ static void on_balance(GtkButton *b, gpointer d)
     busy(0);
     if (!n) { set_msg(R.msg, _("No hay suficientes estrellas sin saturar para el balance (hacen falta 3)."), 1); return; }
     for (int c = 0; c < 3; c++) gtk_spin_button_set_value(GTK_SPIN_BUTTON(R.wt[c + 1]), wt[c]);
-    char t[200];
-    snprintf(t, sizeof t, _("Balance con %d estrellas: R × %.3f, G × 1, B × %.3f (las estrellas quedan blancas en promedio)."), n, wt[0], wt[2]);
-    set_msg(R.msg, t, 0);
+    set_msg(R.msg, "", 0);
 }
 
 static void on_combine(GtkButton *b, gpointer d)
@@ -226,7 +224,7 @@ static void on_combine(GtkButton *b, gpointer d)
     pm_image_set_path(out, path);
     pm_log("rgb", "%s out=%s", in[0].img ? "LRGB" : "RGB", path);
     pm_open_image(out, PM_PRESET_BRIGHT);
-    set_msg(R.msg, _("Listo: se abrió la imagen color (Ctrl+S para guardarla). Para estirarla: Imagen → Transformación de escala."), 0);
+    set_msg(R.msg, "", 0);
     g_free(dir);
     g_free(path);
 }
@@ -287,9 +285,6 @@ static void on_a_estimate(GtkButton *b, gpointer d)
     gtk_label_set_text(GTK_LABEL(R.a_info[1]), _("referencia"));
     busy(0);
     a_show();
-    char t[200];
-    snprintf(t, sizeof t, _("R se corre %.2f, %.2f px y B %.2f, %.2f px para coincidir con G."), R.a_xf[0].c, R.a_xf[0].f, R.a_xf[2].c, R.a_xf[2].f);
-    set_msg(R.a_msg, t, 0);
 }
 
 static void on_a_apply(GtkButton *b, gpointer d)
@@ -315,7 +310,7 @@ static void on_a_apply(GtkButton *b, gpointer d)
     pm_log("rgbalign", "file=%s %s out=%s", img->path ? img->path : "-", hist, path);
     pm_open_image(out, PM_PRESET_PLANET);
     g_free(dir); g_free(file); g_free(path);
-    set_msg(R.a_msg, _("Listo: imagen nueva con los canales alineados (los bordes corridos quedan sin dato)."), 0);
+    set_msg(R.a_msg, "", 0);
 }
 
 /* ---------- separar ---------- */
@@ -369,18 +364,6 @@ static GtkWidget *hdr(const char *t)
     return l;
 }
 
-static GtkWidget *note(const char *t)
-{
-    GtkWidget *l = gtk_label_new(t);
-    gtk_label_set_line_wrap(GTK_LABEL(l), TRUE);
-    gtk_widget_set_size_request(l, 640, -1);
-    gtk_misc_set_alignment(GTK_MISC(l), 0, 0);
-    PangoFontDescription *f = pango_font_description_from_string("Sans 8");
-    gtk_widget_modify_font(l, f);
-    pango_font_description_free(f);
-    return l;
-}
-
 static void build(void)
 {
     R.win = gtk_window_new(GTK_WINDOW_TOPLEVEL);
@@ -406,6 +389,7 @@ static void build(void)
         R.img[k] = gtk_combo_box_new_text();
         gtk_widget_set_size_request(R.img[k], 240, -1);
         g_signal_connect(R.img[k], "changed", G_CALLBACK(on_img_changed), GINT_TO_POINTER(k));
+        gtk_widget_set_tooltip_text(R.img[k], _("Se eligen solas por el FILTER de la cabecera; L (luminancia) es opcional y da el detalle (LRGB)"));
         gtk_table_attach(GTK_TABLE(t), R.img[k], 1, 2, (guint)k + 1, (guint)k + 2, GTK_FILL | GTK_EXPAND, 0, 0, 0);
         R.wt[k] = mkspin(0.01, 100, 0.01, 3, 1, NULL, k);
         gtk_widget_set_tooltip_text(R.wt[k], k ? _("Multiplicador del canal (balance de color)") : _("La luminancia se escala sola; el peso casi no influye"));
@@ -436,12 +420,13 @@ static void build(void)
     gtk_box_pack_start(GTK_BOX(h), est, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(v), h, FALSE, FALSE, 0);
     GtkWidget *h2 = gtk_hbox_new(FALSE, 6);
-    R.subbg = gtk_check_button_new_with_label(_("Restar el fondo de cada canal"));
-    gtk_widget_set_tooltip_text(R.subbg, _("El cielo queda en cero en los tres canales: fondo neutro"));
+    R.subbg = gtk_check_button_new_with_label(_("Cielo negro"));
+    gtk_widget_set_tooltip_text(R.subbg, _("Resta el brillo del cielo de cada filtro, así el fondo queda negro y no teñido de un color"));
     gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(R.subbg), TRUE);
     gtk_box_pack_start(GTK_BOX(h2), R.subbg, FALSE, FALSE, 0);
-    GtkWidget *bal = gtk_button_new_with_label(_("Balance con las estrellas"));
-    gtk_widget_set_tooltip_text(bal, _("Pesos para que las estrellas del campo salgan blancas en promedio"));
+    GtkWidget *bal = gtk_button_new_with_label(_("Equilibrar los colores"));
+    gtk_widget_set_tooltip_text(bal, _("Calcula los pesos de R y B para que las estrellas del campo salgan blancas en promedio "
+        "(corrige que cada filtro deja pasar distinta cantidad de luz)"));
     g_signal_connect(bal, "clicked", G_CALLBACK(on_balance), NULL);
     gtk_box_pack_start(GTK_BOX(h2), bal, FALSE, FALSE, 0);
     GtkWidget *go = gtk_button_new_with_label(_("Combinar"));
@@ -452,9 +437,6 @@ static void build(void)
     gtk_label_set_line_wrap(GTK_LABEL(R.msg), TRUE);
     gtk_misc_set_alignment(GTK_MISC(R.msg), 0, 0.5);
     gtk_box_pack_start(GTK_BOX(v), R.msg, FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(v), note(_("Las imágenes se reconocen por el FILTER de la cabecera. La referencia es G (o el primer canal que haya); "
-        "el resultado tiene su tamaño. Con L (luminancia) se hace LRGB: el detalle sale de L y el color de R, G y B. "
-        "Las imágenes color de la lista aportan el canal que corresponde.")), FALSE, FALSE, 0);
     gtk_notebook_append_page(GTK_NOTEBOOK(R.nb), v, gtk_label_new(_("Combinar R, G, B (y L)")));
 
     /* alinear una imagen color */
@@ -491,6 +473,8 @@ static void build(void)
     gtk_combo_box_append_text(GTK_COMBO_BOX(R.a_method), _("Estrellas"));
     gtk_combo_box_append_text(GTK_COMBO_BOX(R.a_method), _("Centro de brillo"));
     gtk_combo_box_set_active(GTK_COMBO_BOX(R.a_method), 0);
+    gtk_widget_set_tooltip_text(R.a_method, _("Cerca del horizonte la atmósfera separa los colores (borde rojo de un lado, azul del otro): "
+        "R y B se corren, con fracciones de píxel, para coincidir con G"));
     gtk_box_pack_start(GTK_BOX(ab), R.a_method, FALSE, FALSE, 0);
     GtkWidget *ae = gtk_button_new_with_label(_("Estimar"));
     g_signal_connect(ae, "clicked", G_CALLBACK(on_a_estimate), NULL);
@@ -503,9 +487,6 @@ static void build(void)
     gtk_label_set_line_wrap(GTK_LABEL(R.a_msg), TRUE);
     gtk_misc_set_alignment(GTK_MISC(R.a_msg), 0, 0.5);
     gtk_box_pack_start(GTK_BOX(av), R.a_msg, FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(av), note(_("Cerca del horizonte la atmósfera separa los colores: el planeta queda con un borde rojo de un lado y azul del otro. "
-        "Se corren R y B, con fracciones de píxel, para que coincidan con G (como el «RGB align» de los programas de planetaria). "
-        "Conviene hacerlo antes de enfocar o estirar.")), FALSE, FALSE, 0);
     gtk_notebook_append_page(GTK_NOTEBOOK(R.nb), av, gtk_label_new(_("Alinear los canales de una imagen color")));
     gtk_widget_show_all(R.nb);
 }
