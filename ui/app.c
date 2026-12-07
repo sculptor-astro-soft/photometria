@@ -292,7 +292,7 @@ static void ctx_master(GtkMenuItem *mi, gpointer data)
     if (ctx_docs) pm_calib_make_master(GPOINTER_TO_INT(data), ctx_docs);
 }
 
-static void ctx_calibrate(GtkMenuItem *mi, gpointer data) { pm_calib_window_page(3); }
+static void ctx_calibrate(GtkMenuItem *mi, gpointer data) { pm_calib_window_page(4); }
 static void ctx_align(GtkMenuItem *mi, gpointer data) { ctx_prune(); pm_process_preselect(ctx_docs); pm_align_dialog(); }
 static void ctx_combine(GtkMenuItem *mi, gpointer data) { ctx_prune(); pm_process_preselect(ctx_docs); pm_combine_dialog(); }
 
@@ -782,7 +782,7 @@ static const char *const keys_help[][2] = {
     { N_("Mayús + arrastrar botón derecho"), N_("Gráfico 3D del rectángulo") },
     { N_("Rueda sobre la lupa"), N_("Más o menos píxeles en la lupa") },
     { N_("Ctrl+L / Ctrl+K"), N_("Alinear / combinar imágenes") },
-    { "Ctrl+B", N_("Calibración: bias, dark, flat y overscan") },
+    { "Ctrl+B", N_("Calibración: Bias, Dark, Flat, Fringing y overscan") },
     { "Ctrl+G", N_("Medir el seeing con todas las estrellas útiles") },
     { "Ctrl+U", N_("Curva de crecimiento y corrección de apertura") },
     { "Ctrl+M", N_("Análisis de magnitud límite") },
@@ -1387,7 +1387,7 @@ static const GtkActionEntry entries[] = {
     { "WindowMenu", NULL, N_("Ve_ntana"), NULL, NULL, NULL },
     { "ProcessMenu", NULL, N_("_Procesar"), NULL, NULL, NULL },
     { "CalibMenu", NULL, N_("_Calibración"), NULL, NULL, NULL },
-    { "Calib", "pm-calib", N_("_Calibrar imágenes…"), "<control>B", N_("Bias, dark, flat y overscan: masters y calibración de las Light (Ctrl+B)"), G_CALLBACK(act_calib) },
+    { "Calib", "pm-calib", N_("_Calibrar imágenes…"), "<control>B", N_("Bias, Dark, Flat, Fringing y overscan: masters y calibración de las Light (Ctrl+B)"), G_CALLBACK(act_calib) },
     { "PhotTable", NULL, N_("_Tabla de mediciones"), NULL, N_("Las mediciones fijadas con clic; calibrar ZP y exportar CSV (F)"), G_CALLBACK(act_phot_table) },
     { "FilterMenu", NULL, N_("_Filtros"), NULL, NULL, NULL },
     { "Align", "pm-align", N_("_Alinear imágenes…"), "<control>L", N_("Alinear por estrellas, por un punto marcado, siguiendo un objeto o por centro de brillo (Ctrl+L)"), G_CALLBACK(act_align) },

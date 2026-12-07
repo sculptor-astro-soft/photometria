@@ -9,7 +9,7 @@ msgstr ""
 "Project-Id-Version: Photometria\n"
 "Report-Msgid-Bugs-To: https://github.com/sculptor-astro-soft/photometria/"
 "issues\n"
-"POT-Creation-Date: 2026-12-04 14:07-0300\n"
+"POT-Creation-Date: 2026-12-06 21:43-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -24,9 +24,10 @@ msgid "no hay objeto medido"
 msgstr ""
 
 #: core/activity.c:64 core/align.c:380 core/bmp.c:48 core/bmp.c:95
-#: core/calib.c:441 core/calib.c:626 core/deconv.c:97 core/filter.c:223
-#: core/limmag.c:302 core/limmag.c:307 core/limmag.c:351 core/platesolve.c:108
-#: core/stdcal.c:339 core/ag/plate.c:259 core/ag/plate.c:273
+#: core/calib.c:452 core/calib.c:828 core/calib.c:897 core/calib.c:1068
+#: core/deconv.c:97 core/filter.c:223 core/limmag.c:302 core/limmag.c:307
+#: core/limmag.c:351 core/platesolve.c:108 core/stdcal.c:339
+#: core/ag/plate.c:259 core/ag/plate.c:273
 #, c-format
 msgid "sin memoria"
 msgstr ""
@@ -54,7 +55,7 @@ msgstr ""
 msgid "Media"
 msgstr ""
 
-#: core/align.c:363 core/filter.c:15 ui/calibui.c:673 ui/mirilla.c:339
+#: core/align.c:363 core/filter.c:15 ui/calibui.c:766 ui/mirilla.c:339
 #: ui/region.c:16
 msgid "Mediana"
 msgstr ""
@@ -119,134 +120,222 @@ msgstr ""
 msgid "imagen leída de un BMP de 8 bits por canal"
 msgstr ""
 
-#: core/calib.c:218
+#: core/calib.c:225
 #, c-format
 msgid "%s: no tiene BIASSEC en la cabecera (poné la región de overscan a mano)"
 msgstr ""
 
-#: core/calib.c:225
+#: core/calib.c:232
 #, c-format
 msgid "%s: la región de overscan %s cae fuera de la imagen de %d×%d"
 msgstr ""
 
-#: core/calib.c:253
+#: core/calib.c:260
 #, c-format
 msgid "%s: la sección de recorte %s cae fuera de la imagen de %d×%d"
 msgstr ""
 
-#: core/calib.c:374
+#: core/calib.c:385
 #, c-format
 msgid "no hay imágenes de %s"
 msgstr ""
 
-#: core/calib.c:383
+#: core/calib.c:394 core/calib.c:809
 #, c-format
 msgid "%s mide %d×%d y %s mide %d×%d: todas tienen que tener el mismo tamaño"
 msgstr ""
 
-#: core/calib.c:392
+#: core/calib.c:403
 #, c-format
 msgid "el master bias mide %d×%d y los %s %d×%d"
 msgstr ""
 
-#: core/calib.c:396
+#: core/calib.c:407
 #, c-format
 msgid "el master dark mide %d×%d y los flats %d×%d"
 msgstr ""
 
-#: core/calib.c:420
+#: core/calib.c:431
 #, c-format
 msgid "los darks tienen exposiciones distintas: se llevaron a %g s"
 msgstr ""
 
-#: core/calib.c:421
+#: core/calib.c:432
 msgid ""
 "atención: los darks tienen exposiciones distintas y no se pueden escalar "
 "(sin bias ni overscan)"
 msgstr ""
 
-#: core/calib.c:423
+#: core/calib.c:434
 #, c-format
 msgid ""
 "sin bias ni overscan: el master dark incluye el bias y solo sirve para "
 "imágenes de %g s"
 msgstr ""
 
-#: core/calib.c:431
+#: core/calib.c:442
 msgid ""
 "el dark incluye el bias y su exposición no coincide con la de los flats: no "
 "se restó"
 msgstr ""
 
-#: core/calib.c:435
+#: core/calib.c:446
 msgid ""
 "atención: los flats no tienen bias, dark ni overscan restados; la "
 "normalización queda afectada por el offset"
 msgstr ""
 
-#: core/calib.c:438
+#: core/calib.c:449
 #, c-format
 msgid "atención: hay flats de filtros distintos (%s y %s)"
 msgstr ""
 
-#: core/calib.c:451
+#: core/calib.c:462 core/calib.c:908
 msgid "sin memoria para las franjas"
 msgstr ""
 
-#: core/calib.c:483
+#: core/calib.c:494
 #, c-format
 msgid "%s: el nivel del flat es %g (tiene que ser positivo)"
 msgstr ""
 
-#: core/calib.c:495
+#: core/calib.c:506 core/calib.c:831 core/calib.c:916
 #, c-format
 msgid "%s: error de lectura"
 msgstr ""
 
-#: core/calib.c:580
+#: core/calib.c:799
+msgid ""
+"hacen falta al menos 3 imágenes de la noche para el patrón de franjas (mejor "
+"10 o más)"
+msgstr ""
+
+#: core/calib.c:819
+#, c-format
+msgid "el master %s mide %d×%d y las imágenes %d×%d"
+msgstr ""
+
+#: core/calib.c:822
+msgid ""
+"atención: sin flat, el patrón de franjas incluye las variaciones del flat"
+msgstr ""
+
+#: core/calib.c:824
+#, c-format
+msgid ""
+"atención: hay imágenes de filtros distintos (%s y %s); las franjas dependen "
+"del filtro"
+msgstr ""
+
+#: core/calib.c:851
+#, c-format
+msgid ""
+"%s: el cielo es %g después de calibrar; las franjas se miden como fracción "
+"del cielo"
+msgstr ""
+
+#: core/calib.c:887
+#, c-format
+msgid ""
+"solo %d imágenes están corridas %.1f FWHM entre sí: se usan las %d; las "
+"estrellas que caen siempre en el mismo lugar quedan como agujeros rellenados"
+msgstr ""
+
+#: core/calib.c:892
+#, c-format
+msgid ""
+"se usan %d de %d imágenes: las demás están a menos de %.1f FWHM de otra ya "
+"elegida"
+msgstr ""
+
+#: core/calib.c:966
+#, c-format
+msgid ""
+"%.1f %% del patrón quedó sin dato (estrellas en el mismo lugar en todas) y "
+"se rellenó con los vecinos"
+msgstr ""
+
+#: core/calib.c:971
+#, c-format
+msgid ""
+"amplitud de las franjas (5 %%–95 %%): %.2f %% del cielo; fondo quitado en "
+"celdas de %d px"
+msgstr ""
+
+#: core/calib.c:1003
+#, c-format
+msgid ""
+"atención: el patrón tiene pocos pares de control (%d); ¿hay franjas en estas "
+"imágenes?"
+msgstr ""
+
+#: core/calib.c:1022
 msgid "no hay nada para aplicar: armá al menos un master o activá el overscan"
 msgstr ""
 
-#: core/calib.c:592
+#: core/calib.c:1034
 #, c-format
 msgid ""
 "%s mide %d×%d%s (después del recorte) y el master %s %d×%d%s: tienen que ser "
 "iguales"
 msgstr ""
 
-#: core/calib.c:601
+#: core/calib.c:1043
 #, c-format
 msgid "atención: binning %gx en la imagen y %gx en el master %s"
 msgstr ""
 
-#: core/calib.c:603
+#: core/calib.c:1045
 #, c-format
 msgid "atención: la imagen es del filtro %s y el flat del filtro %s"
 msgstr ""
 
-#: core/calib.c:612
+#: core/calib.c:1054
 #, c-format
 msgid "atención: exposición %g s y dark de %g s sin escalar"
 msgstr ""
 
-#: core/calib.c:617
+#: core/calib.c:1059
 #, c-format
 msgid ""
 "atención: el dark incluye el bias y es de %g s; la imagen es de %g s (no se "
 "puede escalar)"
 msgstr ""
 
-#: core/calib.c:619
+#: core/calib.c:1061
 msgid "atención: el dark incluye el bias y además se resta el master bias"
 msgstr ""
 
-#: core/calib.c:623
+#: core/calib.c:1065
 msgid "atención: se divide por el flat sin restar bias ni dark"
 msgstr ""
 
-#: core/calib.c:645
+#: core/calib.c:1087
 #, c-format
 msgid "%ld píxeles con flat menor que %.2f quedaron sin dato (NaN)"
+msgstr ""
+
+#: core/calib.c:1094
+#, c-format
+msgid ""
+"atención: el patrón de franjas mide %d×%d y la imagen %d×%d: no se restó"
+msgstr ""
+
+#: core/calib.c:1097
+#, c-format
+msgid ""
+"atención: la imagen es del filtro %s y el patrón de franjas del filtro %s"
+msgstr ""
+
+#: core/calib.c:1114
+msgid ""
+"atención: no se pudo medir la escala de las franjas (pocos pares de control "
+"libres de estrellas): no se restó"
+msgstr ""
+
+#: core/calib.c:1117
+#, c-format
+msgid "franjas: escala %.4g ± %.2g (%d pares)"
 msgstr ""
 
 #: core/deconv.c:104
@@ -1492,7 +1581,7 @@ msgid "Afρ (A'Hearn et al. 1984)"
 msgstr ""
 
 #: ui/activity.c:441 ui/app.c:266 ui/app.c:328 ui/app.c:629 ui/app.c:982
-#: ui/calibui.c:730 ui/diffphot.c:2979 ui/i18n.c:124 ui/mdi.c:295
+#: ui/calibui.c:824 ui/diffphot.c:2979 ui/i18n.c:124 ui/mdi.c:295
 #: ui/period.c:581 ui/series.c:761
 msgid "Cancelar"
 msgstr ""
@@ -1948,7 +2037,7 @@ msgid "Alinear / combinar imágenes"
 msgstr ""
 
 #: ui/app.c:785
-msgid "Calibración: bias, dark, flat y overscan"
+msgid "Calibración: Bias, Dark, Flat, Fringing y overscan"
 msgstr ""
 
 #: ui/app.c:786
@@ -2226,7 +2315,8 @@ msgstr ""
 
 #: ui/app.c:1390
 msgid ""
-"Bias, dark, flat y overscan: masters y calibración de las Light (Ctrl+B)"
+"Bias, Dark, Flat, Fringing y overscan: masters y calibración de las Light "
+"(Ctrl+B)"
 msgstr ""
 
 #: ui/app.c:1391
@@ -2737,7 +2827,7 @@ msgstr ""
 msgid "Ajustar"
 msgstr ""
 
-#: ui/app.c:1602 ui/calibui.c:506 ui/process.c:311 ui/seeing.c:228
+#: ui/app.c:1602 ui/calibui.c:555 ui/process.c:311 ui/seeing.c:228
 msgid "Imagen"
 msgstr ""
 
@@ -2806,331 +2896,422 @@ msgstr ""
 msgid "ms a 1× (2×, 5× y 10× lo dividen)"
 msgstr ""
 
-#: ui/calibui.c:138
+#: ui/calibui.c:143
 msgid "Agregar archivos"
 msgstr ""
 
-#: ui/calibui.c:170
+#: ui/calibui.c:175
 #, c-format
 msgid ""
 "Atención: %d de los archivos agregados a %s dicen en IMAGETYP que son de "
 "otro tipo."
 msgstr ""
 
-#: ui/calibui.c:234
+#: ui/calibui.c:239
 msgid ""
 "La región de overscan tiene que tener la forma [x1:x2,y1:y2] (en píxeles, "
 "desde 1)."
 msgstr ""
 
-#: ui/calibui.c:240
+#: ui/calibui.c:245
 msgid "La sección de recorte tiene que tener la forma [x1:x2,y1:y2]."
 msgstr ""
 
-#: ui/calibui.c:275 ui/calibui.c:539
+#: ui/calibui.c:284 ui/calibui.c:632
 msgid "sin master"
 msgstr ""
 
-#: ui/calibui.c:279
+#: ui/calibui.c:288
 #, c-format
 msgid "master %d×%d de %ld"
 msgstr ""
 
-#: ui/calibui.c:280
+#: ui/calibui.c:289
 msgid "sin bias (escalable)"
 msgstr ""
 
-#: ui/calibui.c:280
+#: ui/calibui.c:289
 msgid "con bias"
 msgstr ""
 
-#: ui/calibui.c:281
+#: ui/calibui.c:290
 #, c-format
 msgid ", filtro %s"
 msgstr ""
 
-#: ui/calibui.c:310
+#: ui/calibui.c:292
+#, c-format
+msgid "%s%s, %d pares de control"
+msgstr ""
+
+#: ui/calibui.c:292
+msgid ", filtro "
+msgstr ""
+
+#: ui/calibui.c:327
 #, c-format
 msgid "%s: se usa el master ya armado %s."
 msgstr ""
 
-#: ui/calibui.c:330
+#: ui/calibui.c:347
 #, c-format
 msgid "Armando el master %s con %d imágenes…"
 msgstr ""
 
-#: ui/calibui.c:334
+#: ui/calibui.c:351
 #, c-format
 msgid "No se pudo armar el master %s."
 msgstr ""
 
-#: ui/calibui.c:342
+#: ui/calibui.c:360
+#, c-format
+msgid ""
+"Master %s listo: %d×%d, con %d de %d imágenes, σ %.2f %% del cielo, %d pares "
+"de control."
+msgstr ""
+
+#: ui/calibui.c:362
 #, c-format
 msgid "Master %s listo: %d×%d, mediana %.6g, σ %.4g."
 msgstr ""
 
-#: ui/calibui.c:381
-msgid "Las listas de bias, dark y flat están vacías."
+#: ui/calibui.c:402
+msgid "Las listas de Bias, Dark, Flat y Fringing están vacías."
 msgstr ""
 
-#: ui/calibui.c:431
+#: ui/calibui.c:454
 #, c-format
 msgid "%s: no se pudo guardar: %s"
 msgstr ""
 
-#: ui/calibui.c:432
+#: ui/calibui.c:455
 #, c-format
 msgid "Guardada %s"
 msgstr ""
 
-#: ui/calibui.c:445
+#: ui/calibui.c:468
 msgid "No hay una imagen activa."
 msgstr ""
 
-#: ui/calibui.c:450
+#: ui/calibui.c:473
 #, c-format
 msgid "Calibrada %s."
 msgstr ""
 
-#: ui/calibui.c:461
+#: ui/calibui.c:484
 msgid "La lista de Light está vacía: agregá imágenes en la pestaña Light."
 msgstr ""
 
-#: ui/calibui.c:466
+#: ui/calibui.c:489
 msgid "Elegí la carpeta de salida."
 msgstr ""
 
-#: ui/calibui.c:468
+#: ui/calibui.c:491
 #, c-format
 msgid ""
 "Son %d imágenes: para no llenar la memoria se guardan en la carpeta de "
 "salida en lugar de abrirlas."
 msgstr ""
 
-#: ui/calibui.c:487
+#: ui/calibui.c:510
 #, c-format
 msgid "Calibradas %d de %d imágenes%s."
 msgstr ""
 
-#: ui/calibui.c:487
+#: ui/calibui.c:510
 msgid " (ver los mensajes)"
 msgstr ""
 
-#: ui/calibui.c:506
+#: ui/calibui.c:541
+msgid "La lista de Light está vacía (o ya están todas en Fringing)."
+msgstr ""
+
+#: ui/calibui.c:555
 msgid "Exp."
 msgstr ""
 
-#: ui/calibui.c:506 ui/diffphot.c:1958 ui/series.c:687
+#: ui/calibui.c:555 ui/diffphot.c:1958 ui/series.c:687
 msgid "Filtro"
 msgstr ""
 
-#: ui/calibui.c:506
+#: ui/calibui.c:555
 msgid "Tamaño"
 msgstr ""
 
-#: ui/calibui.c:523
+#: ui/calibui.c:572
 msgid "Agregar archivos…"
 msgstr ""
 
-#: ui/calibui.c:524
+#: ui/calibui.c:573
 msgid "De la sesión"
 msgstr ""
 
-#: ui/calibui.c:525 ui/diffphot.c:2836 ui/diffphot.c:2870 ui/isophote.c:294
+#: ui/calibui.c:574 ui/diffphot.c:2836 ui/diffphot.c:2870 ui/isophote.c:294
 #: ui/series.c:659 ui/stdcal.c:235
 msgid "Quitar"
 msgstr ""
 
-#: ui/calibui.c:526 ui/diffphot.c:2871 ui/series.c:660
+#: ui/calibui.c:575 ui/diffphot.c:2871 ui/series.c:660
 msgid "Vaciar"
 msgstr ""
 
-#: ui/calibui.c:527
+#: ui/calibui.c:576
 msgid "Archivos FITS del disco: se leen por franjas, sin cargarlos enteros"
 msgstr ""
 
-#: ui/calibui.c:528
+#: ui/calibui.c:577
 msgid "Las imágenes abiertas que según IMAGETYP son de este tipo"
 msgstr ""
 
-#: ui/calibui.c:543
-msgid "Resultado"
+#: ui/calibui.c:588
+msgid "Copiar de Light"
 msgstr ""
 
-#: ui/calibui.c:547
-msgid "Abrir en ventanas (hasta 24 imágenes)"
+#: ui/calibui.c:589
+msgid "Usar las mismas imágenes de la pestaña Light"
 msgstr ""
 
-#: ui/calibui.c:548
-msgid "Guardar en la carpeta, sin abrirlas:"
+#: ui/calibui.c:592
+msgid "Patrón de franjas"
 msgstr ""
 
-#: ui/calibui.c:552
-msgid "Carpeta de salida"
+#: ui/calibui.c:597
+msgid "Restar las franjas al calibrar"
 msgstr ""
 
-#: ui/calibui.c:557
-msgid "Prefijo del nombre"
+#: ui/calibui.c:599
+msgid ""
+"Después de bias, dark y flat se resta el patrón escalado en cada imagen: la "
+"escala sale de pares de puntos en máximos y mínimos de las franjas "
+"(Snodgrass y Carry 2013)"
 msgstr ""
 
-#: ui/calibui.c:590
-msgid "Calibración — Photometria"
+#: ui/calibui.c:603
+msgid ""
+"Para armar el patrón se usan solo imágenes cuyas estrellas estén corridas al "
+"menos esto (en FWHM) respecto de las ya elegidas, así ningún lugar queda "
+"tapado por la misma estrella en todas. 0 = usar todas. Si quedan menos de 3, "
+"se usan todas"
 msgstr ""
 
-#: ui/calibui.c:627
-msgid "Overscan y recorte"
+#: ui/calibui.c:607
+msgid ""
+"Radio del círculo que se tapa alrededor de cada estrella detectada, en FWHM "
+"(más grande para las brillantes). Más grande deja menos luz de las alas; más "
+"chico deja más píxeles"
 msgstr ""
 
-#: ui/calibui.c:633
-msgid "Sin overscan"
+#: ui/calibui.c:610
+msgid ""
+"Lado de las celdas con las que se quita del patrón la variación de gran "
+"escala (gradientes, luz parásita), en px. Tiene que ser varias veces la "
+"separación entre franjas. 0 = automático (un cuarto del lado menor de la "
+"imagen)"
 msgstr ""
 
-#: ui/calibui.c:633
-msgid "Constante (mediana)"
+#: ui/calibui.c:614
+msgid "Corrimiento mínimo (FWHM)"
 msgstr ""
 
-#: ui/calibui.c:633
-msgid "Línea por línea"
+#: ui/calibui.c:616
+msgid "Máscara de estrellas (FWHM)"
 msgstr ""
 
-#: ui/calibui.c:633
-msgid "Polinomio"
+#: ui/calibui.c:618
+msgid "Fondo de gran escala (px)"
+msgstr ""
+
+#: ui/calibui.c:622
+msgid ""
+"<small>Imágenes de la noche del mismo filtro (R, I, z), mejor con "
+"<i>dithering</i> (movidas unos segundos de arco entre tomas). Los flats no "
+"sirven: las franjas las hacen las líneas de emisión del cielo nocturno. Un "
+"master ya armado («Master Fringe») sirve para otras noches con la misma "
+"cámara y filtro.</small>"
 msgstr ""
 
 #: ui/calibui.c:636
+msgid "Resultado"
+msgstr ""
+
+#: ui/calibui.c:640
+msgid "Abrir en ventanas (hasta 24 imágenes)"
+msgstr ""
+
+#: ui/calibui.c:641
+msgid "Guardar en la carpeta, sin abrirlas:"
+msgstr ""
+
+#: ui/calibui.c:645
+msgid "Carpeta de salida"
+msgstr ""
+
+#: ui/calibui.c:650
+msgid "Prefijo del nombre"
+msgstr ""
+
+#: ui/calibui.c:683
+msgid "Calibración — Photometria"
+msgstr ""
+
+#: ui/calibui.c:720
+msgid "Overscan y recorte"
+msgstr ""
+
+#: ui/calibui.c:726
+msgid "Sin overscan"
+msgstr ""
+
+#: ui/calibui.c:726
+msgid "Constante (mediana)"
+msgstr ""
+
+#: ui/calibui.c:726
+msgid "Línea por línea"
+msgstr ""
+
+#: ui/calibui.c:726
+msgid "Polinomio"
+msgstr ""
+
+#: ui/calibui.c:729
 msgid ""
 "Cámaras sin bias: el nivel se mide en las columnas (o filas) de overscan de "
 "cada imagen"
 msgstr ""
 
-#: ui/calibui.c:638
+#: ui/calibui.c:731
 msgid "Grado del polinomio ajustado a lo largo de las filas (con rechazo a 3σ)"
 msgstr ""
 
-#: ui/calibui.c:639
+#: ui/calibui.c:732
 msgid "Región de la cabecera (BIASSEC)"
 msgstr ""
 
-#: ui/calibui.c:640
+#: ui/calibui.c:733
 msgid "A mano:"
 msgstr ""
 
-#: ui/calibui.c:644
+#: ui/calibui.c:737
 msgid "[x1:x2,y1:y2] en píxeles, desde 1, como en IRAF"
 msgstr ""
 
-#: ui/calibui.c:645
+#: ui/calibui.c:738
 msgid "Recortar a la zona útil"
 msgstr ""
 
-#: ui/calibui.c:647
+#: ui/calibui.c:740
 msgid "TRIMSEC/DATASEC de la cabecera"
 msgstr ""
 
-#: ui/calibui.c:649
+#: ui/calibui.c:742
 msgid ""
 "Si no están, se saca la franja de overscan cuando está pegada a un borde"
 msgstr ""
 
-#: ui/calibui.c:653
+#: ui/calibui.c:746
 msgid "Overscan"
 msgstr ""
 
-#: ui/calibui.c:655
+#: ui/calibui.c:748
 msgid "Grado"
 msgstr ""
 
-#: ui/calibui.c:662
+#: ui/calibui.c:755
 msgid "   o a mano:"
 msgstr ""
 
-#: ui/calibui.c:667
+#: ui/calibui.c:760
 msgid "Masters"
 msgstr ""
 
-#: ui/calibui.c:674
+#: ui/calibui.c:767
 msgid "Promedio"
 msgstr ""
 
-#: ui/calibui.c:675
+#: ui/calibui.c:768
 msgid "Promedio con sigma-clip"
 msgstr ""
 
-#: ui/calibui.c:678
+#: ui/calibui.c:771
 msgid "Se descartan los valores a más de κ·σ de la mediana del píxel"
 msgstr ""
 
-#: ui/calibui.c:679
+#: ui/calibui.c:772
 msgid "Escalar el dark por el tiempo de exposición"
 msgstr ""
 
-#: ui/calibui.c:681
+#: ui/calibui.c:774
 msgid "Solo es posible si el dark no tiene bias (hay bias u overscan)"
 msgstr ""
 
-#: ui/calibui.c:687
+#: ui/calibui.c:780
 msgid ""
 "Donde el flat normalizado es menor (bordes negros, polvo muy oscuro) la "
 "imagen queda sin dato"
 msgstr ""
 
-#: ui/calibui.c:688 ui/process.c:568
+#: ui/calibui.c:781 ui/process.c:568
 msgid "Combinar"
 msgstr ""
 
-#: ui/calibui.c:690
+#: ui/calibui.c:783
 msgid "κ (sigma)"
 msgstr ""
 
-#: ui/calibui.c:693
+#: ui/calibui.c:786
 msgid "Normalizar flats por"
 msgstr ""
 
-#: ui/calibui.c:695
+#: ui/calibui.c:788
 msgid "Flat mínimo"
 msgstr ""
 
-#: ui/calibui.c:701
+#: ui/calibui.c:794
 msgid ""
-"<small>Calibrada = (L − B − D·t<sub>L</sub>/t<sub>D</sub>) / F\n"
-"B: master bias · D: master dark sin bias · F: master flat normalizado a 1\n"
+"<small>Calibrada = (L − B − D·t<sub>L</sub>/t<sub>D</sub>) / F − s·R\n"
+"B: master Bias · D: master Dark sin bias · F: master Flat normalizado a 1\n"
+"R: master Fringing (franjas, en fracción del cielo) · s: su escala en cada "
+"imagen\n"
 "Sin bias ni overscan: (L − D) / F, con D de la misma exposición</small>"
 msgstr ""
 
-#: ui/calibui.c:710
+#: ui/calibui.c:804
 msgid "Crear masters"
 msgstr ""
 
-#: ui/calibui.c:711
+#: ui/calibui.c:805
 msgid "Ver masters"
 msgstr ""
 
-#: ui/calibui.c:712
+#: ui/calibui.c:806
 msgid "Abrir los masters en ventanas (para revisarlos o guardarlos)"
 msgstr ""
 
-#: ui/calibui.c:718
+#: ui/calibui.c:812
 msgid "Calibrar la imagen activa"
 msgstr ""
 
-#: ui/calibui.c:719
+#: ui/calibui.c:813
 msgid "Calibrar todas las Light"
 msgstr ""
 
-#: ui/calibui.c:720
+#: ui/calibui.c:814
 msgid "Las de la pestaña Light: de la sesión o archivos del disco"
 msgstr ""
 
-#: ui/calibui.c:751
+#: ui/calibui.c:845
 msgid ""
-"1. Cargá bias, dark y flat (de la sesión o del disco) en sus pestañas.\n"
+"1. Cargá Bias, Dark y Flat (de la sesión o del disco) en sus pestañas.\n"
 "2. Si tu cámara no tiene bias, elegí un modo de overscan.\n"
-"3. «Calibrar la imagen activa» o, en la pestaña Light, «Calibrar todas las "
+"3. Si las imágenes en R o I muestran franjas (cámaras de iluminación "
+"trasera), cargá imágenes de la noche en Fringing.\n"
+"4. «Calibrar la imagen activa» o, en la pestaña Light, «Calibrar todas las "
 "Light».\n"
 "Los masters se arman solos si faltan o si cambió algo."
 msgstr ""
 
-#: ui/calibui.c:765
+#: ui/calibui.c:860
 msgid "Las imágenes traen BIASSEC en la cabecera: se puede usar el overscan."
 msgstr ""
 

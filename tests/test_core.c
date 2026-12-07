@@ -483,6 +483,104 @@ static double c_check(const PmImage *o, double *worst)
     return med;
 }
 
+
+/* Franjas (fringing): un patrón curvo aditivo, de amplitud distinta en cada
+ * imagen, sobre un cielo de 1000 ADU, con estrellas corridas entre imágenes. */
+static double fringe_model(int x, int y)
+{
+    double u = (x - 40) * 0.8 + 0.004 * (y - 150) * (y - 150) + 0.0015 * (x - 200) * (x - 200);
+    return sin(2 * M_PI * u / 23.0) * (0.6 + 0.4 * cos(y / 60.0));
+}
+
+static void test_fringe(void)
+{
+    const int W = 400, H = 300, N = 12;
+    uint64_t rng0 = rng;
+    double amp[N];
+    double sx0[25], sy0[25], sf[25];
+    for (int k = 0; k < 25; k++) { sx0[k] = 30 + 340 * urand(); sy0[k] = 30 + 240 * urand(); sf[k] = 5e3 * pow(10, 2 * urand()); }
+    PmCalSrc src[N];
+    PmImage *im[N];
+    for (int i = 0; i < N; i++) {
+        amp[i] = 30 + 25 * sin(i);                        /* el OH cambia durante la noche: 5 a 55 ADU */
+        PmImage *img = pm_image_new(W, H, 1);
+        for (int y = 0; y < H; y++)
+            for (int x = 0; x < W; x++) img->data[(size_t)y * W + x] = (float)(1000 + amp[i] * fringe_model(x, y) + 8 * gauss());
+        double dx = 13.0 * (i % 4) - 20, dy = 11.0 * (i / 4) - 11;   /* dithering */
+        for (int k = 0; k < 25; k++) add_gauss_star(img, sx0[k] + dx, sy0[k] + dy, sf[k], 1.5);
+        pm_header_set_double(img->hdr, "EXPTIME", 60, NULL);
+        pm_header_set_str(img->hdr, "FILTER", "I", NULL);
+        im[i] = img;
+        src[i].path = NULL;
+        src[i].img = img;
+    }
+    PmCalibParams p;
+    pm_calib_defaults(&p);
+    PmMasters m;
+    memset(&m, 0, sizeof m);
+    char msg[2048];
+    int r = pm_make_master(PM_MASTER_FRINGE, src, N, &p, &m, NULL, NULL, msg, sizeof msg);
+    CHECK(r == 0 && m.fringe && m.fringe_used >= 8, "fringing: patrón armado con %d de %d imágenes (%s)", m.fringe_used, N, msg);
+    CHECK(m.nfringe_pairs >= 50, "fringing: %d pares de control", m.nfringe_pairs);
+    /* El patrón se parece al modelo (correlación) */
+    double sab = 0, saa = 0, sbb = 0;
+    for (int y = 10; y < H - 10; y++)
+        for (int x = 10; x < W - 10; x++) {
+            double a = m.fringe->data[(size_t)y * W + x], b = fringe_model(x, y);
+            sab += a * b; saa += a * a; sbb += b * b;
+        }
+    double corr = sab / sqrt(saa * sbb);
+    CHECK(corr > 0.95, "fringing: el patrón sigue al modelo (correlación %.3f)", corr);
+    /* Calibrar: el cielo queda plano, y la estrella igual. */
+    double worst = 0, before = 0;
+    for (int i = 0; i < N; i += 3) {
+        PmImage *out = NULL;
+        r = pm_calibrate(im[i], &p, &m, &out, msg, sizeof msg);
+        CHECK(r == 0 && out && pm_header_find(out->hdr, "FRINGCOR") >= 0, "fringing: imagen %d calibrada (%s)", i, msg);
+        if (!out) continue;
+        /* rms del cielo lejos de las estrellas, antes y después */
+        double s0 = 0, s1 = 0;
+        int k = 0;
+        for (int y = 5; y < H - 5; y += 3)
+            for (int x = 5; x < W - 5; x += 3) {
+                double dx = 13.0 * (i % 4) - 20, dy = 11.0 * (i / 4) - 11;
+                int near = 0;
+                for (int q = 0; q < 25 && !near; q++) if (hypot(x - sx0[q] - dx, y - sy0[q] - dy) < 15) near = 1;
+                if (near) continue;
+                double v0 = im[i]->data[(size_t)y * W + x] - 1000, v1 = out->data[(size_t)y * W + x] - 1000;
+                s0 += v0 * v0; s1 += v1 * v1; k++;
+            }
+        s0 = sqrt(s0 / k); s1 = sqrt(s1 / k);
+        worst = fmax(worst, s1); before = fmax(before, s0);
+        pm_image_free(out);
+    }
+    CHECK(worst < 10, "fringing: rms del cielo %.1f ADU después (ruido 8; antes hasta %.1f)", worst, before);
+    /* Sin dithering: todas en el mismo lugar → se usan todas y se avisa. */
+    PmImage *same[6];
+    PmCalSrc s2[6];
+    for (int i = 0; i < 6; i++) {
+        same[i] = pm_image_copy(im[0]);
+        for (size_t q = 0; q < (size_t)W * H; q++) same[i]->data[q] += (float)(8 * gauss());
+        s2[i].path = NULL; s2[i].img = same[i];
+    }
+    PmMasters m2;
+    memset(&m2, 0, sizeof m2);
+    r = pm_make_master(PM_MASTER_FRINGE, s2, 6, &p, &m2, NULL, NULL, msg, sizeof msg);
+    CHECK(r == 0 && m2.fringe_used == 6 && strstr(msg, "agujeros"), "fringing sin dithering: usa las 6 y avisa (%s)", msg);
+    pm_masters_free(&m2);
+    for (int i = 0; i < 6; i++) pm_image_free(same[i]);
+    /* Guardado como «Master Fringe» y vuelto a preparar: mismos pares. */
+    PmMasters m3;
+    memset(&m3, 0, sizeof m3);
+    m3.fringe = pm_image_copy(m.fringe);
+    pm_fringe_prepare(&m3);
+    CHECK(m3.nfringe_pairs == m.nfringe_pairs, "fringing: los pares se recalculan igual de un patrón cargado");
+    pm_masters_free(&m3);
+    pm_masters_free(&m);
+    for (int i = 0; i < N; i++) pm_image_free(im[i]);
+    rng = rng0;
+}
+
 static void test_calib(void)
 {
     PmSection s;
@@ -1936,6 +2034,7 @@ int main(void)
     test_psf_fit();
     test_align();
     test_calib();
+    test_fringe();
     test_seeing();
     test_growth();
     test_series();
