@@ -21,6 +21,7 @@
 #include "../core/cosmic.h"
 #include "../core/pixmath.h"
 #include "../core/adjust.h"
+#include "../core/rgb.h"
 #include "../core/contour.h"
 #include "../core/comet.h"
 #include "../core/deconv.h"
@@ -748,6 +749,78 @@ static void test_adjust(void)
     CHECK(o && fabs(o->data[q] - o->data[n + q]) < 1e-2 && fabs(o->data[q] - o->data[2 * n + q]) < 1e-2, "ajuste: saturación 0 da gris");
     pm_image_free(o);
     pm_image_free(img);
+}
+
+static void test_rgb(void)
+{
+    const int W = 200, H = 160;
+    uint64_t rng0 = rng;
+    /* planeta con bandas en G; R y B corridos (dispersión atmosférica) */
+    PmImage *ch[3];
+    double sh[3][2] = { { 2.3, -1.7 }, { 0, 0 }, { -1.1, 0.6 } };
+    for (int c = 0; c < 3; c++) {
+        ch[c] = pm_image_new(W, H, 1);
+        for (int y = 0; y < H; y++)
+            for (int x = 0; x < W; x++) {
+                double X = x + 0.5 - sh[c][0] - 100, Y = y + 0.5 - sh[c][1] - 80, r = hypot(X / 1.07, Y);
+                double v = r < 50 ? 1000 * (0.5 + 0.5 * sqrt(1 - r * r / 2500)) * (1 + 0.2 * sin(Y / 4.0)) : 0;
+                v += 1000 * exp(-((X - 30) * (X - 30) + (Y + 20) * (Y + 20)) / 8.0);
+                ch[c]->data[(size_t)y * W + x] = (float)(v + 5 * gauss());
+            }
+    }
+    PmXform t;
+    double q;
+    char msg[200];
+    int ok = 1;
+    for (int c = 0; c < 3; c += 2) {
+        int r = pm_rgb_estimate(ch[1], 0, ch[c], 0, PM_SHIFT_PHASE, &t, &q, msg, sizeof msg);
+        if (r || fabs(t.c + sh[c][0]) > 0.15 || fabs(t.f + sh[c][1]) > 0.15) {
+            ok = 0;
+            printf("  canal %d: %g %g (quería %g %g) q %g\n", c, t.c, t.f, -sh[c][0], -sh[c][1], q);
+        }
+    }
+    CHECK(ok, "rgb: correlación de fase encuentra el corrimiento con 0.15 px");
+    PmRgbIn in[4] = { { 0 } };
+    for (int k = 1; k <= 3; k++) {
+        in[k].img = ch[k - 1];
+        in[k].weight = 1;
+        pm_rgb_estimate(ch[1], 0, ch[k - 1], 0, PM_SHIFT_PHASE, &in[k].t, &q, msg, sizeof msg);
+    }
+    PmImage *rgb = pm_rgb_combine(in, W, H, 1, msg, sizeof msg);
+    double dmax = 0;
+    for (int y = 40; y < 120; y++)
+        for (int x = 60; x < 140; x++) {
+            size_t i = (size_t)y * W + x;
+            if (hypot(x + 0.5 - 100, y + 0.5 - 80) > 42) continue;   /* el borde del disco está muestreado sin integrar */
+            dmax = fmax(dmax, fabs(rgb->data[i] - rgb->data[W * H + i]));
+        }
+    CHECK(rgb && rgb->nchan == 3 && dmax < 40, "rgb: combinado y alineado (dif. máx R−G %g)", dmax);
+    PmImage *sp[3];
+    CHECK(pm_rgb_split(rgb, sp) == 0 && sp[2]->nchan == 1 && sp[2]->data[5] == rgb->data[2 * W * H + 5], "rgb: separar canales");
+    for (int c = 0; c < 3; c++) pm_image_free(sp[c]);
+    pm_image_free(rgb);
+    for (int c = 0; c < 3; c++) pm_image_free(ch[c]);
+
+    /* campo estelar con estrellas rojizas en promedio: R = 0.5 G, B = 0.8 G */
+    PmImage *f = pm_image_new(300, 300, 3);
+    for (size_t i = 0; i < 3 * 300 * 300; i++) f->data[i] = (float)(100 + 3 * gauss());
+    PmImage *tmp = pm_image_new(300, 300, 1);
+    for (int s = 0; s < 40; s++) {
+        double x = 20 + 260 * urand(), y = 20 + 260 * urand(), fl = 3000 + 20000 * urand();
+        memset(tmp->data, 0, sizeof(float) * 300 * 300);
+        add_gauss_star(tmp, x, y, fl, 1.5);
+        for (size_t i = 0; i < 300 * 300; i++) {
+            f->data[i] += 0.5f * tmp->data[i];
+            f->data[90000 + i] += tmp->data[i];
+            f->data[180000 + i] += 0.8f * tmp->data[i];
+        }
+    }
+    double wt[3];
+    int ns = pm_rgb_star_balance(f, wt);
+    CHECK(ns >= 10 && fabs(wt[0] - 2) < 0.1 && fabs(wt[2] - 1.25) < 0.08, "rgb: balance con %d estrellas: %g %g %g", ns, wt[0], wt[1], wt[2]);
+    pm_image_free(f);
+    pm_image_free(tmp);
+    rng = rng0;
 }
 
 static void test_calib(void)
@@ -2207,6 +2280,7 @@ int main(void)
     test_cosmic();
     test_pixmath();
     test_adjust();
+    test_rgb();
     test_seeing();
     test_growth();
     test_series();
