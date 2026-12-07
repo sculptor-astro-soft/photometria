@@ -1334,6 +1334,9 @@ static void act_solve(GtkAction *a, gpointer d) { pm_solve_dialog(); }
 static void act_isov(GtkAction *a, gpointer d) { pm_isophote_overlay_dialog(); }
 static void act_isomap(GtkAction *a, gpointer d) { pm_contourmap_window(); }
 static void act_pixmath(GtkAction *a, gpointer d) { pm_pixmath_window(); }
+static void act_adj_scale(GtkAction *a, gpointer d) { pm_adjust_window(0); }
+static void act_adj_curves(GtkAction *a, gpointer d) { pm_adjust_window(1); }
+static void act_adj_color(GtkAction *a, gpointer d) { pm_adjust_window(2); }
 static void act_bands(GtkAction *a, gpointer d) { pm_bands_dialog(); }
 static void act_ls(GtkAction *a, gpointer d) { pm_comet_dialog(0); }
 static void act_rho(GtkAction *a, gpointer d) { pm_comet_dialog(1); }
@@ -1397,6 +1400,9 @@ static const GtkActionEntry entries[] = {
     { "FilterMenu", NULL, N_("_Filtros"), NULL, NULL, NULL },
     { "ImageMenu", NULL, N_("_Imagen"), NULL, NULL, NULL },
     { "PixMath", NULL, N_("_Operaciones entre imágenes…"), "<control>I", N_("Sumar, restar, multiplicar, dividir, normalizar… con una cuenta escrita entre las imágenes abiertas (Ctrl+I)"), G_CALLBACK(act_pixmath) },
+    { "AdjScale", NULL, N_("Transformación de _escala…"), "<control><shift>A", N_("Cambiar los datos con una escala lineal, logarítmica, potencia, exponencial, asinh, tonos medios o ecualización (Ctrl+Mayús+A)"), G_CALLBACK(act_adj_scale) },
+    { "AdjCurves", NULL, N_("_Curvas…"), NULL, N_("Curvas suaves o a trazos, por canal, sobre el histograma"), G_CALLBACK(act_adj_curves) },
+    { "AdjColor", NULL, N_("_Brillo, contraste y saturación…"), NULL, N_("Brillo, contraste, balance de color, saturación y niveles de salida"), G_CALLBACK(act_adj_color) },
     { "Align", "pm-align", N_("_Alinear imágenes…"), "<control>L", N_("Alinear por estrellas, por un punto marcado, siguiendo un objeto o por centro de brillo (Ctrl+L)"), G_CALLBACK(act_align) },
     { "Seeing", "pm-seeing", N_("Medir _seeing…"), "<control>G", N_("FWHM del perfil promedio de todas las estrellas útiles, en segundos de arco (Ctrl+G)"), G_CALLBACK(act_seeing) },
     { "Growth", NULL, N_("Curva de _crecimiento…"), "<control>U", N_("Flujo encerrado según el radio de apertura: pérdida, corrección de apertura y radio de SNR máxima (Ctrl+U)"), G_CALLBACK(act_growth) },
@@ -1496,6 +1502,7 @@ static const char *ui_xml =
 "  </menu>"
 "  <menu action='ImageMenu'>"
 "   <menuitem action='PixMath'/>"
+"   <separator/><menuitem action='AdjScale'/><menuitem action='AdjCurves'/><menuitem action='AdjColor'/>"
 "  </menu>"
 "  <menu action='FilterMenu'>"
 "   <menuitem action='FGauss'/><menuitem action='FBox'/><menuitem action='FMedian'/>"

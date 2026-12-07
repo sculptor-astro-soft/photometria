@@ -20,6 +20,7 @@
 #include "../core/timescale.h"
 #include "../core/cosmic.h"
 #include "../core/pixmath.h"
+#include "../core/adjust.h"
 #include "../core/contour.h"
 #include "../core/comet.h"
 #include "../core/deconv.h"
@@ -706,6 +707,47 @@ static void test_pixmath(void)
     o = pm_pixmath("A - D", im, err, sizeof err);
     CHECK(!o && strstr(err, "tamaño"), "pixmath: tamaños distintos");
     pm_image_free(a); pm_image_free(b); pm_image_free(c); pm_image_free(d);
+}
+
+static void test_adjust(void)
+{
+    CHECK(fabs(pm_scale_eval(PM_SCALE_MTF, 0.2, 0.2) - 0.5) < 1e-12, "ajuste: MTF lleva m a 0.5");
+    CHECK(fabs(pm_scale_eval(PM_SCALE_LOG, 100, 1) - 1) < 1e-12 && pm_scale_eval(PM_SCALE_LOG, 100, 0.1) > 0.5, "ajuste: log levanta lo débil");
+    CHECK(fabs(pm_scale_eval(PM_SCALE_POWER, 2, 0.25) - 0.5) < 1e-12, "ajuste: potencia 2 = raíz");
+    CHECK(pm_scale_eval(PM_SCALE_EXP, 3, 0.5) < 0.5, "ajuste: exponencial baja los medios");
+    PmToneCurve c = { 4, { 0, 0.3, 0.6, 1 }, { 0, 0.1, 0.95, 1 } };
+    int mono = 1;
+    double prev = -1;
+    for (int i = 0; i <= 1000; i++) { double v = pm_tone_eval(&c, 0, i / 1000.0); if (v < prev - 1e-12) mono = 0; prev = v; }
+    CHECK(mono && fabs(pm_tone_eval(&c, 0, 0.3) - 0.1) < 1e-12, "ajuste: curva suave monótona que pasa por los puntos");
+    CHECK(fabs(pm_tone_eval(&c, 1, 0.45) - 0.525) < 1e-12, "ajuste: curva a trazos");
+    PmImage *img = pm_image_new(64, 64, 3);
+    size_t n = 64 * 64;
+    for (size_t i = 0; i < n; i++) {
+        double v = 100 + 900.0 * (i % 64) / 63;
+        img->data[i] = (float)v; img->data[n + i] = (float)(0.5 * v); img->data[2 * n + i] = (float)(0.25 * v);
+    }
+    PmAdjust a;
+    pm_adjust_defaults(&a);
+    a.lo = 0; a.hi = 1000; a.scale = PM_SCALE_ASINH; a.sparam = 10; a.out_units = 1;
+    char msg[100];
+    PmImage *o = pm_adjust_apply(img, &a, msg, sizeof msg);
+    size_t q = 20;
+    double r0 = img->data[q] / img->data[n + q], r1 = o ? o->data[q] / o->data[n + q] : 0;
+    CHECK(o && fabs(r0 - r1) < 1e-4 && o->data[q] > img->data[q] / 1000, "ajuste: asinh conserva el color y levanta (%g %g)", r0, r1);
+    pm_image_free(o);
+    a.preserve_color = 0; a.scale = PM_SCALE_CLAHE; a.sparam = 2.5; a.clahe_tiles = 4;
+    o = pm_adjust_apply(img, &a, msg, sizeof msg);
+    float mn = 1, mx = 0;
+    for (size_t i = 0; o && i < 3 * n; i++) { mn = fminf(mn, o->data[i]); mx = fmaxf(mx, o->data[i]); }
+    CHECK(o && mn >= 0 && mx <= 1 && mx - mn > 0.5, "ajuste: CLAHE queda en 0…1 y estira (%g…%g)", mn, mx);
+    pm_image_free(o);
+    pm_adjust_defaults(&a);
+    a.lo = 0; a.hi = 1000; a.saturation = 0; a.out_units = 2;
+    o = pm_adjust_apply(img, &a, msg, sizeof msg);
+    CHECK(o && fabs(o->data[q] - o->data[n + q]) < 1e-2 && fabs(o->data[q] - o->data[2 * n + q]) < 1e-2, "ajuste: saturación 0 da gris");
+    pm_image_free(o);
+    pm_image_free(img);
 }
 
 static void test_calib(void)
@@ -2164,6 +2206,7 @@ int main(void)
     test_fringe();
     test_cosmic();
     test_pixmath();
+    test_adjust();
     test_seeing();
     test_growth();
     test_series();
