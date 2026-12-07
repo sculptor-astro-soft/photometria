@@ -18,6 +18,7 @@
 #include "../core/airmass.h"
 #include "../core/platesolve.h"
 #include "../core/timescale.h"
+#include "../core/cosmic.h"
 #include "../core/contour.h"
 #include "../core/comet.h"
 #include "../core/deconv.h"
@@ -578,6 +579,85 @@ static void test_fringe(void)
     pm_masters_free(&m3);
     pm_masters_free(&m);
     for (int i = 0; i < N; i++) pm_image_free(im[i]);
+    rng = rng0;
+}
+
+/* Rayos cósmicos: estrellas de FWHM 2.8 px (bastante submuestreadas) y 40
+ * rayos de 1 a 8 píxeles, sobre 500 ADU de cielo con ruido de Poisson. */
+static void test_cosmic(void)
+{
+    const int W = 300, H = 300, NS = 40, NR = 40;
+    uint64_t rng0 = rng;
+    PmImage *img = pm_image_new(W, H, 1);
+    for (size_t q = 0; q < (size_t)W * H; q++) img->data[q] = (float)(500 + sqrt(500 / 1.5) * gauss());
+    double sx[NS], sy[NS], sf[NS];
+    for (int k = 0; k < NS; k++) {
+        sx[k] = 15 + 270 * urand(); sy[k] = 15 + 270 * urand(); sf[k] = 2e3 * pow(10, 2.3 * urand());
+        add_gauss_star(img, sx[k], sy[k], sf[k], 1.2);
+    }
+    PmImage *clean0 = pm_image_copy(img);     /* sin rayos, para comparar */
+    double rx[NR], ry[NR];
+    for (int k = 0; k < NR; k++) {
+        int x, y, ok;
+        do {
+            x = 5 + (int)(290 * urand()); y = 5 + (int)(290 * urand()); ok = 1;
+            for (int s = 0; s < NS; s++) if (hypot(x - sx[s], y - sy[s]) < 6) ok = 0;
+        } while (!ok);
+        rx[k] = x; ry[k] = y;
+        int len = 1 + k % 8;
+        double amp = 150 + 3000 * urand();
+        int dx = k % 3 == 0 ? 1 : 0, dy = k % 3 == 1 ? 1 : (k % 3 == 2 ? 1 : 0);
+        for (int t = 0; t < len; t++) {
+            int xx = x + t * dx, yy = y + t * dy;
+            if (xx < W && yy < H) img->data[(size_t)yy * W + xx] += (float)(amp * (0.6 + 0.4 * urand()));
+        }
+    }
+    pm_header_set_double(img->hdr, "EGAIN", 1.5, NULL);
+    PmCrParams p;
+    pm_cr_defaults(&p);
+    p.gain = 1.5;
+    p.rdnoise = 5;
+    PmCr *cr;
+    int n, *lab;
+    char msg[256];
+    CHECK(pm_cr_detect(img, &p, &cr, &n, &lab, msg, sizeof msg) == 0, "rayos: detección (%s)", msg);
+    int found = 0, onstar = 0;
+    for (int k = 0; k < NR; k++) {
+        int hit = 0;
+        for (int i = 0; i < n && !hit; i++) if (cr[i].x0 - 1 <= rx[k] && rx[k] <= cr[i].x1 + 1 && cr[i].y0 - 1 <= ry[k] && ry[k] <= cr[i].y1 + 1) hit = 1;
+        found += hit;
+    }
+    for (int i = 0; i < n; i++)
+        for (int s = 0; s < NS; s++) if (hypot(cr[i].x - sx[s], cr[i].y - sy[s]) < 3) { onstar++; break; }
+    CHECK(found >= 36, "rayos: %d de %d encontrados", found, NR);
+    CHECK(onstar <= 1, "rayos: %d detecciones sobre estrellas (de %d), %d en total", onstar, NS, n);
+    CHECK(n > 0 && cr[0].snr >= cr[n - 1].snr && cr[0].npix >= 1, "rayos: ordenados por S/N");
+    /* limpiar: donde había rayos queda el cielo, y las estrellas no cambian */
+    int nc = pm_cr_clean(img, lab, cr, n);
+    double worst = 0;
+    for (int k = 0; k < NR; k++) {
+        int len = 1 + k % 8, dx = k % 3 == 0 ? 1 : 0, dy = k % 3 ? 1 : 0;
+        for (int t = 0; t < len; t++) {
+            int xx = (int)rx[k] + t * dx, yy = (int)ry[k] + t * dy;
+            if (xx >= W || yy >= H) continue;
+            worst = fmax(worst, fabs(img->data[(size_t)yy * W + xx] - clean0->data[(size_t)yy * W + xx]));
+        }
+    }
+    CHECK(nc == n && worst < 120, "rayos: limpieza de %d; diferencia máxima con la imagen sin rayos %.0f ADU (ruido 18)", nc, worst);
+    double dstar = 0;
+    for (int s = 0; s < NS; s++) {
+        double a = 0, b = 0;
+        for (int j = -4; j <= 4; j++) for (int i = -4; i <= 4; i++) {
+            int xx = (int)sx[s] + i, yy = (int)sy[s] + j;
+            a += img->data[(size_t)yy * W + xx]; b += clean0->data[(size_t)yy * W + xx];
+        }
+        dstar = fmax(dstar, fabs(a - b) / (b - 81 * 500));
+    }
+    CHECK(dstar < 0.01, "rayos: el flujo de las estrellas cambia %.4f como máximo", dstar);
+    /* un rayo descartado no se limpia */
+    free(cr); free(lab);
+    pm_image_free(clean0);
+    pm_image_free(img);
     rng = rng0;
 }
 
@@ -2035,6 +2115,7 @@ int main(void)
     test_align();
     test_calib();
     test_fringe();
+    test_cosmic();
     test_seeing();
     test_growth();
     test_series();

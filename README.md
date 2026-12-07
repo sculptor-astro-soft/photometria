@@ -53,6 +53,27 @@ Soft, que reúne los programas de escritorio. Está escrita en C con GTK2 y Cair
 - **Visión nocturna** (N o F12): rojo sobre negro en toda la ventana, incluida la imagen.
 - **Tema clásico Unix**, opcional.
 
+### Rayos cósmicos (desde la 0.12)
+
+**Calibración → Rayos cósmicos** (Ctrl+Mayús+C) busca los rayos cósmicos de la imagen activa, uno por uno. Los rayos
+caen al azar, así que se trabaja **imagen por imagen**.
+
+- **Detección** con L.A.Cosmic (van Dokkum 2001): el laplaciano de la imagen sobremuestreada dividido por el ruido
+  esperado en cada píxel (con la ganancia y el ruido de lectura de la cabecera o de la configuración; sin ellos, con
+  el cielo). Un rayo tiene bordes mucho más abruptos que una estrella, que pasó por la atmósfera y el telescopio; los
+  píxeles que pasan el **umbral** y además son bastante más abruptos que la estructura fina de la imagen (**rechazo
+  de estrellas**) son rayos, junto con sus vecinos algo menos marcados. Se hacen dos pasadas, y cada rayo es un grupo
+  de píxeles conexos. En imágenes en color, cada canal por separado.
+- **Revisión:** cada rayo se marca con un círculo en la imagen (naranja sin revisar, verde confirmado, gris
+  descartado) y queda en una lista ordenada por intensidad. Al elegir uno, la imagen se centra en él y la ventana
+  muestra un zoom de 25×25 píxeles con el contorno del rayo, el píxel máximo y dónde está, el fondo local y su σ,
+  cuánto sobresale (en ADU y en σ), los píxeles que ocupa y su caja, el flujo y la nitidez (laplaciano / estructura
+  fina). **Confirmar** (C o Enter) y **Descartar** (D o Supr) pasan al siguiente; Re Pág y Av Pág recorren la lista.
+- **Quitar los rayos cósmicos** reemplaza los píxeles de todos los no descartados, y uno alrededor, por la mediana de
+  los vecinos que no son rayos. Se puede deshacer, y la cabecera queda con `CRCLEAN` y un `HISTORY`.
+- **El umbral** (deslizador, en σ) y **el rechazo de estrellas** se ajustan para afinar si se escapa alguno o si marca
+  de más, y se **recuerdan** para la próxima vez.
+
 ### Corrección de fringing (desde la 0.12)
 
 Las cámaras de iluminación trasera (CCD adelgazados) muestran en R, I y z **franjas de interferencia** curvas sobre el
@@ -576,6 +597,7 @@ F1 muestra la lista completa. Las teclas de una letra no actúan mientras se esc
 | P | Perfil radial | F8 | Imagen a pantalla completa |
 | Ctrl+L / Ctrl+K | Alinear, combinar | Rueda en la lupa | Zoom de la lupa |
 | Ctrl+B | Calibración | F | Tabla de mediciones |
+| Ctrl+Mayús+C | Rayos cósmicos | C / D (en ella) | Confirmar o descartar el rayo elegido |
 | Ctrl+G | Medir seeing | Ctrl+U | Curva de crecimiento |
 | Ctrl+R | Serie de imágenes | X (en la serie) | Excluir el cuadro mostrado |
 | Ctrl+M | Magnitud límite | Mayús+F1 | Referencias y métodos |
@@ -592,6 +614,9 @@ F1 muestra la lista completa. Las teclas de una letra no actúan mientras se esc
   (`ui/hdrfixui.c`) vienen de Astrographia. El saneamiento usa la precesión y el Sol de Meeus (*Astronomical
   Algorithms*), la masa de aire de Hardie (1962) y de Kasten y Young (1989), y las palabras clave de la norma FITS 4.0,
   de la convención SBFITSEXT (SBIG, MaxIm DL) y de NOAO/IRAF.
+- Rayos cósmicos: L.A.Cosmic de van Dokkum (2001, PASP 113, 1420), escrito desde el artículo; los valores por omisión
+  (umbral 4.5σ, fracción 0.3 para los vecinos, rechazo de estrellas 5) son los de la implementación de referencia
+  y de astroscrappy (McCully et al. 2018).
 - Corrección de fringing: el patrón como mediana de imágenes de la noche (Gullixson 1992, IRAF; la receta de ESO para
   EFOSC2) y la escala por pares de control de Snodgrass y Carry (2013, *The Messenger* 152, 14). Sobre el fenómeno:
   Howell (2012, PASP 124, 263).

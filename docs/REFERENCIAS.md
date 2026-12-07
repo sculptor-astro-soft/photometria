@@ -28,6 +28,12 @@ Referencias básicas de cada operación de Photometria: los métodos que se usan
 - **Combinación**: promedio, mediana y sigma-clipping (κσ), como `imcombine` de IRAF.
 - **Mediana rápida**: algoritmo de selección de Wirth, N. 1976, *Algorithms + Data Structures = Programs*, Prentice-Hall.
 
+## Rayos cósmicos
+
+- **L.A.Cosmic**: van Dokkum, P. G. 2001, PASP 113, 1420 («Cosmic-Ray Rejection by Laplacian Edge Detection»): laplaciano de la imagen sobremuestreada 2×, dividido por el ruido esperado (Poisson y lectura, sobre la mediana de 5×5), menos su mediana de 5×5; rayo donde pasa σ_clip y el cociente con la estructura fina (mediana 3×3 − mediana 7×7 de esa) pasa f_lim; vecinos con σ_clip y con σ_frac·σ_clip; varias pasadas.
+- Valores por omisión (σ_clip 4.5, σ_frac 0.3, f_lim 5) como en astroscrappy: McCully, C. et al. 2018, Zenodo, doi:10.5281/zenodo.1482019.
+- Otros métodos, no implementados: Pych, W. 2004, PASP 116, 148 (histograma en una sola imagen); Rhoads, J. E. 2000, PASP 112, 703 (filtrado con la PSF).
+
 ## Fringing (franjas de interferencia)
 
 - **El fenómeno y los patrones de franjas** en CCD adelgazados con las líneas de OH del cielo nocturno: Howell, S. B. 2012, PASP 124, 263 («Fringe Science: Creating CCD Fringe Frames with Neon Emission Lines»; también las alternativas con lámpara de neón).

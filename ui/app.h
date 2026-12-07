@@ -26,6 +26,8 @@ typedef struct {
     double site_lat, site_lon;     /* sitio (grados, longitud este +), NaN si no se sabe */
     /* Observador (para los informes AAVSO y ALCDEF). */
     char   obs_name[81], obs_contact[121], obs_aavso[16], obs_mpc[11];
+    /* Rayos cósmicos: el último ajuste de la detección. */
+    double cr_sigclip, cr_objlim;
 } PmConfig;
 
 /* Una imagen cargada. Varias ventanas pueden mostrar la misma. */
@@ -233,6 +235,10 @@ void   pm_solve_dialog(void);
 void   pm_isophote_show(PmWin *w, double x, double y);
 void   pm_isophote_overlay_dialog(void);
 void   pm_isophote_draw(PmWin *w, cairo_t *cr);
+/* cosmic.c: rayos cósmicos de una imagen */
+void   pm_cosmic_window(void);
+void   pm_cosmic_draw(PmWin *w, cairo_t *cr);
+void   pm_cosmic_forget(PmDoc *doc);
 void   pm_isophote_forget(PmWin *w);
 void   pm_bands_dialog(void);
 void   pm_comet_dialog(int kind);
