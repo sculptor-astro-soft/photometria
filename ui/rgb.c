@@ -409,11 +409,12 @@ static void build(void)
     GtkWidget *h = gtk_hbox_new(FALSE, 6);
     gtk_box_pack_start(GTK_BOX(h), gtk_label_new(_("Alinear con")), FALSE, FALSE, 0);
     R.method = gtk_combo_box_new_text();
-    gtk_combo_box_append_text(GTK_COMBO_BOX(R.method), _("Nada (ya están alineadas)"));
-    gtk_combo_box_append_text(GTK_COMBO_BOX(R.method), _("Correlación de fase (planetas, Luna, nebulosas)"));
-    gtk_combo_box_append_text(GTK_COMBO_BOX(R.method), _("Estrellas (también giro y escala)"));
+    gtk_combo_box_append_text(GTK_COMBO_BOX(R.method), _("Ninguno"));
+    gtk_combo_box_append_text(GTK_COMBO_BOX(R.method), _("Correlación de fase"));
+    gtk_combo_box_append_text(GTK_COMBO_BOX(R.method), _("Estrellas"));
     gtk_combo_box_append_text(GTK_COMBO_BOX(R.method), _("Centro de brillo"));
     gtk_combo_box_set_active(GTK_COMBO_BOX(R.method), 1);
+    gtk_widget_set_tooltip_text(R.method, _("Cómo funciona cada método: Ayuda → Referencias y métodos (Mayús+F1)"));
     gtk_box_pack_start(GTK_BOX(h), R.method, FALSE, FALSE, 0);
     GtkWidget *est = gtk_button_new_with_label(_("Estimar corrimientos"));
     g_signal_connect(est, "clicked", G_CALLBACK(on_estimate), NULL);

@@ -94,8 +94,8 @@ cuenta, por ejemplo `(A - B) / median(A - B)` o `iif(A > bg(A) + 5*noise(A), A, 
 **Imagen → Combinar RGB / LRGB** (Ctrl+Mayús+R):
 
 - Las imágenes de cada filtro se reconocen por el `FILTER` de la cabecera, o se eligen a mano. La referencia es G.
-- **Estimar corrimientos** por **correlación de fase** (planetas, Luna, nebulosas; con fracciones de píxel), por
-  **estrellas** (también giro y escala) o por **centro de brillo**. Los valores quedan a la vista y se pueden retocar.
+- **Estimar corrimientos** por **correlación de fase**, por **estrellas** o por **centro de brillo**, con fracciones de
+  píxel. Los valores quedan a la vista y se pueden retocar. Cómo funciona cada método: Ayuda → Referencias y métodos.
 - **Cielo negro:** resta el brillo del cielo de cada filtro, así el fondo no queda teñido.
 - **Equilibrar los colores:** calcula los pesos de R y B para que las estrellas del campo salgan blancas en promedio
   (cada filtro deja pasar distinta cantidad de luz).

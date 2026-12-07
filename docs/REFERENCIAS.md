@@ -100,6 +100,14 @@ Referencias básicas de cada operación de Photometria: los métodos que se usan
 
 - **Lenguaje de la cuenta**: análisis descendente recursivo (Aho, A. V., Lam, M. S., Sethi, R. & Ullman, J. D., *Compilers: Principles, Techniques, and Tools*, 2.ª ed., 2006); la idea de operar con imágenes por letras, como `imexpr` de IRAF y PixelMath de PixInsight.
 
+## Cómo funcionan los métodos de alineado
+
+Los tres buscan cuánto hay que correr (y, con estrellas, también girar y escalar) cada imagen para que coincida con la de referencia. Después la imagen se remuestrea con interpolación bicúbica, así los corrimientos pueden ser fracciones de píxel.
+
+- **Correlación de fase.** Se toma un recuadro de la referencia y el mismo de la otra imagen (hasta 512×512 píxeles, centrado en lo más brillante), se les suaviza el borde con una ventana de Hann y se pasan al espacio de frecuencias con la FFT. Una imagen corrida tiene las mismas frecuencias que la original, solo cambia su fase; dividiendo una transformada por la otra queda solo esa diferencia de fase, y al volver al espacio de la imagen aparece un pico agudo justo en el corrimiento. La posición del pico se afina con una parábola; como la parábola tiende a quedarse cerca del píxel entero, se corre la imagen con lo estimado y se mide de nuevo lo que falta, dos o tres veces, hasta llegar a centésimas de píxel. Usa toda la estructura de la imagen (bandas de un planeta, cráteres, nebulosas, estrellas), no necesita estrellas sueltas y no se confunde con cambios de brillo entre filtros. Solo mide traslación. La altura del pico (0 a 1) indica qué tan clara fue la coincidencia.
+- **Estrellas.** Se detectan las estrellas de las dos imágenes y se arman triángulos con las más brillantes. La forma de un triángulo (la relación entre sus lados) no cambia si la imagen se corre, se gira o cambia de escala, así que los triángulos de igual forma emparejan las estrellas aunque la imagen esté rotada. Con las parejas se calcula, por mínimos cuadrados y descartando las que no ajustan, la traslación, el giro y la escala (Groth 1986; Valdes et al. 1995). Necesita al menos tres estrellas en común; es el método para campos estelares y para imágenes tomadas con giro de campo.
+- **Centro de brillo.** Se toma el promedio de las posiciones de los píxeles que superan un umbral sobre el fondo, pesado por su brillo: el centro del objeto. Es el más simple y rápido; sirve para un planeta o la Luna enteros sobre cielo negro, pero cualquier cambio de forma o de brillo entre filtros lo corre un poco.
+
 ## Color RGB
 
 - **Correlación de fase** para el corrimiento entre canales: Kuglin, C. D. & Hines, D. C. 1975, Proc. IEEE Int. Conf. on Cybernetics and Society, 163; refinamiento subpíxel iterando el corrimiento (ver Guizar-Sicairos, M., Thurman, S. T. & Fienup, J. R. 2008, Opt. Lett. 33, 156, sobre el sesgo del ajuste del pico).

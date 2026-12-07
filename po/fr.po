@@ -5,7 +5,7 @@ msgstr ""
 "Project-Id-Version: Photometria\n"
 "Report-Msgid-Bugs-To: https://github.com/sculptor-astro-soft/photometria/"
 "issues\n"
-"POT-Creation-Date: 2026-12-06 23:18-0300\n"
+"POT-Creation-Date: 2026-12-06 23:20-0300\n"
 "PO-Revision-Date: 2026-12-01\n"
 "Last-Translator: Sculptor Astro Soft\n"
 "Language-Team: French\n"
@@ -1950,7 +1950,7 @@ msgstr "Voir l'original"
 msgid "Comparar: la imagen sin ajustes, lineal entre el negro y el blanco"
 msgstr "Comparer : l'image sans réglages, linéaire entre le noir et le blanc"
 
-#: ui/adjust.c:645 ui/contourmap.c:489 ui/rgb.c:449
+#: ui/adjust.c:645 ui/contourmap.c:489 ui/rgb.c:450
 msgid "Usar la activa"
 msgstr "Utiliser l'active"
 
@@ -2187,7 +2187,7 @@ msgstr ""
 msgid "Reiniciar"
 msgstr "Réinitialiser"
 
-#: ui/adjust.c:783 ui/rgb.c:482
+#: ui/adjust.c:783 ui/rgb.c:483
 msgid "Aplicar (imagen nueva)"
 msgstr "Appliquer (nouvelle image)"
 
@@ -4097,7 +4097,7 @@ msgstr ""
 "Là où le flat normalisé est plus faible (bords noirs, poussière très sombre) "
 "l'image reste sans donnée"
 
-#: ui/calibui.c:781 ui/process.c:568 ui/rgb.c:432
+#: ui/calibui.c:781 ui/process.c:568 ui/rgb.c:433
 msgid "Combinar"
 msgstr "Combiner"
 
@@ -6226,7 +6226,7 @@ msgstr "Ouvrir…"
 msgid "Abrir estrellas guardadas (.pmdiff)"
 msgstr "Ouvrir des étoiles enregistrées (.pmdiff)"
 
-#: ui/diffphot.c:2845 ui/rgb.c:473 ui/seeing.c:228 ui/series.c:687
+#: ui/diffphot.c:2845 ui/rgb.c:414 ui/rgb.c:474 ui/seeing.c:228 ui/series.c:687
 msgid "Estrellas"
 msgstr "Étoiles"
 
@@ -9071,7 +9071,7 @@ msgstr "canal d'une image couleur"
 msgid "Color RGB — Photometria"
 msgstr "Couleur RVB — Photometria"
 
-#: ui/rgb.c:384 ui/rgb.c:455
+#: ui/rgb.c:384 ui/rgb.c:456
 msgid "Canal"
 msgstr "Canal"
 
@@ -9079,15 +9079,15 @@ msgstr "Canal"
 msgid "Peso"
 msgstr "Poids"
 
-#: ui/rgb.c:384 ui/rgb.c:455
+#: ui/rgb.c:384 ui/rgb.c:456
 msgid "Corregir x"
 msgstr "Corriger x"
 
-#: ui/rgb.c:384 ui/rgb.c:455
+#: ui/rgb.c:384 ui/rgb.c:456
 msgid "Corregir y"
 msgstr "Corriger y"
 
-#: ui/rgb.c:384 ui/rgb.c:455
+#: ui/rgb.c:384 ui/rgb.c:456
 msgid "Estimación"
 msgstr "Estimation"
 
@@ -9117,30 +9117,31 @@ msgid "Alinear con"
 msgstr "Aligner avec"
 
 #: ui/rgb.c:412
-msgid "Nada (ya están alineadas)"
-msgstr "Rien (déjà alignées)"
+msgid "Ninguno"
+msgstr "Aucun"
 
-#: ui/rgb.c:413
-msgid "Correlación de fase (planetas, Luna, nebulosas)"
-msgstr "Corrélation de phase (planètes, Lune, nébuleuses)"
+#: ui/rgb.c:413 ui/rgb.c:473
+msgid "Correlación de fase"
+msgstr "Corrélation de phase"
 
-#: ui/rgb.c:414
-msgid "Estrellas (también giro y escala)"
-msgstr "Étoiles (aussi rotation et échelle)"
-
-#: ui/rgb.c:415 ui/rgb.c:474
+#: ui/rgb.c:415 ui/rgb.c:475
 msgid "Centro de brillo"
 msgstr "Centre de luminosité"
 
-#: ui/rgb.c:418
+#: ui/rgb.c:417
+msgid "Cómo funciona cada método: Ayuda → Referencias y métodos (Mayús+F1)"
+msgstr ""
+"Comment fonctionne chaque méthode : Aide → Références et méthodes (Maj+F1)"
+
+#: ui/rgb.c:419
 msgid "Estimar corrimientos"
 msgstr "Estimer les décalages"
 
-#: ui/rgb.c:423
+#: ui/rgb.c:424
 msgid "Cielo negro"
 msgstr "Ciel noir"
 
-#: ui/rgb.c:424
+#: ui/rgb.c:425
 msgid ""
 "Resta el brillo del cielo de cada filtro, así el fondo queda negro y no "
 "teñido de un color"
@@ -9148,11 +9149,11 @@ msgstr ""
 "Soustrait la luminosité du ciel de chaque filtre, pour que le fond soit noir "
 "et non teinté"
 
-#: ui/rgb.c:427
+#: ui/rgb.c:428
 msgid "Equilibrar los colores"
 msgstr "Équilibrer les couleurs"
 
-#: ui/rgb.c:428
+#: ui/rgb.c:429
 msgid ""
 "Calcula los pesos de R y B para que las estrellas del campo salgan blancas "
 "en promedio (corrige que cada filtro deja pasar distinta cantidad de luz)"
@@ -9161,15 +9162,11 @@ msgstr ""
 "en moyenne (corrige le fait que chaque filtre laisse passer une quantité de "
 "lumière différente)"
 
-#: ui/rgb.c:440
+#: ui/rgb.c:441
 msgid "Combinar R, G, B (y L)"
 msgstr "Combiner R, V, B (et L)"
 
-#: ui/rgb.c:472
-msgid "Correlación de fase"
-msgstr "Corrélation de phase"
-
-#: ui/rgb.c:476
+#: ui/rgb.c:477
 msgid ""
 "Cerca del horizonte la atmósfera separa los colores (borde rojo de un lado, "
 "azul del otro): R y B se corren, con fracciones de píxel, para coincidir con "
@@ -9179,11 +9176,11 @@ msgstr ""
 "bleu de l'autre) : R et B sont décalés, par fractions de pixel, pour "
 "coïncider avec V"
 
-#: ui/rgb.c:479
+#: ui/rgb.c:480
 msgid "Estimar"
 msgstr "Estimer"
 
-#: ui/rgb.c:490
+#: ui/rgb.c:491
 msgid "Alinear los canales de una imagen color"
 msgstr "Aligner les canaux d'une image couleur"
 
