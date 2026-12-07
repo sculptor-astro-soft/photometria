@@ -1129,6 +1129,67 @@ static void test_diffphot(void)
     rng = rng0;   /* que las pruebas siguientes vean los mismos números de siempre */
 }
 
+/* Montura altacimutal: el campo gira decenas de grados durante la serie.
+ * Las aperturas se llevan girando las posiciones; las imágenes no se
+ * remuestrean. */
+static void test_field_rotation(void)
+{
+    const int W = 400, H = 300, N = 10;
+    uint64_t rng0 = rng;
+    double xs[50], ys[50], fl[50];
+    for (int k = 0; k < 50; k++) { xs[k] = 20 + (W - 40) * urand(); ys[k] = 20 + (H - 40) * urand(); fl[k] = 3000 * pow(10, urand()); }
+    const double px[4] = { 170.3, 240.6, 150.2, 230.7 }, py[4] = { 120.2, 110.5, 180.8, 190.3 };
+    const double pf[4] = { 200000, 150000, 250000, 180000 };
+    PmSeries s;
+    pm_series_init(&s);
+    char name[64], msg[300];
+    double truth[N];
+    for (int i = 0; i < N; i++) {
+        truth[i] = 0.3 * sin(2 * M_PI * i / N);
+        PmImage *img = pm_image_new(W, H, 1);
+        for (int q = 0; q < W * H; q++) img->data[q] = 50 + 5 * gauss();
+        double th = 6.0 * i * M_PI / 180, c = cos(th), sn = sin(th);   /* hasta 54° */
+#define TX(X, Y) (205 + c * ((X) - 200) - sn * ((Y) - 150))
+#define TY(X, Y) (148 + sn * ((X) - 200) + c * ((Y) - 150))
+        for (int k = 0; k < 50; k++) add_gauss_star(img, TX(xs[k], ys[k]), TY(xs[k], ys[k]), fl[k], 1.4);
+        for (int k = 0; k < 4; k++) add_gauss_star(img, TX(px[k], py[k]), TY(px[k], py[k]), pf[k] * (k == 0 ? pow(10, -0.4 * truth[i]) : 1), 1.4);
+#undef TX
+#undef TY
+        char date[40];
+        snprintf(date, sizeof date, "2026-12-01T03:%02d:00", i * 5);
+        pm_header_set_str(img->hdr, "DATE-OBS", date, NULL);
+        pm_header_set_double(img->hdr, "EXPTIME", 20, NULL);
+        pm_header_set_double(img->hdr, "EGAIN", 2, NULL);
+        snprintf(name, sizeof name, "rot_%02d.fits", i);
+        pm_fits_write(tmp(name), img, -32, msg, sizeof msg);
+        pm_image_free(img);
+        pm_series_add(&s, tmp(name), msg, sizeof msg);
+    }
+    pm_series_sort(&s);
+    s.ref = 0;
+    pm_series_analyze(&s, NULL, NULL, 0, NULL, NULL, msg, sizeof msg);
+    int ok = 1;
+    for (int i = 0; i < N; i++)
+        if (s.f[i].state != PM_FR_OK || fabs(-pm_xform_rotation_deg(&s.f[i].xf) - 6.0 * i) > 0.05) ok = 0;
+    CHECK(ok, "giro de campo: la serie mide el giro de cada cuadro (hasta 54°)");
+    PmDiffPhot d;
+    pm_dp_init(&d);
+    pm_dp_resize(&d, s.n);
+    int v = pm_dp_add_star(&d, PM_DP_VAR, px[0], py[0]);
+    for (int k = 1; k < 4; k++) pm_dp_add_star(&d, PM_DP_COMP, px[k], py[k]);
+    pm_dp_measure_all(&d, &s, NULL, NULL, 0, NULL, NULL, msg, sizeof msg);
+    double mag[N], err[N];
+    pm_dp_curve(&d, &s, v, mag, err, NULL);
+    double off = 0, worst = 0, emax = 0;
+    for (int i = 0; i < N; i++) off += (mag[i] - truth[i]) / N;
+    for (int i = 0; i < N; i++) { worst = fmax(worst, isfinite(mag[i]) ? fabs(mag[i] - truth[i] - off) : 9); emax = fmax(emax, err[i]); }
+    /* dentro de 3 veces el error de cada punto (unos 0.004 mag) */
+    CHECK(worst < 3 * emax, "giro de campo: la curva de la variable sin remuestrear (error máximo %.4f mag)", worst);
+    pm_dp_free(&d);
+    pm_series_free(&s);
+    rng = rng0;
+}
+
 static void test_series(void)
 {
     /* 8 cuadros: deriva y rotación, uno con nubes (flujo × 0.5). */
@@ -2284,6 +2345,7 @@ int main(void)
     test_seeing();
     test_growth();
     test_series();
+    test_field_rotation();
     test_diffphot();
     test_moving();
     test_erase();

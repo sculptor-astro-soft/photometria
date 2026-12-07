@@ -5,7 +5,7 @@ msgstr ""
 "Project-Id-Version: Photometria\n"
 "Report-Msgid-Bugs-To: https://github.com/sculptor-astro-soft/photometria/"
 "issues\n"
-"POT-Creation-Date: 2026-12-06 23:20-0300\n"
+"POT-Creation-Date: 2026-12-06 23:25-0300\n"
 "PO-Revision-Date: 2026-12-01\n"
 "Last-Translator: Sculptor Astro Soft\n"
 "Language-Team: Portuguese\n"
@@ -1758,7 +1758,7 @@ msgstr "Exportar perfil e Afρ (CSV)"
 
 #: ui/activity.c:317 ui/app.c:1017 ui/contourmap.c:423 ui/diffphot.c:1937
 #: ui/diffphot.c:2066 ui/diffphot.c:2166 ui/diffphot.c:2407 ui/growth.c:156
-#: ui/isophote.c:211 ui/limmag.c:323 ui/seeing.c:194 ui/series.c:587
+#: ui/isophote.c:211 ui/limmag.c:323 ui/seeing.c:194 ui/series.c:597
 #: ui/stdcal.c:623
 #, c-format
 msgid "No se pudo escribir «%s»."
@@ -1790,7 +1790,7 @@ msgid "Apilar y comparar"
 msgstr "Empilhar e comparar"
 
 #: ui/activity.c:373 ui/diffphot.c:2959 ui/growth.c:264 ui/limmag.c:565
-#: ui/seeing.c:266 ui/series.c:672
+#: ui/seeing.c:266 ui/series.c:682
 msgid "Exportar CSV…"
 msgstr "Exportar CSV…"
 
@@ -1859,7 +1859,7 @@ msgstr "Afρ (A'Hearn et al. 1984)"
 
 #: ui/activity.c:441 ui/app.c:266 ui/app.c:328 ui/app.c:629 ui/app.c:987
 #: ui/calibui.c:824 ui/diffphot.c:2979 ui/i18n.c:124 ui/mdi.c:295
-#: ui/period.c:581 ui/series.c:761
+#: ui/period.c:581 ui/series.c:771
 msgid "Cancelar"
 msgstr "Cancelar"
 
@@ -2852,7 +2852,7 @@ msgstr "Exportar medições (CSV)"
 msgid "Mediciones exportadas: %s"
 msgstr "Medições exportadas: %s"
 
-#: ui/app.c:1057 ui/series.c:687 ui/stdcal.c:247
+#: ui/app.c:1057 ui/series.c:697 ui/stdcal.c:247
 msgid "Archivo"
 msgstr "Arquivo"
 
@@ -2865,7 +2865,7 @@ msgid "Mag"
 msgstr "Mag"
 
 #: ui/app.c:1057 ui/contourmap.c:529 ui/diffphot.c:2533 ui/mirilla.c:18
-#: ui/mirilla.c:359 ui/series.c:687
+#: ui/mirilla.c:359 ui/series.c:697
 msgid "Fondo"
 msgstr "Fundo"
 
@@ -3809,7 +3809,7 @@ msgstr "A lista de Light está vazia (ou já estão todas em Fringing)."
 msgid "Exp."
 msgstr "Exp."
 
-#: ui/calibui.c:555 ui/diffphot.c:1958 ui/series.c:687
+#: ui/calibui.c:555 ui/diffphot.c:1958 ui/series.c:697
 msgid "Filtro"
 msgstr "Filtro"
 
@@ -3826,11 +3826,11 @@ msgid "De la sesión"
 msgstr "Da sessão"
 
 #: ui/calibui.c:574 ui/diffphot.c:2836 ui/diffphot.c:2870 ui/isophote.c:294
-#: ui/series.c:659 ui/stdcal.c:235
+#: ui/series.c:669 ui/stdcal.c:235
 msgid "Quitar"
 msgstr "Remover"
 
-#: ui/calibui.c:575 ui/diffphot.c:2871 ui/series.c:660
+#: ui/calibui.c:575 ui/diffphot.c:2871 ui/series.c:670
 msgid "Vaciar"
 msgstr "Esvaziar"
 
@@ -4850,7 +4850,7 @@ msgstr "Pico (ADU)"
 msgid "σ"
 msgstr "σ"
 
-#: ui/cosmic.c:500 ui/diffphot.c:2748 ui/series.c:687
+#: ui/cosmic.c:500 ui/diffphot.c:2748 ui/series.c:697
 msgid "Estado"
 msgstr "Estado"
 
@@ -5059,7 +5059,7 @@ msgstr "JD − tempo de luz"
 msgid "cuadro"
 msgstr "quadro"
 
-#: ui/diffphot.c:879 ui/seeing.c:177 ui/series.c:124
+#: ui/diffphot.c:879 ui/seeing.c:177 ui/series.c:134
 msgid "hora UT (h)"
 msgstr "hora UT (h)"
 
@@ -5150,7 +5150,7 @@ msgid "   · pesos:"
 msgstr "   · pesos:"
 
 #: ui/diffphot.c:1170 ui/diffphot.c:1240 ui/filters2.c:240 ui/seeing.c:177
-#: ui/series.c:120
+#: ui/series.c:130
 msgid "FWHM (px)"
 msgstr "FWHM (px)"
 
@@ -5193,15 +5193,15 @@ msgid ""
 msgstr ""
 "defina um período (ou use o periodograma) e uma ordem de Fourier maior que 0"
 
-#: ui/diffphot.c:1240 ui/series.c:118 ui/stdcal.c:519 ui/stdcal.c:799
+#: ui/diffphot.c:1240 ui/series.c:128 ui/stdcal.c:519 ui/stdcal.c:799
 msgid "masa de aire"
 msgstr "massa de ar"
 
-#: ui/diffphot.c:1240 ui/series.c:118
+#: ui/diffphot.c:1240 ui/series.c:128
 msgid "fondo (ADU)"
 msgstr "fundo (ADU)"
 
-#: ui/diffphot.c:1240 ui/series.c:118
+#: ui/diffphot.c:1240 ui/series.c:128
 msgid "transparencia relativa"
 msgstr "transparência relativa"
 
@@ -5742,7 +5742,7 @@ msgstr "Curva de luz — Sculptor Photometria"
 msgid "Eje x"
 msgstr "Eixo x"
 
-#: ui/diffphot.c:2521 ui/diffphot.c:2748 ui/seeing.c:228 ui/series.c:687
+#: ui/diffphot.c:2521 ui/diffphot.c:2748 ui/seeing.c:228 ui/series.c:697
 #: ui/stdcal.c:247
 msgid "Hora UT"
 msgstr "Hora UT"
@@ -5767,7 +5767,7 @@ msgstr "Abaixo"
 msgid "Comparaciones"
 msgstr "Comparações"
 
-#: ui/diffphot.c:2533 ui/series.c:744 ui/stdcal.c:247
+#: ui/diffphot.c:2533 ui/series.c:754 ui/stdcal.c:247
 msgid "Masa de aire"
 msgstr "Massa de ar"
 
@@ -5933,7 +5933,7 @@ msgstr ""
 "Adicionar arquivos FITS à lista (só se leem os cabeçalhos); é a mesma lista "
 "da janela Série"
 
-#: ui/diffphot.c:2693 ui/series.c:668
+#: ui/diffphot.c:2693 ui/series.c:678
 msgid "Calibrar al vuelo"
 msgstr "Calibrar na hora"
 
@@ -5956,7 +5956,7 @@ msgstr ""
 "Ler cada quadro uma vez e calcular sua transformação para a referência (sem "
 "reamostrar)"
 
-#: ui/diffphot.c:2704 ui/process.c:382 ui/series.c:664
+#: ui/diffphot.c:2704 ui/process.c:382 ui/series.c:674
 msgid "Referencia"
 msgstr "Referência"
 
@@ -6066,7 +6066,7 @@ msgid ""
 msgstr ""
 "Abrir a janela Série: qualidade, transparência, FWHM e exclusão automática"
 
-#: ui/diffphot.c:2747 ui/series.c:685
+#: ui/diffphot.c:2747 ui/series.c:695
 msgid "Excl."
 msgstr "Excl."
 
@@ -6158,7 +6158,7 @@ msgstr "Abrir…"
 msgid "Abrir estrellas guardadas (.pmdiff)"
 msgstr "Abrir estrelas salvas (.pmdiff)"
 
-#: ui/diffphot.c:2845 ui/rgb.c:414 ui/rgb.c:474 ui/seeing.c:228 ui/series.c:687
+#: ui/diffphot.c:2845 ui/rgb.c:414 ui/rgb.c:474 ui/seeing.c:228 ui/series.c:697
 msgid "Estrellas"
 msgstr "Estrelas"
 
@@ -7599,7 +7599,7 @@ msgstr "Completude"
 msgid "SNR mediana"
 msgstr "SNR mediana"
 
-#: ui/limmag.c:563 ui/series.c:751 ui/stdcal.c:770
+#: ui/limmag.c:563 ui/series.c:761 ui/stdcal.c:770
 msgid "Exportar gráfico…"
 msgstr "Exportar gráfico…"
 
@@ -8255,7 +8255,7 @@ msgstr "Exportar gráfico (PNG ou CSV)"
 msgid "La extensión elige el formato: .png (imagen) o .csv (datos)"
 msgstr "A extensão escolhe o formato: .png (imagem) ou .csv (dados)"
 
-#: ui/plot.c:503 ui/plots.c:408 ui/series.c:377
+#: ui/plot.c:503 ui/plots.c:408 ui/series.c:387
 #, c-format
 msgid "No se pudo guardar «%s»."
 msgstr "Não foi possível salvar «%s»."
@@ -9300,56 +9300,60 @@ msgstr "Telescópio, câmera e escala…"
 msgid "No hay imágenes Light abiertas."
 msgstr "Não há imagens Light abertas."
 
-#: ui/series.c:47
+#: ui/series.c:55
 msgid "sin analizar"
 msgstr "sem analisar"
 
-#: ui/series.c:79
+#: ui/series.c:88
 #, c-format
 msgid "%d cuadros · %d analizados · %d excluidos%s%s"
 msgstr "%d quadros · %d analisados · %d excluídos%s%s"
 
-#: ui/series.c:80
+#: ui/series.c:89
 msgid " · referencia: "
 msgstr " · referência: "
 
-#: ui/series.c:118
+#: ui/series.c:128
 msgid "residuo del alineado (px)"
 msgstr "resíduo do alinhamento (px)"
 
-#: ui/series.c:140
+#: ui/series.c:128
+msgid "giro del campo (°)"
+msgstr "giro do campo (°)"
+
+#: ui/series.c:150
 msgid "Analizá la serie para ver las miniaturas"
 msgstr "Analise a série para ver as miniaturas"
 
-#: ui/series.c:140
+#: ui/series.c:150
 msgid "Agregá imágenes a la serie"
 msgstr "Adicione imagens à série"
 
-#: ui/series.c:182
+#: ui/series.c:192
 msgid "  [excluido]"
 msgstr "  [excluído]"
 
-#: ui/series.c:183
+#: ui/series.c:193
 msgid "  · alineada (solo vista)"
 msgstr "  · alinhada (só vista)"
 
-#: ui/series.c:250
+#: ui/series.c:260
 msgid "■ Detener"
 msgstr "■ Parar"
 
-#: ui/series.c:251 ui/series.c:714
+#: ui/series.c:261 ui/series.c:724
 msgid "▶ Película"
 msgstr "▶ Filme"
 
-#: ui/series.c:281
+#: ui/series.c:291
 msgid "Agregar imágenes a la serie"
 msgstr "Adicionar imagens à série"
 
-#: ui/series.c:304
+#: ui/series.c:314
 msgid "Leyendo cabeceras…"
 msgstr "Lendo cabeçalhos…"
 
-#: ui/series.c:313
+#: ui/series.c:323
 #, c-format
 msgid ""
 "%d archivos no se pudieron agregar. El primero:\n"
@@ -9358,34 +9362,34 @@ msgstr ""
 "%d arquivos não puderam ser adicionados. O primeiro:\n"
 "%s"
 
-#: ui/series.c:351
+#: ui/series.c:361
 #, c-format
 msgid "Referencia: %s. Analizá la serie de nuevo."
 msgstr "Referência: %s. Analise a série de novo."
 
-#: ui/series.c:367
+#: ui/series.c:377
 msgid "Guardar la serie"
 msgstr "Salvar a série"
 
-#: ui/series.c:378
+#: ui/series.c:388
 #, c-format
 msgid "Serie guardada: %s"
 msgstr "Série salva: %s"
 
-#: ui/series.c:387
+#: ui/series.c:397
 msgid "Abrir una serie"
 msgstr "Abrir uma série"
 
-#: ui/series.c:390
+#: ui/series.c:400
 msgid "Series de Photometria"
 msgstr "Séries do Photometria"
 
-#: ui/series.c:431
+#: ui/series.c:441
 #, c-format
 msgid "Analizando %s (%d de %d)"
 msgstr "Analisando %s (%d de %d)"
 
-#: ui/series.c:446
+#: ui/series.c:456
 msgid ""
 "Para calibrar al vuelo, cargá bias, dark y/o flat en Calibración → Calibrar "
 "imágenes (no hace falta agregar las Light ahí)."
@@ -9393,41 +9397,41 @@ msgstr ""
 "Para calibrar na hora, carregue bias, dark e/ou flat em Calibração → "
 "Calibrar imagens (não é preciso adicionar as Light ali)."
 
-#: ui/series.c:469
+#: ui/series.c:479
 #, c-format
 msgid "Serie analizada: %d de %d cuadros en %.0f s%s%s"
 msgstr "Série analisada: %d de %d quadros em %.0f s%s%s"
 
-#: ui/series.c:479
+#: ui/series.c:489
 msgid "Excluir cuadros malos"
 msgstr "Excluir quadros ruins"
 
-#: ui/series.c:480
+#: ui/series.c:490
 msgid "Excluir"
 msgstr "Excluir"
 
-#: ui/series.c:488
+#: ui/series.c:498
 msgid "Los que no se pudieron analizar o alinear"
 msgstr "Os que não puderam ser analisados ou alinhados"
 
-#: ui/series.c:490
+#: ui/series.c:500
 msgid "Transparencia menor que"
 msgstr "Transparência menor que"
 
-#: ui/series.c:490
+#: ui/series.c:500
 msgid "FWHM mayor que (× la mediana)"
 msgstr "FWHM maior que (× a mediana)"
 
-#: ui/series.c:522
+#: ui/series.c:532
 #, c-format
 msgid "Se excluyeron %d cuadros más"
 msgstr "Foram excluídos mais %d quadros"
 
-#: ui/series.c:543
+#: ui/series.c:553
 msgid "Elegí un cuadro de la tabla."
 msgstr "Escolha um quadro da tabela."
 
-#: ui/series.c:553
+#: ui/series.c:563
 #, c-format
 msgid ""
 "Serían %d ventanas: para no llenar la memoria se abren como máximo 24. Subí "
@@ -9436,60 +9440,60 @@ msgstr ""
 "Seriam %d janelas: para não encher a memória abrem-se no máximo 24. Aumente "
 "o «1 a cada» ou use o filme."
 
-#: ui/series.c:579
+#: ui/series.c:589
 msgid "Exportar la tabla de la serie (CSV)"
 msgstr "Exportar a tabela da série (CSV)"
 
-#: ui/series.c:599
+#: ui/series.c:609
 #, c-format
 msgid "Tabla de la serie exportada: %s"
 msgstr "Tabela da série exportada: %s"
 
-#: ui/series.c:647
+#: ui/series.c:657
 msgid "Serie de imágenes — Photometria"
 msgstr "Série de imagens — Photometria"
 
-#: ui/series.c:658
+#: ui/series.c:668
 msgid "Agregar…"
 msgstr "Adicionar…"
 
-#: ui/series.c:658
+#: ui/series.c:668
 msgid "Agregar archivos FITS (solo se leen las cabeceras)"
 msgstr "Adicionar arquivos FITS (só se leem os cabeçalhos)"
 
-#: ui/series.c:659
+#: ui/series.c:669
 msgid "Quitar el cuadro elegido de la serie"
 msgstr "Remover o quadro escolhido da série"
 
-#: ui/series.c:660
+#: ui/series.c:670
 msgid "Empezar una serie nueva"
 msgstr "Começar uma série nova"
 
-#: ui/series.c:661
+#: ui/series.c:671
 msgid "Abrir serie…"
 msgstr "Abrir série…"
 
-#: ui/series.c:661
+#: ui/series.c:671
 msgid "Abrir una lista guardada (.pmseries)"
 msgstr "Abrir uma lista salva (.pmseries)"
 
-#: ui/series.c:662
+#: ui/series.c:672
 msgid "Guardar serie…"
 msgstr "Salvar série…"
 
-#: ui/series.c:662
+#: ui/series.c:672
 msgid "Guardar la lista de cuadros, la referencia y los excluidos"
 msgstr "Salvar a lista de quadros, a referência e os excluídos"
 
-#: ui/series.c:664
+#: ui/series.c:674
 msgid "Usar el cuadro elegido como referencia del alineado"
 msgstr "Usar o quadro escolhido como referência do alinhamento"
 
-#: ui/series.c:665
+#: ui/series.c:675
 msgid "Analizar"
 msgstr "Analisar"
 
-#: ui/series.c:665
+#: ui/series.c:675
 msgid ""
 "Leer cada cuadro una vez: miniatura, alineado (sin remuestrear), FWHM, fondo "
 "y transparencia"
@@ -9497,15 +9501,15 @@ msgstr ""
 "Ler cada quadro uma vez: miniatura, alinhamento (sem reamostrar), FWHM, "
 "fundo e transparência"
 
-#: ui/series.c:667
+#: ui/series.c:677
 msgid "Analizar nuevos"
 msgstr "Analisar novos"
 
-#: ui/series.c:667
+#: ui/series.c:677
 msgid "Solo los cuadros agregados después"
 msgstr "Só os quadros adicionados depois"
 
-#: ui/series.c:669
+#: ui/series.c:679
 msgid ""
 "Aplicar bias, dark, flat y overscan de la ventana de calibración al leer "
 "cada cuadro (no se escribe nada a disco)"
@@ -9513,19 +9517,23 @@ msgstr ""
 "Aplicar bias, dark, flat e overscan da janela de calibração ao ler cada "
 "quadro (nada é gravado no disco)"
 
-#: ui/series.c:672
+#: ui/series.c:682
 msgid "Tabla de calidad y transformaciones"
 msgstr "Tabela de qualidade e transformações"
 
-#: ui/series.c:687
+#: ui/series.c:697
 msgid "rms (px)"
 msgstr "rms (px)"
 
-#: ui/series.c:687
+#: ui/series.c:697
+msgid "Giro"
+msgstr "Giro"
+
+#: ui/series.c:697
 msgid "Transp."
 msgstr "Transp."
 
-#: ui/series.c:715
+#: ui/series.c:725
 msgid ""
 "Pasar las miniaturas de los cuadros no excluidos (espacio). X excluye el "
 "cuadro mostrado"
@@ -9533,19 +9541,19 @@ msgstr ""
 "Passar as miniaturas dos quadros não excluídos (espaço). X exclui o quadro "
 "mostrado"
 
-#: ui/series.c:723
+#: ui/series.c:733
 msgid "1 de cada"
 msgstr "1 a cada"
 
-#: ui/series.c:726
+#: ui/series.c:736
 msgid "Para la película y para abrir cuadros completos"
 msgstr "Para o filme e para abrir quadros completos"
 
-#: ui/series.c:728
+#: ui/series.c:738
 msgid "Alineada (solo vista)"
 msgstr "Alinhada (só vista)"
 
-#: ui/series.c:729
+#: ui/series.c:739
 msgid ""
 "Muestra la miniatura llevada a la referencia. Es solo para mirar: la "
 "fotometría usa los píxeles originales de cada cuadro"
@@ -9553,52 +9561,56 @@ msgstr ""
 "Mostra a miniatura levada à referência. É só para olhar: a fotometria usa os "
 "pixels originais de cada quadro"
 
-#: ui/series.c:734
+#: ui/series.c:744
 msgid "Abrir 1 de cada N"
 msgstr "Abrir 1 a cada N"
 
-#: ui/series.c:734
+#: ui/series.c:744
 msgid "Abrir en ventanas los cuadros completos (como máximo 24)"
 msgstr "Abrir em janelas os quadros completos (no máximo 24)"
 
-#: ui/series.c:735
+#: ui/series.c:745
 msgid "Abrir cuadro"
 msgstr "Abrir quadro"
 
-#: ui/series.c:735
+#: ui/series.c:745
 msgid "Abrir el cuadro elegido en resolución completa (también con doble clic)"
 msgstr ""
 "Abrir o quadro escolhido em resolução completa (também com clique duplo)"
 
-#: ui/series.c:737
+#: ui/series.c:747
 msgid "Miniaturas"
 msgstr "Miniaturas"
 
-#: ui/series.c:744
+#: ui/series.c:754
 msgid "FWHM (seeing)"
 msgstr "FWHM (seeing)"
 
-#: ui/series.c:744
+#: ui/series.c:754
 msgid "Transparencia (nubes)"
 msgstr "Transparência (nuvens)"
 
-#: ui/series.c:744
+#: ui/series.c:754
 msgid "Fondo del cielo"
 msgstr "Fundo do céu"
 
-#: ui/series.c:744
+#: ui/series.c:754
 msgid "Residuo del alineado"
 msgstr "Resíduo do alinhamento"
 
-#: ui/series.c:749
+#: ui/series.c:754
+msgid "Giro del campo"
+msgstr "Giro do campo"
+
+#: ui/series.c:759
 msgid "Excluir malos…"
 msgstr "Excluir ruins…"
 
-#: ui/series.c:749
+#: ui/series.c:759
 msgid "Excluir por transparencia, por FWHM o por falla de alineado"
 msgstr "Excluir por transparência, por FWHM ou por falha de alinhamento"
 
-#: ui/series.c:755
+#: ui/series.c:765
 msgid "Calidad en el tiempo"
 msgstr "Qualidade no tempo"
 

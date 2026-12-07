@@ -385,6 +385,10 @@ se quiere) y el término de color ε de la ecuación m_inst − M = Z + k′·X 
 - Película de miniaturas (alineadas solo para mirar), gráficos de FWHM, transparencia, fondo y masa de aire en el
   tiempo, exclusión de cuadros (casilla, tecla X o «Excluir malos»), abrir un cuadro completo o uno de cada N.
 - La serie se guarda en un archivo `.pmseries` y la tabla se exporta a CSV.
+- **Giro de campo** (monturas altacimutales con seguimiento en dos ejes): el alineado por estrellas mide corrimiento,
+  giro y escala de cada cuadro, sin límite de ángulo. La fotometría diferencial lleva las aperturas a cada cuadro
+  girando las posiciones, sin remuestrear la imagen. Desde la 0.13 la tabla muestra el **giro** de cada cuadro
+  respecto de la referencia y se puede graficar en el tiempo.
 
 **Procesar → Curva de crecimiento** (Ctrl+U): con las estrellas aisladas de la imagen activa calcula qué fracción
 del flujo entra en cada radio de apertura, la pérdida y la **corrección de apertura** Δm a 1, 1,5, 2, 2,5, 3 y
