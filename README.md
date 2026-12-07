@@ -14,7 +14,7 @@ Soft, que reúne los programas de escritorio. Está escrita en C con GTK2 y Cair
 
 ![Photometria 0.1](docs/captura.png)
 
-## Qué hace (versión 0.11)
+## Qué hace (versión 0.13)
 
 - **Abre FITS** de cualquier BITPIX (8, 16, 32, 64, −32, −64), con BZERO, BSCALE y BLANK. También abre FITS en color
   (NAXIS3 = 3) y **BMP** de 8, 24 y 32 bits, para secuencias planetarias. Un archivo truncado se lee igual: lo que
@@ -29,7 +29,9 @@ Soft, que reúne los programas de escritorio. Está escrita en C con GTK2 y Cair
     Ventana → Intervalo del blink.
 - **Histograma** de la ventana activa:
   - manijas de negro y blanco arrastrables, y zoom con la rueda;
-  - curvas lineal, raíz, logarítmica, asinh y ecualización, con gamma;
+  - curvas lineal, raíz, logarítmica, asinh, ecualización, cuadrática, potencia y sinh, con gamma;
+  - **falso color** para imágenes de un canal (Grises, Calor, Arcoíris, Viridis, Cubehelix, Frío, Divergente y
+    Bandas) e **Invertir** (negativo), con una barra que muestra cómo queda cada valor; solo cambia la vista;
   - presets: Mín/Máx, Auto, Débil, Brillante, Planetario y Luna;
   - **Aplicar a todas**, en ADU o en unidades de fondo y σ de cada imagen.
 - **Mirilla:** un cursor en cruz con la apertura y el anillo de cielo dibujados, más una lupa de 15×15 píxeles. Mide
@@ -52,6 +54,152 @@ Soft, que reúne los programas de escritorio. Está escrita en C con GTK2 y Cair
   `~/.local/share/photometria/logs/AAAA-MM-DD.log`.
 - **Visión nocturna** (N o F12): rojo sobre negro en toda la ventana, incluida la imagen.
 - **Tema clásico Unix**, opcional.
+
+### Escala, curvas y color de los datos (desde la 0.13)
+
+Menú **Imagen**: a diferencia del histograma, que solo cambia cómo se ve, estos ajustes **cambian los datos** y dan
+una imagen nueva (para ver, publicar o seguir procesando; no para medir flujos). Una sola ventana con vista previa en
+vivo y la casilla **Ver el original** para comparar:
+
+- **Transformación de escala** (Ctrl+Mayús+A): entre un negro y un blanco (o **Como la vista**, que deja los datos
+  tal como se ven), escala **lineal, logarítmica, potencia** (p = 2 es la raíz), **exponencial, asinh, tonos medios**,
+  **ecualización** y **ecualización adaptativa (CLAHE)**, que realza el contraste por zonas (Luna, planetas,
+  nebulosas). Cada una con su parámetro y el gráfico de la curva sobre el histograma. En color, la escala puede
+  **conservar el color**: se aplica al brillo y el tono no cambia.
+- **Curvas:** se agregan puntos con clic, se arrastran y se quitan con doble clic; **suaves** (cúbica que no oscila)
+  o **a trazos** (rectas: una escala por tramos). Una curva para los tres canales y una para cada uno, sobre el
+  histograma de lo que entra. Botones Curva en S y Recta.
+- **Color y tono:** gamma, brillo, contraste, **saturación**, balance R, G, B, **Fondo neutro** (el cielo gris) y
+  niveles de salida.
+- El resultado puede quedar entre el negro y el blanco de entrada, en 0 … 1 o en 0 … 65535.
+
+### Operaciones entre imágenes (desde la 0.13)
+
+**Imagen → Operaciones entre imágenes** (Ctrl+I). Cada imagen abierta tiene una letra (A, B, C…) y se escribe la
+cuenta, por ejemplo `(A - B) / median(A - B)` o `iif(A > bg(A) + 5*noise(A), A, 0)`.
+
+- Operadores `+ - * / ^`, paréntesis y comparaciones (`< > <= >= == !=`, que dan 1 o 0, para máscaras).
+- Funciones de cada píxel: `sqrt log log10 exp abs pow min(a,b) max(a,b) clip(v,lo,hi) iif(cond,sí,no) round` y las
+  trigonométricas; `x`, `y`, `w`, `h` son la posición y el tamaño.
+- Funciones de toda la imagen: `mean median std sum min(X) max(X) bg` (fondo del cielo), `noise` (σ del fondo) y
+  `norm(X)` (lleva a 0 … 1).
+- **Operación rápida:** dos imágenes (o una imagen y un número) y la operación, y las normalizaciones de una imagen
+  (a 0 … 1, a 0 … 65535, dividir por la mediana, restar el fondo, en σ sobre el fondo…).
+- Las imágenes tienen que ser del mismo tamaño; una de un canal se usa igual en los tres de una color. Dividir por
+  cero deja el píxel sin dato. Las cuentas usadas quedan en la lista para la próxima vez y la cabecera del resultado
+  anota la cuenta y qué imagen era cada letra.
+
+### Color RGB (desde la 0.13)
+
+**Imagen → Combinar RGB / LRGB** (Ctrl+Mayús+R):
+
+- Las imágenes de cada filtro se reconocen por el `FILTER` de la cabecera, o se eligen a mano. La referencia es G.
+- **Estimar corrimientos** por **correlación de fase**, por **estrellas** o por **centro de brillo**, con fracciones de
+  píxel. Los valores quedan a la vista y se pueden retocar. Cómo funciona cada método: Ayuda → Referencias y métodos.
+- **Cielo negro:** resta el brillo del cielo de cada filtro, así el fondo no queda teñido.
+- **Equilibrar los colores:** calcula los pesos de R y B para que las estrellas del campo salgan blancas en promedio
+  (cada filtro deja pasar distinta cantidad de luz).
+- Con una imagen **L** hace **LRGB**: el detalle sale de L y el color de R, G y B.
+
+**Alinear los canales RGB** corrige la dispersión atmosférica de una imagen color (planetas bajos con un borde rojo y
+otro azul): estima y corre R y B para que coincidan con G. **Separar canales** da tres imágenes R, G y B.
+
+### Mapa de isofotas (desde la 0.13)
+
+**Ver → Mapa de isofotas** (Ctrl+Mayús+O, o Mapa… desde las isofotas sobre la imagen): la imagen dibujada como
+**curvas de nivel**, al estilo de las figuras de galaxias y cometas. De entrada, curvas negras finas sobre blanco,
+niveles logarítmicos desde 3σ sobre el cielo y suavizado de 1.5 px.
+
+- Niveles sobre el fondo en σ, **entre dos valores** (de la vista) o **escritos a mano**; espaciado lineal,
+  logarítmico o raíz.
+- Toda la imagen, lo que se ve en la ventana o el rectángulo marcado; las imágenes grandes se agrupan en bloques.
+- Fondo blanco, la imagen como se ve o atenuada; curvas negras, blancas o de un color por nivel; ejes en píxeles o en
+  segundos de arco, o **sin ejes ni leyenda**.
+- Se guarda en **PNG, SVG o PDF** (vectorial, para publicar).
+
+Las isofotas ya no fallan con planetas y la Luna sobre cielo negro sin ruido: el primer nivel se toma del objeto.
+
+### Cúmulos: diagrama color-magnitud (desde la 0.13)
+
+**Analizar → Cúmulo: diagrama color-magnitud**, con imágenes del mismo campo en dos o más filtros:
+
+- Las imágenes se asignan solas por el `FILTER`: B, V, R, I, L (sin filtro); los filtros Blue, Green y Red de las
+  ruedas SBIG cuentan como B, V y R.
+- Detecta todas las estrellas en la referencia (V si hay), alinea las demás imágenes por estrellas y mide con una
+  apertura en FWHM de cada imagen. Marca las que tienen **vecinas** que les aportan luz (en el centro de un globular
+  son casi todas) y las saturadas.
+- **Calibración** con **APASS** en línea (necesita el WCS de la placa) o con una **tabla CSV** (x, y o ra, dec, y las
+  magnitudes B, V, R, I): punto cero y **término de color** por filtro, para llevar filtros que no son exactamente los
+  estándar (como los RGB) al sistema de Johnson-Cousins.
+- **Diagrama color-magnitud** interactivo (clic en una estrella: se muestra en la imagen) e **isocrona** cargada de
+  un archivo, que se corre con el módulo de distancia y el enrojecimiento; con B−V y V da la distancia.
+- **Perfil de densidad** con ajuste de **King**: centro del cúmulo, radio del núcleo y, si el campo alcanza, radio de
+  marea. Usa las estrellas brillantes, porque las débiles faltan en el centro.
+- **Función de luminosidad** y la tabla completa en CSV.
+
+### Cámara y óptica (desde la 0.13)
+
+**Analizar → Equipo**, para conocer el instrumento con imágenes de calibración:
+
+- **Caracterizar la cámara:** con pares de flats de varias exposiciones, dos o más bias y, si hay, darks. Se mide un
+  recuadro central de la imagen y se arma la **curva de transferencia de fotones** (varianza de la diferencia de cada
+  par contra la señal), que da la **ganancia** (e⁻/ADU), el **ruido de lectura**, la **saturación** (donde la curva
+  se achata), el **rango dinámico** y la **linealidad** (señal contra tiempo). Con darks: **corriente oscura**, cada
+  cuántos grados se duplica (con darks a dos temperaturas) y píxeles calientes. **Usar en la configuración** pasa
+  ganancia, ruido y saturación a Telescopio, cámara y escala, que usa toda la fotometría.
+- **Mapa de FWHM en el campo:** con una imagen llena de estrellas, el FWHM por zonas y la elipticidad y dirección de
+  cada estrella. Dice si el foco cambia de un lado al otro (**sensor inclinado o colimación**) y si las esquinas
+  están peor que el centro (**curvatura de campo**).
+- **Mapa de viñeteo:** con un flat, cuánta luz llega a cada parte, en % y en magnitudes en las esquinas, dónde baja
+  al 90 % y al 80 %, y si el centro óptico está corrido del centro de la imagen.
+
+### Rayos cósmicos (desde la 0.12)
+
+**Calibración → Rayos cósmicos** (Ctrl+Mayús+C) busca los rayos cósmicos de la imagen activa, uno por uno. Los rayos
+caen al azar, así que se trabaja **imagen por imagen**.
+
+- **Detección** con L.A.Cosmic (van Dokkum 2001): el laplaciano de la imagen sobremuestreada dividido por el ruido
+  esperado en cada píxel (con la ganancia y el ruido de lectura de la cabecera o de la configuración; sin ellos, con
+  el cielo). Un rayo tiene bordes mucho más abruptos que una estrella, que pasó por la atmósfera y el telescopio; los
+  píxeles que pasan el **umbral** y además son bastante más abruptos que la estructura fina de la imagen (**rechazo
+  de estrellas**) son rayos, junto con sus vecinos algo menos marcados. Se hacen dos pasadas, y cada rayo es un grupo
+  de píxeles conexos. En imágenes en color, cada canal por separado.
+- **Revisión:** cada rayo se marca con un círculo en la imagen (naranja sin revisar, verde confirmado, gris
+  descartado) y queda en una lista ordenada por intensidad. Al elegir uno, la imagen se centra en él y la ventana
+  muestra un zoom de 25×25 píxeles con el contorno del rayo, el píxel máximo y dónde está, el fondo local y su σ,
+  cuánto sobresale (en ADU y en σ), los píxeles que ocupa y su caja, el flujo y la nitidez (laplaciano / estructura
+  fina). **Confirmar** (C o Enter) y **Descartar** (D o Supr) pasan al siguiente; Re Pág y Av Pág recorren la lista.
+- **Quitar los rayos cósmicos** reemplaza los píxeles de todos los no descartados, y uno alrededor, por la mediana de
+  los vecinos que no son rayos. Se puede deshacer, y la cabecera queda con `CRCLEAN` y un `HISTORY`.
+- **Las estrellas saturadas** no se marcan: su meseta y sus bordes son tan abruptos como un rayo, así que se tapan
+  (con 4 px de margen) usando el nivel de saturación de la configuración o, si no está, la meseta de la imagen. Lo
+  que apenas sobresale del fondo (menos de 5σ) tampoco: suele ser ruido o un píxel tibio.
+- **El umbral** (deslizador, en σ) y **el rechazo de estrellas** se ajustan para afinar si se escapa alguno o si marca
+  de más, y se **recuerdan** para la próxima vez.
+
+### Corrección de fringing (desde la 0.12)
+
+Las cámaras de iluminación trasera (CCD adelgazados) muestran en R, I y z **franjas de interferencia** curvas sobre el
+cielo: la luz roja se refleja entre las dos caras del silicio y las líneas de emisión del cielo nocturno (OH) dibujan
+el patrón. Es aditivo y su intensidad cambia durante la noche, así que el flat no lo corrige. Photometria lo resta con
+un **patrón de franjas** escalado en cada imagen (Gullixson 1992; Snodgrass y Carry 2013).
+
+- **Pestaña Fringing** en Calibración, junto a Bias, Dark y Flat. Se llena con imágenes de la noche del mismo filtro
+  (**Copiar de Light** usa las mismas de la pestaña Light), mejor con *dithering*.
+- **El patrón** se arma con bias, dark y flat aplicados. A cada imagen se le tapan las estrellas detectadas (un
+  círculo de **Máscara de estrellas** FWHM, más grande para las brillantes), se la pasa a fracción de su cielo y se
+  toma la mediana de cada píxel. Después se quita la variación de gran escala (**Fondo de gran escala**, en px) y lo
+  que quedó sin dato se rellena con los vecinos.
+- **Corrimiento mínimo** (en FWHM): solo entran imágenes cuyas estrellas estén corridas al menos eso respecto de las ya
+  elegidas (por el emparejado de estrellas entre imágenes), así ningún lugar queda tapado por la misma estrella en
+  todas. Con 0 entran todas; si quedan menos de tres, también, y se avisa.
+- **Al calibrar** se resta s·R después del flat. La escala s de cada imagen sale de pares de puntos en máximos y
+  mínimos vecinos del patrón: la mediana de (I_máx − I_mín) / (R_máx − R_mín), sin los pares que caen en una estrella.
+  La cabecera queda con `FRINGCOR` (la escala) y `FRINGERR` (su error), y la escala sigue el brillo del OH durante la
+  noche.
+- **Master Fringe:** el patrón se guarda («Ver masters») y sirve para otras noches con la misma cámara y filtro; al
+  cargarlo, los pares se vuelven a calcular. También se aplica al calibrar al vuelo en la serie y en la fotometría
+  diferencial.
 
 ### Saneamiento de las cabeceras FITS (desde la 0.11)
 
@@ -274,6 +422,10 @@ se quiere) y el término de color ε de la ecuación m_inst − M = Z + k′·X 
 - Película de miniaturas (alineadas solo para mirar), gráficos de FWHM, transparencia, fondo y masa de aire en el
   tiempo, exclusión de cuadros (casilla, tecla X o «Excluir malos»), abrir un cuadro completo o uno de cada N.
 - La serie se guarda en un archivo `.pmseries` y la tabla se exporta a CSV.
+- **Giro de campo** (monturas altacimutales con seguimiento en dos ejes): el alineado por estrellas mide corrimiento,
+  giro y escala de cada cuadro, sin límite de ángulo. La fotometría diferencial lleva las aperturas a cada cuadro
+  girando las posiciones, sin remuestrear la imagen. Desde la 0.13 la tabla muestra el **giro** de cada cuadro
+  respecto de la referencia y se puede graficar en el tiempo.
 
 **Procesar → Curva de crecimiento** (Ctrl+U): con las estrellas aisladas de la imagen activa calcula qué fracción
 del flujo entra en cada radio de apertura, la pérdida y la **corrección de apertura** Δm a 1, 1,5, 2, 2,5, 3 y
@@ -311,7 +463,8 @@ El diálogo de seeing muestra qué escala se va a usar y de dónde sale.
 
 **Calibración → Calibrar imágenes** (Ctrl+B) abre una ventana con:
 
-- Una pestaña para cada tipo: **Bias, Dark, Flat y Light**. Se llenan con las imágenes abiertas según IMAGETYP o con
+- Una pestaña para cada tipo: **Bias, Dark, Flat, Fringing y Light** (los nombres van siempre en inglés, en todos los
+  idiomas). Se llenan con las imágenes abiertas según IMAGETYP o con
   archivos del disco. Los archivos no se cargan enteros: los masters se combinan por franjas de filas, con 256 MB como
   máximo.
 - **Overscan**, para cámaras sin bias:
@@ -325,7 +478,8 @@ El diálogo de seeing muestra qué escala se va a usar y de dónde sale.
 - **Controles:** antes de calcular se verifica que todas las imágenes tengan el mismo tamaño después del recorte. Hay
   avisos si no coinciden el filtro del flat, el binning o la exposición del dark.
 
-La cuenta es la estándar: **calibrada = (L − B − D·t_L/t_D) / F**. B es el master bias, D el master dark ya sin bias
+La cuenta es la estándar: **calibrada = (L − B − D·t_L/t_D) / F**, menos **s·R** si hay patrón de franjas (ver
+Corrección de fringing). B es el master bias, D el master dark ya sin bias
 (solo corriente oscura, por eso se puede escalar) y F el master flat normalizado a 1. Sin bias ni overscan, el dark
 incluye el bias y se usa **(L − D) / F** con un dark de la misma exposición. La cabecera queda con `OVERSCAN`, `TRIM`,
 `ZEROCOR`, `DARKCOR` y `FLATCOR`, como en IRAF.
@@ -525,6 +679,8 @@ photometria --stats imagen.fits                   # mín, máx, media, mediana, 
 photometria --header imagen.fits                  # la cabecera FITS
 photometria --phot imagen.fits 512.3 400.8 --ap 6 --in 10 --out 16
 photometria --export imagen.fits vista.png --preset auto --curve asinh
+photometria --export imagen.fits falso.png --cmap viridis   # con falso color
+photometria --calc "(A-B)/median(A-B)" cociente.fits a.fits b.fits   # operación entre imágenes (A, B… en orden)
 photometria --tofits jupiter_0001.bmp jupiter_0001.fits
 photometria --diferencial --estrellas campo.pmdiff --medir *.fits   # fotometría diferencial por lote
 photometria --fix-header *.fits                   # lo que se puede completar o corregir en las cabeceras
@@ -550,12 +706,15 @@ F1 muestra la lista completa. Las teclas de una letra no actúan mientras se esc
 | P | Perfil radial | F8 | Imagen a pantalla completa |
 | Ctrl+L / Ctrl+K | Alinear, combinar | Rueda en la lupa | Zoom de la lupa |
 | Ctrl+B | Calibración | F | Tabla de mediciones |
+| Ctrl+Mayús+C | Rayos cósmicos | C / D (en ella) | Confirmar o descartar el rayo elegido |
 | Ctrl+G | Medir seeing | Ctrl+U | Curva de crecimiento |
 | Ctrl+R | Serie de imágenes | X (en la serie) | Excluir el cuadro mostrado |
 | Ctrl+M | Magnitud límite | Mayús+F1 | Referencias y métodos |
 | Ctrl+P | Resolver placa (WCS) | Arrastrar (izq.) | Región con estadística; clic la borra |
 | Arrastrar (medio) | Mover la imagen | O / Mayús+O | Isofotas aquí / en toda la imagen |
 | Ctrl+D | Fotometría diferencial | V / C / K / M (en ella) | Marcar variable, comparación, chequeo; corregir a mano |
+| Ctrl+I | Operaciones entre imágenes | Ctrl+Mayús+A | Escala, curvas y color |
+| Ctrl+Mayús+R | Combinar RGB / LRGB | Ctrl+Mayús+O | Mapa de isofotas |
 
 ## Créditos
 
@@ -566,6 +725,27 @@ F1 muestra la lista completa. Las teclas de una letra no actúan mientras se esc
   (`ui/hdrfixui.c`) vienen de Astrographia. El saneamiento usa la precesión y el Sol de Meeus (*Astronomical
   Algorithms*), la masa de aire de Hardie (1962) y de Kasten y Young (1989), y las palabras clave de la norma FITS 4.0,
   de la convención SBFITSEXT (SBIG, MaxIm DL) y de NOAO/IRAF.
+- Rayos cósmicos: L.A.Cosmic de van Dokkum (2001, PASP 113, 1420), escrito desde el artículo; los valores por omisión
+  (umbral 4.5σ, fracción 0.3 para los vecinos, rechazo de estrellas 5) son los de la implementación de referencia
+  y de astroscrappy (McCully et al. 2018).
+- Corrección de fringing: el patrón como mediana de imágenes de la noche (Gullixson 1992, IRAF; la receta de ESO para
+  EFOSC2) y la escala por pares de control de Snodgrass y Carry (2013, *The Messenger* 152, 14). Sobre el fenómeno:
+  Howell (2012, PASP 124, 263).
+- Escala, curvas y color: asinh de Lupton, Gunn y Szalay (1999, AJ 118, 1406) y Lupton et al. (2004, PASP 116, 133);
+  la función de tonos medios de la transformación de histograma de PixInsight; cúbica monótona de Fritsch y Carlson
+  (1980, SIAM J. Numer. Anal. 17, 238); CLAHE de Zuiderveld (1994, *Graphics Gems IV*); escala de potencia como la
+  de DS9.
+- Falso color: Viridis de van der Walt y Smith (2015, matplotlib) y Cubehelix de Green (2011, Bull. Astr. Soc. India
+  39, 289).
+- Color RGB: correlación de fase de Kuglin y Hines (1975), con la FFT de la deconvolución; el emparejado de estrellas
+  de Alinear.
+- Cúmulos: King (1962, AJ 67, 471); APASS DR9 (Henden et al. 2016, VizieR II/336); R de Cousins desde r′ e i′ de
+  Jordi, Grebel y Ammon (2006, A&A 460, 339); extinción A_V = 3.1·E(B−V) (Cardelli, Clayton y Mathis 1989, ApJ 345,
+  245).
+- Cámara: curva de transferencia de fotones de Janesick (2007, *Photon Transfer*, SPIE) y Howell (2006,
+  *Handbook of CCD Astronomy*).
+- Los métodos y las fuentes de cada parte, con sus referencias, están en [`docs/REFERENCIAS.md`](docs/REFERENCIAS.md)
+  (también en Ayuda → Referencias y métodos, Mayús+F1).
 
 ## Autor
 

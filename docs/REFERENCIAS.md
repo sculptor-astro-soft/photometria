@@ -21,12 +21,41 @@ Referencias básicas de cada operación de Photometria: los métodos que se usan
 - **WCS** (escala de placa desde CD/CDELT): Greisen, E. W. & Calabretta, M. R. 2002, A&A 395, 1061; Calabretta, M. R. & Greisen, E. W. 2002, A&A 395, 1077.
 - Palabras clave de cámara y observatorio (EXPTIME, XPIXSZ, FOCALLEN, SITELAT…): convención de MaxIm DL y ACP, y las de IRAF (BIASSEC, TRIMSEC, ZEROCOR, DARKCOR, FLATCOR).
 
+## Cúmulos estelares
+
+- **Diagrama color-magnitud**: fotometría de apertura chica (1.5 FWHM) en cada filtro sobre las posiciones de la referencia, llevadas a cada imagen con la transformación de alineado (Stetson, P. B. 1987, PASP 99, 191, sobre fotometría en campos densos; en el centro de un globular haría falta fotometría por PSF).
+- **Calibración con término de color**: m_inst − M = zp + k·(B−V)_catálogo, ajustado por filtro con arranque por mediana y MAD y rechazo a 2.5σ; el color de cada estrella se despeja de su color instrumental (Harris, W. E., Fitzgerald, M. P. & Reed, B. C. 1981, PASP 93, 507).
+- **APASS DR9**: Henden, A. A. et al. 2016, VizieR II/336. **R de Cousins desde Sloan**: R − r = −0.153·(r − i) − 0.117 (Jordi, K., Grebel, E. K. & Ammon, K. 2006, A&A 460, 339).
+- **Isocronas**: PARSEC (Bressan, A. et al. 2012, MNRAS 427, 127) o MIST (Choi, J. et al. 2016, ApJ 823, 102); se cargan como tabla. **Extinción**: A_V = 3.1·E(B−V) (Cardelli, J. A., Clayton, G. C. & Mathis, J. S. 1989, ApJ 345, 245).
+- **Perfil de King**: King, I. 1962, AJ 67, 471: Σ(r) = k·[1/√(1 + (r/rc)²) − 1/√(1 + (rt/rc)²)]² + fondo, ajustado por χ² con Nelder-Mead; anillos con el área dentro de la imagen. Comparación: Harris, W. E. 1996 (edición 2010), catálogo de cúmulos globulares (Omega Centauri: rc = 2.37′).
+
+## Cámara y óptica
+
+- **Curva de transferencia de fotones**: Janesick, J. R. 2007, *Photon Transfer: DN → λ*, SPIE Press; Janesick, J. R. 2001, *Scientific Charge-Coupled Devices*, SPIE. Con dos imágenes iguales, la varianza de su diferencia dividida por 2 no tiene el patrón fijo del flat; varianza = señal / g + ruido de lectura². La ganancia es la inversa de la pendiente; el ruido de lectura, la de la diferencia de dos bias; la saturación, donde la varianza deja de crecer (los píxeles llenos ya no tienen ruido).
+- Ganancia y ruido con flats y bias: Howell, S. B. 2006, *Handbook of CCD Astronomy*, 2.ª ed., Cambridge, cap. 4 (método de dos flats y dos bias).
+- **Corriente oscura** y su duplicación con la temperatura (aproximadamente cada 5 a 7 °C en CCD de silicio): Janesick 2001.
+- **Inclinación y curvatura de campo** a partir de cómo cambia el FWHM en la imagen; elipticidad y ángulo por momentos de segundo orden.
+- **Viñeteo**: la iluminación relativa del flat (mediana por bloques), el centro óptico como máximo de un ajuste cuadrático, y la ley cos⁴ como referencia (Smith, W. J., *Modern Optical Engineering*).
+
 ## Calibración: bias, dark, flat y overscan
 
 - Secuencia (L − B − D·t_L/t_D) / F y overscan por línea o polinomio: Massey 1997; tarea `ccdproc` de IRAF; Craig, M. et al., *ccdproc* (Astropy), y su guía *CCD Data Reduction Guide* (Astropy, 2020).
 - Fuentes de ruido y combinación de masters: Gilliland, R. L. 1992, en *Astronomical CCD Observing and Reduction Techniques*, ASP Conf. Ser. 23, 68. Newberry, M. V. 1991, PASP 103, 122.
 - **Combinación**: promedio, mediana y sigma-clipping (κσ), como `imcombine` de IRAF.
 - **Mediana rápida**: algoritmo de selección de Wirth, N. 1976, *Algorithms + Data Structures = Programs*, Prentice-Hall.
+
+## Rayos cósmicos
+
+- **L.A.Cosmic**: van Dokkum, P. G. 2001, PASP 113, 1420 («Cosmic-Ray Rejection by Laplacian Edge Detection»): laplaciano de la imagen sobremuestreada 2×, dividido por el ruido esperado (Poisson y lectura, sobre la mediana de 5×5), menos su mediana de 5×5; rayo donde pasa σ_clip y el cociente con la estructura fina (mediana 3×3 − mediana 7×7 de esa) pasa f_lim; vecinos con σ_clip y con σ_frac·σ_clip; varias pasadas.
+- Valores por omisión (σ_clip 4.5, σ_frac 0.3, f_lim 5) como en astroscrappy: McCully, C. et al. 2018, Zenodo, doi:10.5281/zenodo.1482019.
+- Otros métodos, no implementados: Pych, W. 2004, PASP 116, 148 (histograma en una sola imagen); Rhoads, J. E. 2000, PASP 112, 703 (filtrado con la PSF).
+
+## Fringing (franjas de interferencia)
+
+- **El fenómeno y los patrones de franjas** en CCD adelgazados con las líneas de OH del cielo nocturno: Howell, S. B. 2012, PASP 124, 263 («Fringe Science: Creating CCD Fringe Frames with Neon Emission Lines»; también las alternativas con lámpara de neón).
+- **Patrón como mediana de imágenes de la noche con distintas posiciones**: Gullixson, C. A. 1992, en *Astronomical CCD Observing and Reduction Techniques*, ed. S. B. Howell, ASP Conf. Ser. 23, 130; la receta de ESO para EFOSC2 (combinar imágenes con distintos apuntados, calibradas con bias y flat, rechazando los valores altos).
+- **Escala por pares de control** (máximos y mínimos vecinos del patrón): Snodgrass, C. & Carry, B. 2013, *The Messenger* 152, 14 («Automatic Removal of Fringes from EFOSC Images»).
+- Otros métodos, no implementados: patrones que varían durante la noche (Prunet, S. et al. 2022, «A low-rank approach to image defringing», arXiv:2109.02562) y wavelets para flats (Rojo, P. & Harrington, J. 2006, ApJ 649, 553).
 
 ## Estadística robusta
 
@@ -72,6 +101,36 @@ Referencias básicas de cada operación de Photometria: los métodos que se usan
 - **Deconvolución de Richardson-Lucy**: Richardson, W. H. 1972, J. Opt. Soc. Am. 62, 55; Lucy, L. B. 1974, AJ 79, 745. Sobre sus límites (ruido, anillos, no conservación local del flujo): Starck & Murtagh 2006; Starck, J.-L., Pantin, E. & Murtagh, F. 2002, PASP 114, 1051.
 - **FFT** radix 2 (Cooley, J. W. & Tukey, J. W. 1965, Math. Comp. 19, 297).
 - **Wavelets à trous** (B3-spline), previstas: Starck & Murtagh 2006.
+
+## Escalas, falso color y ajustes de los datos
+
+- **Escala asinh** que conserva el color: Lupton, R., Gunn, J. E. & Szalay, A. 1999, AJ 118, 1406; Lupton, R. et al. 2004, PASP 116, 133.
+- **Escalas logarítmica, potencia, cuadrática y sinh** de la vista: como las de SAOImage DS9 (Joye, W. A. & Mandel, E. 2003, ASP Conf. Ser. 295, 489).
+- **Función de tonos medios** (MTF): la de la transformación de histograma de PixInsight (Pleiades Astrophoto); lleva el gris m al 0.5.
+- **Ecualización adaptativa limitada (CLAHE)**: Zuiderveld, K. 1994, «Contrast Limited Adaptive Histogram Equalization», *Graphics Gems IV*, 474; Pizer, S. M. et al. 1987, *Computer Vision, Graphics and Image Processing* 39, 355.
+- **Curvas suaves que no oscilan** (cúbica de Hermite monótona): Fritsch, F. N. & Carlson, R. E. 1980, SIAM J. Numer. Anal. 17, 238.
+- **Mapas de color**: Viridis (van der Walt, S. & Smith, N. 2015, matplotlib); Cubehelix (Green, D. A. 2011, Bull. Astr. Soc. India 39, 289), con brillo creciente que también se lee impreso en gris. Divergente de ColorBrewer (Brewer, C. A., RdBu).
+- **Luminancia y saturación**: coeficientes de Rec. ITU-R BT.709.
+
+## Operaciones entre imágenes
+
+- **Lenguaje de la cuenta**: análisis descendente recursivo (Aho, A. V., Lam, M. S., Sethi, R. & Ullman, J. D., *Compilers: Principles, Techniques, and Tools*, 2.ª ed., 2006); la idea de operar con imágenes por letras, como `imexpr` de IRAF y PixelMath de PixInsight.
+
+## Cómo funcionan los métodos de alineado
+
+Los tres buscan cuánto hay que correr (y, con estrellas, también girar y escalar) cada imagen para que coincida con la de referencia. Después la imagen se remuestrea con interpolación bicúbica, así los corrimientos pueden ser fracciones de píxel.
+
+- **Correlación de fase.** Se toma un recuadro de la referencia y el mismo de la otra imagen (hasta 512×512 píxeles, centrado en lo más brillante), se les suaviza el borde con una ventana de Hann y se pasan al espacio de frecuencias con la FFT. Una imagen corrida tiene las mismas frecuencias que la original, solo cambia su fase; dividiendo una transformada por la otra queda solo esa diferencia de fase, y al volver al espacio de la imagen aparece un pico agudo justo en el corrimiento. La posición del pico se afina con una parábola; como la parábola tiende a quedarse cerca del píxel entero, se corre la imagen con lo estimado y se mide de nuevo lo que falta, dos o tres veces, hasta llegar a centésimas de píxel. Usa toda la estructura de la imagen (bandas de un planeta, cráteres, nebulosas, estrellas), no necesita estrellas sueltas y no se confunde con cambios de brillo entre filtros. Solo mide traslación. La altura del pico (0 a 1) indica qué tan clara fue la coincidencia.
+- **Estrellas.** Se detectan las estrellas de las dos imágenes y se arman triángulos con las más brillantes. La forma de un triángulo (la relación entre sus lados) no cambia si la imagen se corre, se gira o cambia de escala, así que los triángulos de igual forma emparejan las estrellas aunque la imagen esté rotada. Con las parejas se calcula, por mínimos cuadrados y descartando las que no ajustan, la traslación, el giro y la escala (Groth 1986; Valdes et al. 1995). Necesita al menos tres estrellas en común; es el método para campos estelares y para imágenes tomadas con giro de campo.
+- **Centro de brillo.** Se toma el promedio de las posiciones de los píxeles que superan un umbral sobre el fondo, pesado por su brillo: el centro del objeto. Es el más simple y rápido; sirve para un planeta o la Luna enteros sobre cielo negro, pero cualquier cambio de forma o de brillo entre filtros lo corre un poco.
+
+## Color RGB
+
+- **Correlación de fase** para el corrimiento entre canales: Kuglin, C. D. & Hines, D. C. 1975, Proc. IEEE Int. Conf. on Cybernetics and Society, 163; refinamiento subpíxel iterando el corrimiento (ver Guizar-Sicairos, M., Thurman, S. T. & Fienup, J. R. 2008, Opt. Lett. 33, 156, sobre el sesgo del ajuste del pico).
+- **Ventana de Hann** para evitar el efecto de los bordes en la FFT.
+- **LRGB**: luminancia de alta resolución con color de menor señal (técnica de Kunihiko Okano, 1990s; ver Wodaski, R. 2002, *The New CCD Astronomy*).
+- **Balance de blanco con las estrellas**: las estrellas del campo blancas en promedio (mediana de los cocientes de flujo de apertura). La calibración con el color de catálogo (Gaia) queda para la etapa de astrofotografía.
+- **Dispersión atmosférica** en planetaria: la refracción depende de la longitud de onda y separa los colores cerca del horizonte (Filippenko, A. V. 1982, PASP 94, 715).
 
 ## Series, fotometría diferencial y curvas de luz
 
