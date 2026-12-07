@@ -174,7 +174,7 @@ static int parse_preset(const char *s)
 
 static int parse_curve(const char *s)
 {
-    static const char *const names[] = { "lineal", "raiz", "log", "asinh", "ecualizacion" };
+    static const char *const names[] = { "lineal", "raiz", "log", "asinh", "ecualizacion", "cuadratica", "potencia", "sinh" };
     for (int i = 0; i < PM_TF_COUNT; i++) if (!strcasecmp(s, names[i])) return i;
     return -1;
 }

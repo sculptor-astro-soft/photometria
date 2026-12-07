@@ -1332,6 +1332,7 @@ static void act_limmag(GtkAction *a, gpointer d) { pm_limmag_window(); }
 static void act_stdcal(GtkAction *a, gpointer d) { pm_stdcal_window(); }
 static void act_solve(GtkAction *a, gpointer d) { pm_solve_dialog(); }
 static void act_isov(GtkAction *a, gpointer d) { pm_isophote_overlay_dialog(); }
+static void act_isomap(GtkAction *a, gpointer d) { pm_contourmap_window(); }
 static void act_bands(GtkAction *a, gpointer d) { pm_bands_dialog(); }
 static void act_ls(GtkAction *a, gpointer d) { pm_comet_dialog(0); }
 static void act_rho(GtkAction *a, gpointer d) { pm_comet_dialog(1); }
@@ -1439,6 +1440,7 @@ static const GtkActionEntry entries[] = {
     { "Keys", NULL, N_("_Teclas"), "F1", N_("Lista de teclas (F1)"), G_CALLBACK(act_keys) },
     { "Refs", NULL, N_("_Referencias y métodos"), "<shift>F1", N_("Libros, artículos y nombres de los métodos de cada operación"), G_CALLBACK(act_refs) },
     { "IsoView", NULL, N_("_Isofotas sobre la imagen…"), NULL, N_("Curvas de nivel en toda la imagen activa (Mayús+O)"), G_CALLBACK(act_isov) },
+    { "IsoMap", NULL, N_("_Mapa de isofotas…"), "<control><shift>O", N_("La imagen como curvas de nivel con ejes y leyenda; se guarda en PNG, SVG o PDF (Ctrl+Mayús+O)"), G_CALLBACK(act_isomap) },
     { "FBands", NULL, N_("Isofotas en _bandas…"), NULL, N_("Imagen en escalones de brillo (niveles logarítmicos o lineales)"), G_CALLBACK(act_bands) },
     { "FLS", NULL, N_("_Larson-Sekanina (gradiente rotacional)…"), NULL, N_("Chorros y estructura de cometas alrededor del núcleo"), G_CALLBACK(act_ls) },
     { "FRho", NULL, N_("Normalización 1/_ρ…"), NULL, N_("Multiplica por la distancia al núcleo (comas)"), G_CALLBACK(act_rho) },
@@ -1476,7 +1478,7 @@ static const char *ui_xml =
 "  </menu>"
 "  <menu action='ViewMenu'>"
 "   <menuitem action='ZoomIn'/><menuitem action='ZoomOut'/><menuitem action='Fit'/><menuitem action='One'/>"
-"   <separator/><menuitem action='AutoStretch'/><menuitem action='IsoView'/>"
+"   <separator/><menuitem action='AutoStretch'/><menuitem action='IsoView'/><menuitem action='IsoMap'/>"
 "   <separator/><menuitem action='Night'/><menuitem action='Classic'/><menuitem action='Language'/><menuitem action='Panels'/><menuitem action='Fullscreen'/><menuitem action='ImageOnly'/>"
 "  </menu>"
 "  <menu action='AnalyzeMenu'>"

@@ -11,7 +11,7 @@
 #include "../core/stretch.h"
 #include "../core/calib.h"
 
-#define PM_VERSION "0.12"
+#define PM_VERSION "0.13"
 
 /* Telescopio, cámara y punto cero (ui/config.c). */
 typedef struct {
@@ -176,6 +176,7 @@ void   pm_histo_reset(void);        /* además vuelve a centrar el rango del gr�
 void   pm_histo_refresh_values(void);
 void   pm_histo_apply_preset(int preset);
 void   pm_histo_spread(PmWin *src); /* aplicar a todas si corresponde */
+void   pm_histo_set_cmap(int k);     /* falso color de la activa */
 
 /* mirilla.c */
 GtkWidget *pm_mirilla_new(void);
@@ -235,6 +236,8 @@ void   pm_solve_dialog(void);
 void   pm_isophote_show(PmWin *w, double x, double y);
 void   pm_isophote_overlay_dialog(void);
 void   pm_isophote_draw(PmWin *w, cairo_t *cr);
+void   pm_contourmap_window(void);
+void   pm_contourmap_forget(PmWin *w);
 /* cosmic.c: rayos cósmicos de una imagen */
 void   pm_cosmic_window(void);
 void   pm_cosmic_draw(PmWin *w, cairo_t *cr);
