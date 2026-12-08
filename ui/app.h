@@ -244,7 +244,8 @@ void   pm_rgb_split_active(void);
 void   pm_equipo_window(int page);
 void   pm_fase_window(const char *table);
 void   pm_minimos_window(void);
-void   pm_galaxia_window(void);         /* isofotas elípticas, perfil, Sérsic */
+void   pm_galaxia_window(void);
+void   pm_dobles_window(void);          /* estrellas dobles: speckle y medición directa */         /* isofotas elípticas, perfil, Sérsic */
 void   pm_cometa_window(int page);     /* 0 coma y polvo, 1 cola y chorros, 2 estallidos */         /* variables: mínimos (Kwee y van Woerden) y O−C */   /* curva de fase de asteroides; table: CSV a cargar o NULL */
 void   pm_cumulo_window(void);     /* 0 cámara, 1 campo (FWHM), 2 viñeteo */   /* 0 escala, 1 curvas, 2 color y tono */
 void   pm_contourmap_forget(PmWin *w);

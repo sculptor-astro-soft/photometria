@@ -203,6 +203,22 @@ Las isofotas ya no fallan con planetas y la Luna sobre cielo negro sin ruido: el
 - **Modelo y residuo** como imágenes nuevas: la imagen menos el modelo deja a la vista barras, brazos, anillos y
   polvo.
 
+### Estrellas dobles: speckle (desde la 0.13)
+
+**Analizar → Estrellas dobles: speckle**, con un video de cuadros de pocos milisegundos (SER, AVI sin comprimir o
+una serie de FITS o BMP):
+
+- **Interferometría speckle** (Labeyrie 1970): espectro de potencia promedio de todos los cuadros y su
+  autocorrelación, con una **estrella de referencia** opcional para quitar la turbulencia y el telescopio. La
+  separación, el ángulo y la diferencia de brillo salen del ajuste de las franjas del espectro, que funciona también
+  sin referencia si la turbulencia es pareja en todas las direcciones.
+- **Cuadrante**: la autocorrelación no distingue la compañera de su reflejo a 180°; lo decide la **imagen
+  afortunada**, el apilado de los cuadros más nítidos centrados en su píxel más brillante.
+- **ρ, θ y Δm** con el error de cinco subconjuntos de cuadros, la época en años besselianos y una tabla CSV a la que
+  se van agregando las mediciones. Para pares abiertos, además, la **medición directa** en la imagen afortunada.
+- **Escala y orientación** con la focal y el píxel, o con un video de **deriva** (una estrella cruzando el campo con
+  el motor apagado), que da la escala y la dirección del oeste; una casilla para la imagen espejada por una diagonal.
+
 ### Cámara y óptica (desde la 0.13)
 
 **Analizar → Equipo**, para conocer el instrumento con imágenes de calibración:
@@ -823,6 +839,8 @@ F1 muestra la lista completa. Las teclas de una letra no actúan mientras se esc
 - Galaxias: isofotas elípticas de Jedrzejewski (1987, MNRAS 226, 747) como en IRAF/STSDAS `ellipse` y photutils
   `isophote`; perfil de Sérsic (1963) con b_n de Ciotti y Bertin (1999, A&A 352, 447); radio de Petrosian (1976,
   ApJ 209, L1) con η = 0.2 como en el SDSS; concentración de Bershady, Jangren y Conselice (2000, AJ 119, 2645).
+- Estrellas dobles: interferometría speckle de Labeyrie (1970, A&A 6, 85); lectura de SER y AVI tomada de
+  Planetographia.
 - Cámara: curva de transferencia de fotones de Janesick (2007, *Photon Transfer*, SPIE) y Howell (2006,
   *Handbook of CCD Astronomy*).
 - Los métodos y las fuentes de cada parte, con sus referencias, están en [`docs/REFERENCIAS.md`](docs/REFERENCIAS.md)

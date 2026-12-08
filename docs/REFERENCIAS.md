@@ -196,6 +196,17 @@ Los tres buscan cuánto hay que correr (y, con estrellas, también girar y escal
 - **Petrosian**: Petrosian, V. 1976, ApJ 209, L1; η(a) = I(a)/⟨I⟩(<a) = 0.2 como en el SDSS (Blanton, M. R. et al. 2001, AJ 121, 2358); flujo total dentro de 2 r_P.
 - **Concentración**: C = 5 log(r80/r20) (Bershady, M. A., Jangren, A. & Conselice, C. J. 2000, AJ 119, 2645; Conselice, C. J. 2003, ApJS 147, 1). Elípticas C ≈ 4–5, discos ≈ 3.
 
+## Estrellas dobles
+
+- **Interferometría speckle**: Labeyrie, A. 1970, A&A 6, 85. Con cuadros más cortos que el tiempo de coherencia de la atmósfera, el espectro de potencia promedio ⟨|I(f)|²⟩ = |O(f)|² ⟨|T(f)|²⟩ conserva la información hasta la frecuencia de corte D/λ; para una doble |O(f)|² ∝ 1 + q² + 2q cos(2π f·ρ).
+- **Recorte y espectro**: cada cuadro se recorta n×n alrededor del máximo (suma 3×3), con el fondo (mediana del borde) restado y el octavo exterior suavizado con un coseno; el sesgo de ruido es la mediana del espectro más allá de 1.3 D/λ.
+- **Ajuste de las franjas**: P(f) = E(|f|) (1 + b cos(2π f·v)) con E libre en cada anillo y b = 2q/(1 + q²), por Nelder-Mead desde el pico de la autocorrelación. Sin referencia vale si ⟨|T|²⟩ es isótropa (turbulencia pareja, sin dispersión atmosférica ni vibración en una dirección); con referencia, P es el cociente con el espectro de la estrella simple. En simulaciones con pantallas de Kolmogorov (λ/D = 5–6 px, separaciones de 1.4 y 2 λ/D) el ajuste da θ dentro de 0.5°, Δm dentro de 0.1 mag y ρ alrededor de 1 % larga; el error de los subconjuntos no incluye ese sesgo.
+- **Autocorrelación**: transformada inversa del espectro (o del cociente) con una ventana de Hann hasta el corte; sin referencia se le resta la mediana de cada anillo (el halo del seeing), para mostrarla y para el arranque del ajuste.
+- **Cuadrante**: la imagen afortunada (desplazar y sumar, Bates, R. H. T. & Cady, F. M. 1980, Opt. Commun. 32, 365) sobre el porcentaje de cuadros más nítidos (pico/flujo): la compañera está del lado con más luz.
+- **Errores**: cinco subconjuntos de cuadros intercalados; error de la media de los cinco.
+- **Calibración por deriva**: con el motor apagado una estrella recorre 15.0411 cos δ ″ por segundo de tiempo; la recta de su centroide contra el tiempo da la escala y la dirección del oeste. El ángulo de posición se cuenta desde el norte hacia el este; una diagonal invierte el sentido (casilla «espejada»), que conviene verificar con una doble de órbita conocida (por ejemplo del Sixth Catalog of Orbits del USNO).
+- **Época**: año besseliano B = 1900 + (JD − 2415020.31352)/365.242198781, como en el WDS.
+
 ## Fotometría de tránsitos exoplanetarios
 
 - **Ruido rojo** en curvas de tránsito: Pont, F., Zucker, S. & Queloz, D. 2006, MNRAS 373, 231. **Factor β** por promedios en el tiempo: Winn, J. N. et al. 2008, ApJ 683, 1076 (y Gillon, M. et al. 2006); otros métodos: Carter, J. A. & Winn, J. N. 2009, ApJ 704, 51.

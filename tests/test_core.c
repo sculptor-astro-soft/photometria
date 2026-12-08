@@ -28,6 +28,8 @@
 #include "../core/minima.h"
 #include "../core/cometphys.h"
 #include "../core/galaxy.h"
+#include "../core/doubles.h"
+#include "../core/deconv.h"
 #include "../core/contour.h"
 #include "../core/comet.h"
 #include "../core/deconv.h"
@@ -1203,6 +1205,127 @@ static void test_galaxy(void)
     CHECK(fabs(f.re - 6) < 1 && fabs(f.h - 25) < 2 && fabs(f.bt - lb / (lb + ld)) < 0.05,
           "bulbo re %.2f (6), disco h %.1f (25), B/T %.3f (%.3f)", f.re, f.h, f.bt, lb / (lb + ld));
     pm_image_free(im);
+}
+
+/* Cuadro speckle simulado: pantalla de fase con espectro de Kolmogorov (f^(−11/3)) sobre una
+ * pupila de radio 12 px en 128 (λ/D = 5.3 px), con un giro de imagen al azar. */
+static void speckle_psf(float *psf, unsigned *st, double sig)
+{
+    const int N = 128;
+    float *g = calloc(2 * N * N, sizeof(float));
+    for (int j = 0; j < N; j++)
+        for (int i = 0; i < N; i++) {
+            int u = i < N / 2 ? i : i - N, v = j < N / 2 ? j : j - N;
+            double f = hypot(u, v), a = f > 0 ? pow(f, -11.0 / 6) : 0;
+            g[2 * (j * N + i)] = (float)(a * gauss_rnd(st));
+            g[2 * (j * N + i) + 1] = (float)(a * gauss_rnd(st));
+        }
+    pm_fft2d(g, N, N, 0);
+    double s2 = 0;
+    int k = 0;
+    for (int j = 0; j < N; j++) for (int i = 0; i < N; i++) if (hypot(i - N / 2, j - N / 2) < 12) { s2 += g[2 * (j * N + i)] * g[2 * (j * N + i)]; k++; }
+    double sc = sig / sqrt(s2 / k);
+    float *e = calloc(2 * N * N, sizeof(float));
+    for (int j = 0; j < N; j++)
+        for (int i = 0; i < N; i++)
+            if (hypot(i - N / 2, j - N / 2) < 12) {
+                double ph = sc * g[2 * (j * N + i)];
+                e[2 * (j * N + i)] = (float)cos(ph); e[2 * (j * N + i) + 1] = (float)sin(ph);
+            }
+    pm_fft2d(e, N, N, 0);
+    for (int j = 0; j < N; j++)
+        for (int i = 0; i < N; i++) {
+            float re = e[2 * (j * N + i)], im = e[2 * (j * N + i) + 1];
+            psf[((j + N / 2) % N) * N + (i + N / 2) % N] = re * re + im * im;
+        }
+    free(g); free(e);
+}
+
+static double psf_at(const float *psf, double x, double y)
+{
+    int i = (int)floor(x), j = (int)floor(y);
+    if (i < 0 || j < 0 || i >= 127 || j >= 127) return 0;
+    double fx = x - i, fy = y - j;
+    return (1 - fy) * ((1 - fx) * psf[j * 128 + i] + fx * psf[j * 128 + i + 1]) + fy * ((1 - fx) * psf[(j + 1) * 128 + i] + fx * psf[(j + 1) * 128 + i + 1]);
+}
+
+static void speckle_frame(float *img, int W, double q, double rx, double ry, unsigned *st)
+{
+    float psf[128 * 128];
+    speckle_psf(psf, st, 2.5);
+    double tx = 3 * gauss_rnd(st) / 2.5, ty = 3 * gauss_rnd(st) / 2.5, mx = 0;
+    for (int k = 0; k < 128 * 128; k++) mx = fmax(mx, psf[k]);
+    for (int j = 0; j < W; j++)
+        for (int i = 0; i < W; i++) {
+            double x = i - W / 2 + 64 - tx, y = j - W / 2 + 64 - ty;
+            double v = psf_at(psf, x, y) + q * psf_at(psf, x - rx, y - ry);
+            img[j * W + i] = (float)(100 + 2000 * v / mx + 3 * gauss_rnd(st));
+        }
+}
+
+static void test_doubles(void)
+{
+    printf("estrellas dobles: speckle, cuadrante, Δm y deriva\n");
+    unsigned st = 77;
+    const int W = 160;
+    const double rx = 9.3, ry = -4.6, q = 0.5;
+    float *img = malloc(sizeof(float) * W * W);
+    PmSpeckle obj, ref;
+    pm_speckle_init(&obj, 64);
+    pm_speckle_init(&ref, 64);
+    double cx = W / 2, cy = W / 2, rcx = W / 2, rcy = W / 2;
+    for (int f = 0; f < 300; f++) {
+        speckle_frame(img, W, q, rx, ry, &st);
+        pm_speckle_add(&obj, img, W, W, &cx, &cy);
+        if (f % 4 == 0) pm_speckle_lucky(&obj, img, W, W, cx, cy);
+        speckle_frame(img, W, 0, 0, 0, &st);
+        pm_speckle_add(&ref, img, W, W, &rcx, &rcy);
+    }
+    PmSpkParams p;
+    pm_spk_defaults(&p);
+    p.fc = 64 / 5.33;    /* D/λ en píxeles de la FFT */
+    p.rmin = 4;
+    PmSpkResult r;
+    char msg[256];
+    double rho0 = hypot(rx, ry), ang0 = atan2(ry, rx) * 180 / M_PI + 360;
+    CHECK(pm_speckle_solve(&obj, &ref, &p, &r, msg, sizeof msg) == 0, "speckle con referencia: %s", msg);
+    printf("    con referencia: ρ %.2f ± %.2f px (%.2f), θ %.1f ± %.1f° (%.1f), Δm %.2f (%.2f), cuadrante %.2f, S/R %.0f\n",
+           r.rho, r.rho_err, rho0, r.ang, r.ang_err, ang0, r.dm, -2.5 * log10(q), r.quad, r.snr);
+    CHECK(fabs(r.rho - rho0) < 0.3 && fabs(remainder(r.ang - ang0, 360)) < 2 && r.quad > 0.1 && fabs(r.dm + 2.5 * log10(q)) < 0.3,
+          "ρ, θ con el cuadrante correcto y Δm");
+    pm_spk_result_free(&r);
+    CHECK(pm_speckle_solve(&obj, NULL, &p, &r, msg, sizeof msg) == 0, "speckle sin referencia: %s", msg);
+    printf("    sin referencia: ρ %.2f px, θ %.1f°, Δm %.2f, cuadrante %.2f\n", r.rho, r.ang, r.dm, r.quad);
+    CHECK(fabs(r.rho - rho0) < 0.5 && fabs(remainder(r.ang - ang0, 360)) < 3, "ρ y θ sin referencia");
+    pm_spk_result_free(&r);
+    pm_speckle_free(&obj);
+    pm_speckle_free(&ref);
+    free(img);
+
+    /* Par abierto: medición directa con centroides. */
+    double *op = malloc(sizeof(double) * 64 * 64), orho, oang, odm;
+    for (int j = 0; j < 64; j++)
+        for (int i = 0; i < 64; i++)
+            op[j * 64 + i] = 10 + 1000 * exp(-0.5 * (pow(i - 30.2, 2) + pow(j - 31.7, 2)) / 2.0) +
+                             250 * exp(-0.5 * (pow(i - 30.2 - 14.0, 2) + pow(j - 31.7 - 9.0, 2)) / 2.0);
+    CHECK(pm_double_direct(op, 64, 4, &orho, &oang, &odm) == 0 && fabs(orho - hypot(14, 9)) < 0.05 &&
+          fabs(oang - atan2(9, 14) * 180 / M_PI) < 0.3 && fabs(odm - 1.505) < 0.05, "par abierto: ρ %.2f, θ %.1f, Δm %.2f", orho, oang, odm);
+    free(op);
+
+    /* Deriva a δ = −30°: 15.041 cos δ ″/s con 0.25 ″/px hacia 200° en la imagen. */
+    double t[60], x[60], y[60], sc, aw, rms;
+    double v = 15.0410686 * cos(-30 * M_PI / 180) / 0.25;
+    for (int i = 0; i < 60; i++) {
+        t[i] = i * 0.1;
+        x[i] = 300 + v * t[i] * cos(200 * M_PI / 180) + 0.2 * gauss_rnd(&st);
+        y[i] = 200 + v * t[i] * sin(200 * M_PI / 180) + 0.2 * gauss_rnd(&st);
+    }
+    CHECK(pm_drift_fit(t, x, y, 60, -30, &sc, &aw, &rms) == 0 && fabs(sc - 0.25) < 0.002 && fabs(aw - 200) < 0.3,
+          "deriva: %.4f ″/px, oeste a %.2f°, rms %.2f px", sc, aw, rms);
+    /* Oeste a 0° (derecha) y norte a 90°: una compañera al norte tiene PA 0, al este PA 90. */
+    CHECK(fabs(pm_pa_from_image(90, 0, 0)) < 1e-9 && fabs(pm_pa_from_image(180, 0, 0) - 90) < 1e-9, "ángulo de posición desde la imagen");
+    CHECK(fabs(pm_pa_from_image(270, 0, 1)) < 1e-9 && fabs(pm_pa_from_image(180, 0, 1) - 90) < 1e-9, "ángulo de posición espejado");
+    CHECK(fabs(pm_besselian_year(2451544.5333981) - 2000.0) < 1e-4, "año besseliano B2000 %.5f", pm_besselian_year(2451544.5333981));
 }
 
 static void test_cmd(void)
@@ -2827,6 +2950,7 @@ int main(void)
     test_minima();
     test_cometphys();
     test_galaxy();
+    test_doubles();
     test_seeing();
     test_growth();
     test_series();
