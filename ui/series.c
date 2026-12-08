@@ -26,7 +26,7 @@ static struct {
     char path[4096];         /* archivo .pmseries */
 } Q;
 
-enum { F_N, F_EXCL, F_NAME, F_TIME, F_FILT, F_EXP, F_AM, F_STARS, F_RMS, F_FWHM, F_BG, F_TRANSP, F_STATE, F_IDX, F_FG, F_COLS };
+enum { F_N, F_EXCL, F_NAME, F_TIME, F_FILT, F_EXP, F_AM, F_STARS, F_RMS, F_ROT, F_FWHM, F_BG, F_TRANSP, F_STATE, F_IDX, F_FG, F_COLS };
 
 static double scale(void) { return pm_arcsec_per_px(NULL, NULL); }
 
@@ -40,10 +40,19 @@ static void fmt_time(char *o, size_t n, const PmFrame *f)
     } else snprintf(o, n, "—");
 }
 
+/* Giro del campo respecto de la referencia (montura altacimutal): el ángulo
+ * de la transformación de alineado, en grados. No se remuestrea: las
+ * aperturas se llevan girando las posiciones. */
+static double field_rot(const PmFrame *f)
+{
+    double r = -pm_xform_rotation_deg(&f->xf);
+    return fabs(r) < 0.005 ? 0 : r;
+}
+
 static void set_row(GtkTreeIter *it, int i)
 {
     PmFrame *f = &Q.s.f[i];
-    char tm[32], ex[24] = "—", am[24] = "—", st[32] = "—", rms[24] = "—", fw[40] = "—", bg[40] = "—", tr[24] = "—";
+    char tm[32], ex[24] = "—", am[24] = "—", st[32] = "—", rms[24] = "—", rot[24] = "—", fw[40] = "—", bg[40] = "—", tr[24] = "—";
     const char *state = f->state == PM_FR_OK ? (i == Q.s.ref ? "referencia" : "ok") : f->state == PM_FR_FAILED ? f->why : _("sin analizar");
     fmt_time(tm, sizeof tm, f);
     if (isfinite(f->exptime)) snprintf(ex, sizeof ex, "%g", f->exptime);
@@ -51,6 +60,7 @@ static void set_row(GtkTreeIter *it, int i)
     if (f->state == PM_FR_OK) {
         snprintf(st, sizeof st, "%d / %d", f->nmatch, f->nstars);
         snprintf(rms, sizeof rms, "%.2f", f->rms);
+        snprintf(rot, sizeof rot, "%+.2f°", field_rot(f));
         double sc = scale();
         if (isfinite(f->fwhm)) {
             if (sc > 0) snprintf(fw, sizeof fw, "%.2f″", f->fwhm * sc);
@@ -61,7 +71,7 @@ static void set_row(GtkTreeIter *it, int i)
     }
     const char *fg = f->excluded ? "#999999" : f->state == PM_FR_FAILED ? "#b00000" : i == Q.s.ref ? "#0040a0" : "#000000";
     gtk_list_store_set(Q.store, it, F_N, i + 1, F_EXCL, f->excluded, F_NAME, f->name, F_TIME, tm, F_FILT, f->filter, F_EXP, ex,
-                       F_AM, am, F_STARS, st, F_RMS, rms, F_FWHM, fw, F_BG, bg, F_TRANSP, tr, F_STATE, state, F_IDX, i,
+                       F_AM, am, F_STARS, st, F_RMS, rms, F_ROT, rot, F_FWHM, fw, F_BG, bg, F_TRANSP, tr, F_STATE, state, F_IDX, i,
                        F_FG, fg, -1);
 }
 
@@ -106,6 +116,7 @@ static void quality_plot(void)
         case 2: v = f->state == PM_FR_OK ? f->bg : NAN; break;
         case 3: v = f->airmass; break;
         case 4: v = f->state == PM_FR_OK ? f->rms : NAN; break;
+        case 5: v = f->state == PM_FR_OK ? field_rot(f) : NAN; break;
         }
         double t = isfinite(jd0) && isfinite(f->jd) ? (f->jd - jd0) * 24 : i + 1;
         if (f->excluded) { xe[ke] = t; ye[ke++] = v; }
@@ -115,10 +126,10 @@ static void quality_plot(void)
     pm_plot_set(Q.plot, 0, x, y, k, PM_PLOT_LINE, 0.55, 0.65, 0.85, NULL);
     pm_plot_set(Q.plot, 1, x, y, k, PM_PLOT_POINTS, 0.1, 0.25, 0.7, "usados");
     pm_plot_set(Q.plot, 2, xe, ye, ke, PM_PLOT_POINTS, 0.85, 0.1, 0.1, ke ? "excluidos" : NULL);
-    static const char *yl[] = { "FWHM", N_("transparencia relativa"), N_("fondo (ADU)"), N_("masa de aire"), N_("residuo del alineado (px)") };
+    static const char *yl[] = { "FWHM", N_("transparencia relativa"), N_("fondo (ADU)"), N_("masa de aire"), N_("residuo del alineado (px)"), N_("giro del campo (°)") };
     char ylab[64];
     snprintf(ylab, sizeof ylab, "%s", what == 0 ? (sc > 0 ? "FWHM (″)" : _("FWHM (px)")) : _(yl[what]));
-    Q.plot->ymin = (what == 3) ? NAN : 0;
+    Q.plot->ymin = (what == 3 || what == 5) ? NAN : 0;
     if (Q.cur >= 0 && Q.cur < n && isfinite(jd0) && isfinite(Q.s.f[Q.cur].jd)) Q.plot->cursor_x = (Q.s.f[Q.cur].jd - jd0) * 24;
     else Q.plot->cursor_x = NAN;
     pm_plot_labels(Q.plot, isfinite(jd0) ? _("hora UT (h)") : "cuadro", ylab);
@@ -587,13 +598,13 @@ static void on_export(GtkButton *b, gpointer d)
         if (!f) pm_message(GTK_MESSAGE_ERROR, _("No se pudo escribir «%s»."), path);
         else {
             fprintf(f, "n,archivo,jd_mitad,filtro,exptime,masa_aire,excluido,estado,estrellas,emparejadas,rms_px,fwhm_px,fondo_adu,"
-                       "sigma_fondo,transparencia,a,b,c,d,e,f\n");
+                       "sigma_fondo,transparencia,giro_grados,a,b,c,d,e,f\n");
             for (int i = 0; i < Q.s.n; i++) {
                 PmFrame *r = &Q.s.f[i];
-                fprintf(f, "%d,\"%s\",%.6f,%s,%g,%.4f,%d,%s,%d,%d,%.3f,%.3f,%.2f,%.2f,%.4f,%.8f,%.8f,%.4f,%.8f,%.8f,%.4f\n", i + 1,
+                fprintf(f, "%d,\"%s\",%.6f,%s,%g,%.4f,%d,%s,%d,%d,%.3f,%.3f,%.2f,%.2f,%.4f,%.4f,%.8f,%.8f,%.4f,%.8f,%.8f,%.4f\n", i + 1,
                         r->name, r->jd, r->filter, r->exptime, r->airmass, r->excluded,
                         r->state == PM_FR_OK ? "ok" : r->state == PM_FR_FAILED ? "falla" : "pendiente", r->nstars, r->nmatch,
-                        r->rms, r->fwhm, r->bg, r->bg_sigma, r->transp, r->xf.a, r->xf.b, r->xf.c, r->xf.d, r->xf.e, r->xf.f);
+                        r->rms, r->fwhm, r->bg, r->bg_sigma, r->transp, r->state == PM_FR_OK ? field_rot(r) : NAN, r->xf.a, r->xf.b, r->xf.c, r->xf.d, r->xf.e, r->xf.f);
             }
             fclose(f);
             pm_status(1, _("Tabla de la serie exportada: %s"), path);
@@ -674,7 +685,7 @@ static void build(void)
 
     Q.store = gtk_list_store_new(F_COLS, G_TYPE_INT, G_TYPE_BOOLEAN, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_STRING,
                                  G_TYPE_STRING, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_STRING,
-                                 G_TYPE_STRING, G_TYPE_INT, G_TYPE_STRING);
+                                 G_TYPE_STRING, G_TYPE_STRING, G_TYPE_INT, G_TYPE_STRING);
     Q.tv = gtk_tree_view_new_with_model(GTK_TREE_MODEL(Q.store));
     gtk_tree_view_set_rules_hint(GTK_TREE_VIEW(Q.tv), TRUE);
     {
@@ -684,8 +695,8 @@ static void build(void)
         g_signal_connect(t, "toggled", G_CALLBACK(on_excl_toggled), NULL);
         gtk_tree_view_append_column(GTK_TREE_VIEW(Q.tv), gtk_tree_view_column_new_with_attributes(_("Excl."), t, "active", F_EXCL, NULL));
     }
-    const char *h[] = { _("Archivo"), _("Hora UT"), _("Filtro"), "Exp. (s)", "X", _("Estrellas"), _("rms (px)"), "FWHM", _("Fondo"), _("Transp."), _("Estado") };
-    for (int c = 0; c < 11; c++) {
+    const char *h[] = { _("Archivo"), _("Hora UT"), _("Filtro"), "Exp. (s)", "X", _("Estrellas"), _("rms (px)"), _("Giro"), "FWHM", _("Fondo"), _("Transp."), _("Estado") };
+    for (int c = 0; c < 12; c++) {
         GtkCellRenderer *r = gtk_cell_renderer_text_new();
         if (c == 0) g_object_set(r, "ellipsize", PANGO_ELLIPSIZE_MIDDLE, NULL);
         GtkTreeViewColumn *col = gtk_tree_view_column_new_with_attributes(h[c], r, "text", F_NAME + c, "foreground", F_FG, NULL);
@@ -741,8 +752,8 @@ static void build(void)
     gtk_box_pack_start(GTK_BOX(qv), Q.plot->area, TRUE, TRUE, 0);
     GtkWidget *qh = gtk_hbox_new(FALSE, 4);
     Q.what = gtk_combo_box_new_text();
-    const char *opts[] = { _("FWHM (seeing)"), _("Transparencia (nubes)"), _("Fondo del cielo"), _("Masa de aire"), _("Residuo del alineado") };
-    for (int i = 0; i < 5; i++) gtk_combo_box_append_text(GTK_COMBO_BOX(Q.what), opts[i]);
+    const char *opts[] = { _("FWHM (seeing)"), _("Transparencia (nubes)"), _("Fondo del cielo"), _("Masa de aire"), _("Residuo del alineado"), _("Giro del campo") };
+    for (int i = 0; i < 6; i++) gtk_combo_box_append_text(GTK_COMBO_BOX(Q.what), opts[i]);
     gtk_combo_box_set_active(GTK_COMBO_BOX(Q.what), 0);
     g_signal_connect_swapped(Q.what, "changed", G_CALLBACK(quality_plot), NULL);
     gtk_box_pack_start(GTK_BOX(qh), Q.what, FALSE, FALSE, 0);

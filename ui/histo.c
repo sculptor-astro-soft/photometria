@@ -15,7 +15,7 @@
 #define NB_MAX 1024
 
 static struct {
-    GtkWidget *area, *preset, *transfer, *black, *white, *gamma;
+    GtkWidget *area, *preset, *transfer, *black, *white, *gamma, *cmap, *invert;
     GtkWidget *logy, *all, *rel;
     double lo, hi;              /* rango que se ve en el gráfico */
     unsigned bins[3][NB_MAX];
@@ -146,6 +146,17 @@ static gboolean on_expose(GtkWidget *wd, GdkEventExpose *ev, gpointer d)
         if (x == 0) cairo_move_to(cr, x, y); else cairo_line_to(cr, x, y);
     }
     cairo_stroke(cr);
+
+    /* Barra de color: cómo se ve cada valor (útil con falso color). */
+    if (!A.night)
+        for (int x = 0; x < W; x++) {
+            unsigned char v = pm_lut_apply(&w->lut, (float)x_to_val(x));
+            if (w->lut.cmap && w->doc->img->nchan == 1)
+                cairo_set_source_rgb(cr, w->lut.rgb[v][0] / 255.0, w->lut.rgb[v][1] / 255.0, w->lut.rgb[v][2] / 255.0);
+            else cairo_set_source_rgb(cr, v / 255.0, v / 255.0, v / 255.0);
+            cairo_rectangle(cr, x, Hh - 4, 1, 4);
+            cairo_fill(cr);
+        }
 
     /* Manijas. */
     double xs[2] = { xb, xw };
@@ -287,6 +298,26 @@ static void on_transfer(GtkComboBox *c, gpointer d)
     win_changed(w);
 }
 
+static void on_cmap(GtkWidget *c, gpointer d)
+{
+    PmWin *w = A.active;
+    if (H.updating || !w) return;
+    int k = gtk_combo_box_get_active(GTK_COMBO_BOX(H.cmap));
+    if (k < 0) return;
+    w->disp.cmap = k;
+    w->disp.invert = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(H.invert));
+    pm_log("display", "file=%s colormap=%s invert=%d", w->doc->img->path ? w->doc->img->path : "-",
+           pm_cmap_name((PmColormap)k), w->disp.invert);
+    win_changed(w);
+}
+
+/* Desde el menú Ver → Falso color. */
+void pm_histo_set_cmap(int k)
+{
+    if (!A.active || k < 0 || k >= PM_CMAP_COUNT) return;
+    gtk_combo_box_set_active(GTK_COMBO_BOX(H.cmap), k);
+}
+
 void pm_histo_apply_preset(int p)
 {
     PmWin *w = A.active;
@@ -336,6 +367,7 @@ void pm_histo_spread(PmWin *src)
         w->disp.gamma = src->disp.gamma;
         w->disp.transfer = src->disp.transfer;
         w->disp.invert = src->disp.invert;
+        w->disp.cmap = src->disp.cmap;
         pm_win_lut(w);
         pm_view_redraw(w);
     }
@@ -351,6 +383,8 @@ void pm_histo_refresh_values(void)
     gtk_widget_set_sensitive(H.gamma, on);
     gtk_widget_set_sensitive(H.transfer, on);
     gtk_widget_set_sensitive(H.preset, on);
+    gtk_widget_set_sensitive(H.cmap, on && w->doc->img->nchan == 1);
+    gtk_widget_set_sensitive(H.invert, on);
     if (w) {
         double span = fabs(H.hi - H.lo) + fabs(w->disp.white) + 1;
         int digits = span > 1000 ? 1 : span > 10 ? 2 : span > 0.1 ? 4 : 6;
@@ -367,6 +401,8 @@ void pm_histo_refresh_values(void)
         gtk_spin_button_set_value(GTK_SPIN_BUTTON(H.white), w->disp.white);
         gtk_spin_button_set_value(GTK_SPIN_BUTTON(H.gamma), w->disp.gamma);
         gtk_combo_box_set_active(GTK_COMBO_BOX(H.transfer), w->disp.transfer);
+        gtk_combo_box_set_active(GTK_COMBO_BOX(H.cmap), w->disp.cmap);
+        gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(H.invert), w->disp.invert);
     }
     gtk_combo_box_set_active(GTK_COMBO_BOX(H.preset), -1);
     H.updating = 0;
@@ -425,7 +461,7 @@ GtkWidget *pm_histo_new(void)
     gtk_container_add(GTK_CONTAINER(fr), H.area);
     gtk_box_pack_start(GTK_BOX(vb), fr, TRUE, TRUE, 0);
 
-    GtkWidget *t = gtk_table_new(3, 4, FALSE);
+    GtkWidget *t = gtk_table_new(4, 4, FALSE);
     gtk_table_set_col_spacings(GTK_TABLE(t), 4);
     gtk_table_set_row_spacings(GTK_TABLE(t), 2);
 
@@ -463,6 +499,17 @@ GtkWidget *pm_histo_new(void)
     gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(H.logy), TRUE);
     g_signal_connect(H.logy, "toggled", G_CALLBACK(on_logy), NULL);
     gtk_table_attach(GTK_TABLE(t), H.logy, 2, 4, 2, 3, GTK_FILL, 0, 0, 0);
+    H.cmap = gtk_combo_box_new_text();
+    for (int k = 0; k < PM_CMAP_COUNT; k++) gtk_combo_box_append_text(GTK_COMBO_BOX(H.cmap), _(pm_cmap_name((PmColormap)k)));
+    gtk_widget_set_tooltip_text(H.cmap, _("Falso color: cada nivel de brillo con un color (solo imágenes de un canal; no toca los datos)"));
+    g_signal_connect(H.cmap, "changed", G_CALLBACK(on_cmap), NULL);
+    H.invert = gtk_check_button_new_with_label(_("Invertir"));
+    gtk_widget_set_tooltip_text(H.invert, _("Negativo: estrellas oscuras sobre fondo claro"));
+    g_signal_connect(H.invert, "toggled", G_CALLBACK(on_cmap), NULL);
+    l = gtk_label_new(_("Color")); gtk_misc_set_alignment(GTK_MISC(l), 0, 0.5);
+    gtk_table_attach(GTK_TABLE(t), l, 0, 1, 3, 4, GTK_FILL, 0, 0, 0);
+    gtk_table_attach(GTK_TABLE(t), H.cmap, 1, 2, 3, 4, GTK_FILL | GTK_EXPAND, 0, 0, 0);
+    gtk_table_attach(GTK_TABLE(t), H.invert, 2, 4, 3, 4, GTK_FILL, 0, 0, 0);
     gtk_box_pack_start(GTK_BOX(vb), t, FALSE, FALSE, 0);
 
     GtkWidget *hb = gtk_hbox_new(FALSE, 6);
@@ -498,6 +545,7 @@ GtkWidget *pm_histo_new(void)
         gtk_widget_set_size_request(H.gamma, 60, -1);
         gtk_widget_set_size_request(H.preset, 60, -1);
         gtk_widget_set_size_request(H.transfer, 60, -1);
+        gtk_widget_set_size_request(H.cmap, 60, -1);
     }
 
     pm_histo_refresh_values();

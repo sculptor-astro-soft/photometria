@@ -57,22 +57,43 @@ int pm_detect_stars(const PmImage *img, int c, double nsigma, PmStar *out, int m
                     if (!isnan(u)) f += u - bg;
                 }
             if (n == cap) {
-                /* Muchos candidatos: quedarse con los más brillantes. */
-                qsort(cand, (size_t)n, sizeof *cand, cmp_star);
-                n = cap / 2;
+                /* Muchos candidatos (cúmulos globulares): se agranda la lista.
+                 * Recortarla a las más brillantes sobre la marcha favorecía
+                 * las filas leídas al final. */
+                PmStar *nc = cap < 4000000 ? realloc(cand, sizeof(PmStar) * (size_t)cap * 2) : NULL;
+                if (nc) { cand = nc; cap *= 2; }
+                else { qsort(cand, (size_t)n, sizeof *cand, cmp_star); n = cap / 2; }
             }
             cand[n].x = cx; cand[n].y = cy; cand[n].flux = f; cand[n].peak = v;
             n++;
         }
     }
     qsort(cand, (size_t)n, sizeof *cand, cmp_star);
-    /* Sin duplicados a menos de 3 px. */
+    /* Estrellas saturadas: la meseta y las columnas que se derraman dan
+     * muchos máximos falsos y centros mal definidos, y como son las más
+     * brillantes coparían el emparejado. Si hay una meseta (10 o más píxeles
+     * al 97 % del máximo), lo que pasa del 90 % del máximo va al final de la
+     * lista, una sola vez por estrella (20 px), y solo si faltan estrellas. */
+    double sat = INFINITY;
+    {
+        size_t nt = 0, N = (size_t)w * h;
+        for (size_t q = 0; q < N; q++) if (p[q] >= 0.97 * st.max) nt++;
+        if (nt >= 10 && st.max > bg + 50 * sig) sat = 0.9 * st.max;
+    }
+    int nun = 0;
+    for (int i = 0; i < n; i++) if (cand[i].peak < sat) nun++;
     int m = 0;
-    for (int i = 0; i < n && m < maxn; i++) {
-        int dup = 0;
-        for (int k = 0; k < m; k++)
-            if (fabs(out[k].x - cand[i].x) < 3 && fabs(out[k].y - cand[i].y) < 3) { dup = 1; break; }
-        if (!dup) out[m++] = cand[i];
+    for (int pass = 0; pass < 2 && m < maxn; pass++) {
+        if (pass == 1 && nun >= 8) break;
+        for (int i = 0; i < n && m < maxn; i++) {
+            int satd = cand[i].peak >= sat;
+            if (satd != pass) continue;
+            int dup = 0;
+            double r = satd ? 20 : 3;
+            for (int k = 0; k < m; k++)
+                if (fabs(out[k].x - cand[i].x) < r && fabs(out[k].y - cand[i].y) < r) { dup = 1; break; }
+            if (!dup) out[m++] = cand[i];
+        }
     }
     free(cand);
     return m;
@@ -199,6 +220,7 @@ int pm_match_stars(const PmStar *ref, int nr, const PmStar *img, int ni,
 {
     *nmatch = 0;
     *rms = NAN;
+    int nr0 = nr, ni0 = ni;
     if (nr > 30) nr = 30;
     if (ni > 30) ni = 30;
     if (nr < 3 || ni < 3) return -1;
@@ -266,9 +288,51 @@ int pm_match_stars(const PmStar *ref, int nr, const PmStar *img, int ni,
     }
     double sc = pm_xform_scale(&x);
     if (m < 3 || sc < 0.9 || sc > 1.1) return -1;    /* misma cámara: escala ≈ 1 */
+    /* Verificación y ajuste fino con todas las detecciones: con la
+     * transformación de los triángulos, cada estrella de la imagen busca la
+     * de referencia más cercana (a menos de 2 px, después 3 rms). Una
+     * solución falsa (nebulosas, campos con pocas estrellas buenas) empareja
+     * casi nada al azar; la buena, muchas, y el ajuste mejora. */
+    int *qr = malloc(sizeof(int) * (size_t)ni0), *qi = malloc(sizeof(int) * (size_t)ni0), *qu = malloc(sizeof(int) * (size_t)ni0);
+    char *taken = calloc((size_t)nr0, 1);
+    if (!qr || !qi || !qu || !taken) { free(qr); free(qi); free(qu); free(taken); return -1; }
+    double tol = 2.0, frms = sqrt(s2 / m);
+    int nq = 0;
+    for (int it = 0; it < 3; it++) {
+        memset(taken, 0, (size_t)nr0);
+        nq = 0;
+        for (int i = 0; i < ni0; i++) {
+            double X, Y, bd = tol;
+            int bj = -1;
+            pm_xform_apply(&x, img[i].x, img[i].y, &X, &Y);
+            for (int j = 0; j < nr0; j++) {
+                if (taken[j]) continue;
+                double d = hypot(X - ref[j].x, Y - ref[j].y);
+                if (d < bd) { bd = d; bj = j; }
+            }
+            if (bj >= 0) { taken[bj] = 1; qr[nq] = bj; qi[nq] = i; qu[nq] = 1; nq++; }
+        }
+        if (nq < 3) break;
+        PmXform y2;
+        if (fit_similarity(ref, img, qr, qi, qu, nq, &y2)) break;
+        x = y2;
+        double ss = 0;
+        for (int k = 0; k < nq; k++) {
+            double X, Y;
+            pm_xform_apply(&x, img[qi[k]].x, img[qi[k]].y, &X, &Y);
+            ss += (X - ref[qr[k]].x) * (X - ref[qr[k]].x) + (Y - ref[qr[k]].y) * (Y - ref[qr[k]].y);
+        }
+        frms = sqrt(ss / nq);
+        tol = fmin(2.0, fmax(0.7, 3 * frms));
+    }
+    free(qr); free(qi); free(qu); free(taken);
+    int need = (int)fmin(15, 0.1 * fmin(nr0, ni0));
+    if (need < 3) need = 3;
+    sc = pm_xform_scale(&x);
+    if (nq < need || !(frms < 1.5) || sc < 0.9 || sc > 1.1) return -1;
     *t = x;
-    *nmatch = m;
-    *rms = sqrt(s2 / m);
+    *nmatch = nq;
+    *rms = frms;
     return 0;
 }
 

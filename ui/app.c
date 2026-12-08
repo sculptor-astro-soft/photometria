@@ -292,7 +292,7 @@ static void ctx_master(GtkMenuItem *mi, gpointer data)
     if (ctx_docs) pm_calib_make_master(GPOINTER_TO_INT(data), ctx_docs);
 }
 
-static void ctx_calibrate(GtkMenuItem *mi, gpointer data) { pm_calib_window_page(3); }
+static void ctx_calibrate(GtkMenuItem *mi, gpointer data) { pm_calib_window_page(4); }
 static void ctx_align(GtkMenuItem *mi, gpointer data) { ctx_prune(); pm_process_preselect(ctx_docs); pm_align_dialog(); }
 static void ctx_combine(GtkMenuItem *mi, gpointer data) { ctx_prune(); pm_process_preselect(ctx_docs); pm_combine_dialog(); }
 
@@ -777,12 +777,17 @@ static const char *const keys_help[][2] = {
     { "P", N_("Perfil radial de la estrella bajo el cursor (Moffat y gauss)") },
     { "O", N_("Isofotas alrededor del cursor (forma, elipticidad y ángulo por nivel)") },
     { N_("Mayús+O"), N_("Isofotas sobre toda la imagen (o quitarlas)") },
+    { N_("Ctrl+Mayús+O"), N_("Mapa de isofotas (curvas de nivel con ejes; PNG, SVG o PDF)") },
     { N_("Botón derecho"), N_("Menú: perfil radial, medir, gráfico 3D, corte") },
     { N_("Arrastrar con el botón derecho"), N_("Trazar un corte de intensidad (los extremos se mueven con el izquierdo)") },
     { N_("Mayús + arrastrar botón derecho"), N_("Gráfico 3D del rectángulo") },
     { N_("Rueda sobre la lupa"), N_("Más o menos píxeles en la lupa") },
     { N_("Ctrl+L / Ctrl+K"), N_("Alinear / combinar imágenes") },
-    { "Ctrl+B", N_("Calibración: bias, dark, flat y overscan") },
+    { "Ctrl+B", N_("Calibración: Bias, Dark, Flat, Fringing y overscan") },
+    { N_("Ctrl+Mayús+C"), N_("Rayos cósmicos: detectar, revisar y quitar") },
+    { "Ctrl+I", N_("Operaciones entre imágenes (A, B, C…)") },
+    { N_("Ctrl+Mayús+A"), N_("Transformación de escala, curvas y color de los datos") },
+    { N_("Ctrl+Mayús+R"), N_("Combinar RGB / LRGB") },
     { "Ctrl+G", N_("Medir el seeing con todas las estrellas útiles") },
     { "Ctrl+U", N_("Curva de crecimiento y corrección de apertura") },
     { "Ctrl+M", N_("Análisis de magnitud límite") },
@@ -1324,12 +1329,30 @@ static void act_align(GtkAction *a, gpointer d) { pm_align_dialog(); }
 static void act_combine(GtkAction *a, gpointer d) { pm_combine_dialog(); }
 static void act_camera(GtkAction *a, gpointer d) { pm_config_dialog(); }
 static void act_calib(GtkAction *a, gpointer d) { pm_calib_window(); }
+static void act_cosmic(GtkAction *a, gpointer d) { pm_cosmic_window(); }
 static void act_seeing(GtkAction *a, gpointer d) { pm_seeing_dialog(); }
 static void act_growth(GtkAction *a, gpointer d) { pm_growth_window(); }
 static void act_limmag(GtkAction *a, gpointer d) { pm_limmag_window(); }
 static void act_stdcal(GtkAction *a, gpointer d) { pm_stdcal_window(); }
 static void act_solve(GtkAction *a, gpointer d) { pm_solve_dialog(); }
 static void act_isov(GtkAction *a, gpointer d) { pm_isophote_overlay_dialog(); }
+static void act_isomap(GtkAction *a, gpointer d) { pm_contourmap_window(); }
+static void act_pixmath(GtkAction *a, gpointer d) { pm_pixmath_window(); }
+static void act_adj_scale(GtkAction *a, gpointer d) { pm_adjust_window(0); }
+static void act_adj_curves(GtkAction *a, gpointer d) { pm_adjust_window(1); }
+static void act_adj_color(GtkAction *a, gpointer d) { pm_adjust_window(2); }
+static void act_rgb(GtkAction *a, gpointer d) { pm_rgb_window(0); }
+static void act_rgbalign(GtkAction *a, gpointer d) { pm_rgb_window(1); }
+static void act_split(GtkAction *a, gpointer d) { pm_rgb_split_active(); }
+static void act_cam(GtkAction *a, gpointer d) { pm_equipo_window(0); }
+static void act_cumulo(GtkAction *a, gpointer d) { pm_cumulo_window(); }
+static void act_fase(GtkAction *a, gpointer d) { pm_fase_window(NULL); }
+static void act_minimos(GtkAction *a, gpointer d) { pm_minimos_window(); }
+static void act_cometa(GtkAction *a, gpointer d) { pm_cometa_window(0); }
+static void act_galaxia(GtkAction *a, gpointer d) { pm_galaxia_window(); }
+static void act_dobles(GtkAction *a, gpointer d) { pm_dobles_window(); }
+static void act_fieldmap(GtkAction *a, gpointer d) { pm_equipo_window(1); }
+static void act_vignette(GtkAction *a, gpointer d) { pm_equipo_window(2); }
 static void act_bands(GtkAction *a, gpointer d) { pm_bands_dialog(); }
 static void act_ls(GtkAction *a, gpointer d) { pm_comet_dialog(0); }
 static void act_rho(GtkAction *a, gpointer d) { pm_comet_dialog(1); }
@@ -1387,9 +1410,18 @@ static const GtkActionEntry entries[] = {
     { "WindowMenu", NULL, N_("Ve_ntana"), NULL, NULL, NULL },
     { "ProcessMenu", NULL, N_("_Procesar"), NULL, NULL, NULL },
     { "CalibMenu", NULL, N_("_Calibración"), NULL, NULL, NULL },
-    { "Calib", "pm-calib", N_("_Calibrar imágenes…"), "<control>B", N_("Bias, dark, flat y overscan: masters y calibración de las Light (Ctrl+B)"), G_CALLBACK(act_calib) },
+    { "Calib", "pm-calib", N_("_Calibrar imágenes…"), "<control>B", N_("Bias, Dark, Flat, Fringing y overscan: masters y calibración de las Light (Ctrl+B)"), G_CALLBACK(act_calib) },
+    { "Cosmic", NULL, N_("_Rayos cósmicos…"), "<control><shift>C", N_("Detectar los rayos cósmicos de la imagen activa, revisarlos uno por uno y quitarlos (Ctrl+Mayús+C)"), G_CALLBACK(act_cosmic) },
     { "PhotTable", NULL, N_("_Tabla de mediciones"), NULL, N_("Las mediciones fijadas con clic; calibrar ZP y exportar CSV (F)"), G_CALLBACK(act_phot_table) },
     { "FilterMenu", NULL, N_("_Filtros"), NULL, NULL, NULL },
+    { "ImageMenu", NULL, N_("_Imagen"), NULL, NULL, NULL },
+    { "PixMath", NULL, N_("_Operaciones entre imágenes…"), "<control>I", N_("Sumar, restar, multiplicar, dividir, normalizar… con una cuenta escrita entre las imágenes abiertas (Ctrl+I)"), G_CALLBACK(act_pixmath) },
+    { "AdjScale", NULL, N_("Transformación de _escala…"), "<control><shift>A", N_("Cambiar los datos con una escala lineal, logarítmica, potencia, exponencial, asinh, tonos medios o ecualización (Ctrl+Mayús+A)"), G_CALLBACK(act_adj_scale) },
+    { "AdjCurves", NULL, N_("_Curvas…"), NULL, N_("Curvas suaves o a trazos, por canal, sobre el histograma"), G_CALLBACK(act_adj_curves) },
+    { "AdjColor", NULL, N_("_Brillo, contraste y saturación…"), NULL, N_("Brillo, contraste, balance de color, saturación y niveles de salida"), G_CALLBACK(act_adj_color) },
+    { "RgbCombine", NULL, N_("Combinar _RGB / LRGB…"), "<control><shift>R", N_("Imágenes de filtros R, G, B (y L) en una imagen color, con alineado estimado y balance con las estrellas (Ctrl+Mayús+R)"), G_CALLBACK(act_rgb) },
+    { "RgbAlign", NULL, N_("_Alinear los canales RGB…"), NULL, N_("Corregir la dispersión atmosférica de una imagen color: R y B corridos para coincidir con G"), G_CALLBACK(act_rgbalign) },
+    { "RgbSplit", NULL, N_("_Separar canales"), NULL, N_("Una imagen color en tres imágenes R, G y B"), G_CALLBACK(act_split) },
     { "Align", "pm-align", N_("_Alinear imágenes…"), "<control>L", N_("Alinear por estrellas, por un punto marcado, siguiendo un objeto o por centro de brillo (Ctrl+L)"), G_CALLBACK(act_align) },
     { "Seeing", "pm-seeing", N_("Medir _seeing…"), "<control>G", N_("FWHM del perfil promedio de todas las estrellas útiles, en segundos de arco (Ctrl+G)"), G_CALLBACK(act_seeing) },
     { "Growth", NULL, N_("Curva de _crecimiento…"), "<control>U", N_("Flujo encerrado según el radio de apertura: pérdida, corrección de apertura y radio de SNR máxima (Ctrl+U)"), G_CALLBACK(act_growth) },
@@ -1410,6 +1442,16 @@ static const GtkActionEntry entries[] = {
     { "Radial", NULL, N_("_Perfil radial en la mirilla"), NULL, N_("Perfil radial con ajuste de Moffat y gauss (P)"), G_CALLBACK(act_radial) },
     { "CalZP", NULL, N_("_Calibrar el punto cero…"), NULL, N_("Magnitudes calibradas a partir de estrellas de catálogo"), G_CALLBACK(act_calzp) },
     { "HdrFix", NULL, N_("Sanear las _cabeceras FITS…"), NULL, N_("Completar y corregir las palabras clave de las imágenes abiertas y de la serie: fecha, hora, masa de aire, sitio, cámara…"), G_CALLBACK(act_hdrfix) },
+    { "Cluster", NULL, N_("Cúmulo: diagrama _color-magnitud…"), NULL, N_("Fotometría de todas las estrellas en varios filtros, calibración con APASS o una tabla, isocrona, perfil de King y función de luminosidad"), G_CALLBACK(act_cumulo) },
+    { "PhaseCurve", NULL, N_("Curva de _fase de asteroides…"), NULL, N_("Una magnitud por noche, magnitud reducida y ajuste H, G, H, G12* o H, G1, G2 con intervalos del 95 %"), G_CALLBACK(act_fase) },
+    { "Minima", NULL, N_("Variables: _mínimos y O−C…"), NULL, N_("Tiempos de mínimo por Kwee y van Woerden, diagrama O−C con efeméride lineal o cuadrática, temperatura y distancia"), G_CALLBACK(act_minimos) },
+    { "CometPhys", NULL, N_("C_ometa: coma, cola y estallidos…"), NULL, N_("Pendiente del perfil de la coma, producción de polvo, ángulo de la cola y de los chorros frente al antisolar, período por chorros y estallidos"), G_CALLBACK(act_cometa) },
+    { "Galaxy", NULL, N_("_Galaxia: isofotas y perfil…"), NULL, N_("Isofotas elípticas, perfil en mag/″², Sérsic o bulbo + disco, radio efectivo, Petrosian, concentración, y el modelo y el residuo"), G_CALLBACK(act_galaxia) },
+    { "Doubles", NULL, N_("Estrellas _dobles: speckle…"), NULL, N_("Separación, ángulo de posición y Δm de estrellas dobles por interferometría speckle o medición directa, con calibración por deriva"), G_CALLBACK(act_dobles) },
+    { "EquipMenu", NULL, N_("_Equipo"), NULL, NULL, NULL },
+    { "CamChar", NULL, N_("Caracterizar la _cámara…"), NULL, N_("Ganancia, ruido de lectura, linealidad, saturación y corriente oscura con flats, bias y darks"), G_CALLBACK(act_cam) },
+    { "FieldMap", NULL, N_("Mapa de _FWHM en el campo…"), NULL, N_("Cómo cambian el FWHM y la elipticidad en el campo: inclinación del sensor, colimación, curvatura"), G_CALLBACK(act_fieldmap) },
+    { "Vignette", NULL, N_("Mapa de _viñeteo…"), NULL, N_("Cuánta luz llega a cada parte del campo, a partir de un flat"), G_CALLBACK(act_vignette) },
     { "Camera", NULL, N_("_Telescopio, cámara y escala…"), NULL, N_("Focal, píxel o escala directa en ″/px; ganancia, ruido de lectura, saturación"), G_CALLBACK(act_camera) },
     { "HelpMenu", NULL, N_("Ay_uda"), NULL, NULL, NULL },
     { "Open", GTK_STOCK_OPEN, N_("_Abrir…"), "<control>O", N_("Abrir imágenes FITS o BMP (Ctrl+O)"), G_CALLBACK(act_open) },
@@ -1436,6 +1478,7 @@ static const GtkActionEntry entries[] = {
     { "Keys", NULL, N_("_Teclas"), "F1", N_("Lista de teclas (F1)"), G_CALLBACK(act_keys) },
     { "Refs", NULL, N_("_Referencias y métodos"), "<shift>F1", N_("Libros, artículos y nombres de los métodos de cada operación"), G_CALLBACK(act_refs) },
     { "IsoView", NULL, N_("_Isofotas sobre la imagen…"), NULL, N_("Curvas de nivel en toda la imagen activa (Mayús+O)"), G_CALLBACK(act_isov) },
+    { "IsoMap", NULL, N_("_Mapa de isofotas…"), "<control><shift>O", N_("La imagen como curvas de nivel con ejes y leyenda; se guarda en PNG, SVG o PDF (Ctrl+Mayús+O)"), G_CALLBACK(act_isomap) },
     { "FBands", NULL, N_("Isofotas en _bandas…"), NULL, N_("Imagen en escalones de brillo (niveles logarítmicos o lineales)"), G_CALLBACK(act_bands) },
     { "FLS", NULL, N_("_Larson-Sekanina (gradiente rotacional)…"), NULL, N_("Chorros y estructura de cometas alrededor del núcleo"), G_CALLBACK(act_ls) },
     { "FRho", NULL, N_("Normalización 1/_ρ…"), NULL, N_("Multiplica por la distancia al núcleo (comas)"), G_CALLBACK(act_rho) },
@@ -1473,18 +1516,24 @@ static const char *ui_xml =
 "  </menu>"
 "  <menu action='ViewMenu'>"
 "   <menuitem action='ZoomIn'/><menuitem action='ZoomOut'/><menuitem action='Fit'/><menuitem action='One'/>"
-"   <separator/><menuitem action='AutoStretch'/><menuitem action='IsoView'/>"
+"   <separator/><menuitem action='AutoStretch'/><menuitem action='IsoView'/><menuitem action='IsoMap'/>"
 "   <separator/><menuitem action='Night'/><menuitem action='Classic'/><menuitem action='Language'/><menuitem action='Panels'/><menuitem action='Fullscreen'/><menuitem action='ImageOnly'/>"
 "  </menu>"
 "  <menu action='AnalyzeMenu'>"
 "   <menuitem action='Measure'/><menuitem action='PhotTable'/><menuitem action='Radial'/><menuitem action='Stats'/>"
 "   <separator/><menuitem action='Solve'/><separator/><menuitem action='CalZP'/><menuitem action='Camera'/><menuitem action='HdrFix'/>"
+"   <separator/><menuitem action='Cluster'/><menuitem action='PhaseCurve'/><menuitem action='Minima'/><menuitem action='CometPhys'/><menuitem action='Galaxy'/><menuitem action='Doubles'/><menu action='EquipMenu'><menuitem action='CamChar'/><menuitem action='FieldMap'/><menuitem action='Vignette'/></menu>"
 "  </menu>"
 "  <menu action='CalibMenu'>"
-"   <menuitem action='Calib'/><separator/><menuitem action='StdCal'/>"
+"   <menuitem action='Calib'/><menuitem action='Cosmic'/><separator/><menuitem action='StdCal'/>"
 "  </menu>"
 "  <menu action='ProcessMenu'>"
 "   <menuitem action='Align'/><menuitem action='Combine'/><separator/><menuitem action='Series'/><menuitem action='DiffPhot'/><separator/><menuitem action='Seeing'/><menuitem action='Growth'/><menuitem action='LimMag'/>"
+"  </menu>"
+"  <menu action='ImageMenu'>"
+"   <menuitem action='PixMath'/>"
+"   <separator/><menuitem action='AdjScale'/><menuitem action='AdjCurves'/><menuitem action='AdjColor'/>"
+"   <separator/><menuitem action='RgbCombine'/><menuitem action='RgbAlign'/><menuitem action='RgbSplit'/>"
 "  </menu>"
 "  <menu action='FilterMenu'>"
 "   <menuitem action='FGauss'/><menuitem action='FBox'/><menuitem action='FMedian'/>"
