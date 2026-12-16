@@ -23,7 +23,7 @@ Soft, que reúne los programas de escritorio. Está escrita en C con GTK2 y Cair
   - Las ventanas se ponen en cascada (C), en mosaico (T), maximizadas (X) o enrolladas (doble clic en el título).
   - **Enlazar vistas** (L) mueve y acerca todas juntas.
   - Espacio o Tab pasa a la ventana siguiente, como un blink a mano.
-  - **Blink automático** (B, o el botón de la barra) a 1×, 2×, 5× o 10×, como en Astrographia: las imágenes a la
+  - **Blink automático** (B, o el botón de la barra) a 1×, 2×, 5× o 10×, como en Astrometria: las imágenes a la
     vista se apilan en el lugar y con el encuadre de la activa y se recorren en el orden en que se abrieron; las
     minimizadas no entran. Esc o B lo paran y cada ventana vuelve a su lugar. El intervalo a 1× (500 ms) está en
     Ventana → Intervalo del blink.
@@ -226,7 +226,7 @@ un **patrón de franjas** escalado en cada imagen (Gullixson 1992; Snodgrass y C
 
 **Analizar → Sanear las cabeceras FITS…** revisa las cabeceras de las imágenes abiertas (las que vienen de un
 archivo) y de los cuadros de la serie, y propone qué agregar, qué corregir y qué revisar a mano. Es el mismo núcleo
-que Astrographia (`core/sac/hdrfix.c`, del núcleo común):
+que Astrometria (`core/sac/hdrfix.c`, del núcleo común):
 
 - **Fecha y hora**: DATE-OBS en la forma de la norma (desde `DD/MM/AA`, la fecha sola más TIME-OBS o UT, DATE-BEG,
   DATE-AVG, MJD-OBS o JD), y UT, JD, MJD-OBS, DATE-AVG y TIMESYS a partir de ella; EXPTIME desde EXPOSURE o ITIME.
@@ -372,9 +372,9 @@ Prueba con BQ Ind (100 cuadros de 15 s, 2014-08-18): alinea y mide los 100 en un
 - **Filtros → Deconvolución de Richardson-Lucy** con FFT: PSF gaussiana, de Moffat o tomada de la estrella fijada
   con clic. Sirve para ver detalle (planetas, Luna, dobles, núcleos); no para medir.
 
-### WCS con la placa de Astrographia, y región con estadística (desde la 0.8)
+### WCS con la placa de Astrometria, y región con estadística (desde la 0.8)
 
-**Analizar → Resolver placa (WCS)** (Ctrl+P) agrega el WCS a la cabecera con la reducción de placa de Astrographia
+**Analizar → Resolver placa (WCS)** (Ctrl+P) agrega el WCS a la cabecera con la reducción de placa de Astrometria
 (la del núcleo común, `core/sac/`):
 
 - Centro de la cabecera (WCS anterior, OBJCTRA/OBJCTDEC o RA/DEC) o escrito a mano, y escala aproximada de la
@@ -743,7 +743,7 @@ F1 muestra la lista completa. Las teclas de una letra no actúan mientras se esc
 La reducción de placa, los catálogos (Gaia DR3 por VizieR, paquetes de Uranographia, CSV), el emparejado por
 triángulos, el WCS y el saneamiento de cabeceras vienen de
 [**Sculptor Astro Core**](https://github.com/sculptor-astro-soft/sculptor-astro-core), el núcleo que Photometria
-comparte con Astrographia. Está en `core/sac/` como subárbol de git: viene con el código y no hace falta bajarlo aparte.
+comparte con Astrometria. Está en `core/sac/` como subárbol de git: viene con el código y no hace falta bajarlo aparte.
 
 - **Cabecera**: Photometria compila solo los archivos que usa, con su propio `PmHeader`, a través de
   `core/sac_host.h` y `-DSAC_HOST_HEADER`. No hay copias ni adaptadores por archivo.
@@ -759,8 +759,8 @@ git subtree pull --prefix=core/sac https://github.com/sculptor-astro-soft/sculpt
 - Módulos comunes de la familia (iguales en todas las apps): `splash` (la presentación), `i18n` (los idiomas),
   `app_icon` (el ícono) y `sculptor_icons` (la barra de herramientas).
 - El núcleo de astrometría y de saneamiento de cabeceras (`core/sac`) es
-  [Sculptor Astro Core](https://github.com/sculptor-astro-soft/sculptor-astro-core), compartido con Astrographia; la
-  ventana del saneamiento (`ui/hdrfixui.c`) viene de Astrographia. El saneamiento usa la precesión y el Sol de Meeus (*Astronomical
+  [Sculptor Astro Core](https://github.com/sculptor-astro-soft/sculptor-astro-core), compartido con Astrometria; la
+  ventana del saneamiento (`ui/hdrfixui.c`) viene de Astrometria. El saneamiento usa la precesión y el Sol de Meeus (*Astronomical
   Algorithms*), la masa de aire de Hardie (1962) y de Kasten y Young (1989), y las palabras clave de la norma FITS 4.0,
   de la convención SBFITSEXT (SBIG, MaxIm DL) y de NOAO/IRAF.
 - Rayos cósmicos: L.A.Cosmic de van Dokkum (2001, PASP 113, 1420), escrito desde el artículo; los valores por omisión

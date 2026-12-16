@@ -2540,7 +2540,7 @@ static void test_activity(void)
     rng = rng0;
 }
 
-/* Saneamiento de cabeceras (núcleo de Astrographia sobre PmHeader) y reescritura de la cabecera sola. */
+/* Saneamiento de cabeceras (núcleo de Astrometria sobre PmHeader) y reescritura de la cabecera sola. */
 static void test_hdrfix(void)
 {
     PmImage *img = pm_image_new(64, 48, 1);

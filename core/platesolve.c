@@ -1,4 +1,4 @@
-/* Photometria — solución de placa con el código de Astrographia.
+/* Photometria — solución de placa con el código de Astrometria.
  * Copyright (C) 2026 Sculptor Astro Soft. GPL v3 o posterior. */
 #include "platesolve.h"
 #include "airmass.h"
@@ -100,7 +100,7 @@ int pm_plate_solve(PmImage *img, const PmSolveParams *p, PmSolveResult *r, char 
         }
     }
     if (!(p->scale > 0)) { snprintf(msg, len, _("falta la escala aproximada (focal y píxel en Telescopio, cámara y escala)")); return -1; }
-    /* Detección con la de Photometria; Astrographia usa coordenadas desde 0
+    /* Detección con la de Photometria; Astrometria usa coordenadas desde 0
      * con el centro del primer píxel en 0, Photometria en 0.5. */
     int c = img->nchan == 3 ? 1 : 0, maxn = p->maxstars > 20 ? p->maxstars : 300;
     PmStar *ps = malloc(sizeof(PmStar) * (size_t)maxn);

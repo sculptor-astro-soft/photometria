@@ -37,7 +37,7 @@ I18N    = -DGETTEXT_PACKAGE='"photometria"' -DLOCALEDIR='"$(LOCALEDIR)"'
 
 APP  = photometria
 # core/sac: Sculptor Astro Core (github.com/sculptor-astro-soft/sculptor-astro-core), the core shared with
-# Astrographia, as a git subtree. Only what Photometria uses; its header is our PmHeader (core/sac_host.h).
+# Astrometria, as a git subtree. Only what Photometria uses; its header is our PmHeader (core/sac_host.h).
 SAC     = core/sac/catalog.o core/sac/plate.o core/sac/photband.o core/sac/wcs.o core/sac/match.o core/sac/hdrfix.o
 SACFLAGS = -Icore -DSAC_HOST_HEADER='"sac_host.h"'
 CORE = core/header.o core/image.o core/fits.o core/stats.o core/stretch.o \

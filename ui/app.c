@@ -1476,7 +1476,7 @@ static const GtkActionEntry entries[] = {
     { "FRho", NULL, N_("Normalización 1/_ρ…"), NULL, N_("Multiplica por la distancia al núcleo (comas)"), G_CALLBACK(act_rho) },
     { "FAz", NULL, N_("División por el perfil _azimutal…"), NULL, N_("Asimetrías de una coma respecto de su promedio por anillos"), G_CALLBACK(act_az) },
     { "FRL", NULL, N_("_Deconvolución Richardson-Lucy…"), NULL, N_("Recuperar resolución con una PSF conocida (no para medir)"), G_CALLBACK(act_rl) },
-    { "Solve", "pm-plate", N_("Resolver _placa (WCS)…"), "<control>P", N_("Astrometría de la imagen con Gaia DR3 (reducción de Astrographia): agrega el WCS a la cabecera (Ctrl+P)"), G_CALLBACK(act_solve) },
+    { "Solve", "pm-plate", N_("Resolver _placa (WCS)…"), "<control>P", N_("Astrometría de la imagen con Gaia DR3 (reducción de Astrometria): agrega el WCS a la cabecera (Ctrl+P)"), G_CALLBACK(act_solve) },
     { "StdCal", NULL, N_("Calibración fotométrica _estándar…"), NULL, N_("Coeficientes de extinción, transformación y puntos cero con estándares: un campo a varias alturas o varios campos"), G_CALLBACK(act_stdcal) },
     { "Language", NULL, N_("_Idioma…"), NULL, N_("El idioma de las aplicaciones de Sculptor Astro Soft"), G_CALLBACK(act_language) },
     { "About", GTK_STOCK_ABOUT, N_("_Acerca de Photometria"), NULL, NULL, G_CALLBACK(act_about) },
@@ -1610,10 +1610,10 @@ void pm_app_build(void)
     gtk_container_add(GTK_CONTAINER(A.window), vb);
     A.menubar = gtk_ui_manager_get_widget(A.ui, "/Menu");
     A.toolbar = gtk_ui_manager_get_widget(A.ui, "/Tools");
-    /* Solo íconos, con el nombre en el tooltip, como Astrographia; en visión
+    /* Solo íconos, con el nombre en el tooltip, como Astrometria; en visión
      * nocturna, solo texto (los íconos de color arruinan el rojo). */
     sculptor_toolbar_apply(A.toolbar, A.night);
-    {   /* La velocidad del blink, justo después de su botón (como en Astrographia). */
+    {   /* La velocidad del blink, justo después de su botón (como en Astrometria). */
         GtkToolItem *ti = pm_blink_speed_item();
         GtkWidget *bi = gtk_ui_manager_get_widget(A.ui, "/Tools/Blink");
         int at = bi ? gtk_toolbar_get_item_index(GTK_TOOLBAR(A.toolbar), GTK_TOOL_ITEM(bi)) + 1 : -1;

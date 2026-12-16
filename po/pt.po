@@ -3646,10 +3646,10 @@ msgstr "Resolver _placa (WCS)…"
 
 #: ui/app.c:1479
 msgid ""
-"Astrometría de la imagen con Gaia DR3 (reducción de Astrographia): agrega el "
+"Astrometría de la imagen con Gaia DR3 (reducción de Astrometria): agrega el "
 "WCS a la cabecera (Ctrl+P)"
 msgstr ""
-"Astrometria da imagem com Gaia DR3 (redução do Astrographia): adiciona o WCS "
+"Astrometria da imagem com Gaia DR3 (redução do Astrometria): adiciona o WCS "
 "ao cabeçalho (Ctrl+P)"
 
 #: ui/app.c:1480

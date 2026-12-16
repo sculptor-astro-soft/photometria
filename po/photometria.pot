@@ -3426,7 +3426,7 @@ msgstr ""
 
 #: ui/app.c:1479
 msgid ""
-"Astrometría de la imagen con Gaia DR3 (reducción de Astrographia): agrega el "
+"Astrometría de la imagen con Gaia DR3 (reducción de Astrometria): agrega el "
 "WCS a la cabecera (Ctrl+P)"
 msgstr ""
 
