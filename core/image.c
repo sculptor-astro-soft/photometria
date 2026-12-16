@@ -7,6 +7,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include "sas_compat.h"
 
 size_t pm_image_bytes(int w, int h, int nchan)
 {
@@ -63,7 +64,7 @@ void pm_image_set_path(PmImage *img, const char *path)
 const char *pm_image_name(const PmImage *img)
 {
     if (!img->path) return _("(sin nombre)");
-    const char *s = strrchr(img->path, '/');
+    const char *s = sas_last_sep(img->path);
     return s ? s + 1 : img->path;
 }
 

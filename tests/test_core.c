@@ -25,6 +25,11 @@
 #include "../core/camchar.h"
 #include "../core/cmd.h"
 #include "../core/phase.h"
+#include "../core/minima.h"
+#include "../core/cometphys.h"
+#include "../core/galaxy.h"
+#include "../core/doubles.h"
+#include "../core/deconv.h"
 #include "../core/contour.h"
 #include "../core/comet.h"
 #include "../core/deconv.h"
@@ -46,6 +51,7 @@
 #include <string.h>
 #include <unistd.h>
 #include <sys/stat.h>
+#include "../core/sas_compat.h"
 
 static int fails, checks;
 #define CHECK(cond, ...) do { checks++; if (!(cond)) { fails++; \
@@ -1006,6 +1012,321 @@ static void test_phase(void)
     CHECK(fabs(pm_phase_correct(&f, m5, 2.66, 1.7, 5.0) - f.p[0]) < 1e-9, "corrección a fase 0");
     double c4[9] = { 12, 0.1, 0, 0.15, 0, 0, 0, 0, 0 };
     CHECK(fabs(pm_fourier_amplitude(c4, 4) - 0.4) < 0.01, "amplitud de la serie %.3f", pm_fourier_amplitude(c4, 4));
+}
+
+static double gauss_rnd(unsigned *st)
+{
+    double u = 0;
+    for (int i = 0; i < 12; i++) { *st = *st * 1103515245u + 12345u; u += ((*st >> 8) & 0xffff) / 65536.0; }
+    return u - 6;
+}
+
+static void test_minima(void)
+{
+    printf("tiempos de mínimo y O−C\n");
+    /* Eclipse gaussiano de 0.5 mag y σ 0.02 d, cadencia de 2 min, ruido 0.01 mag. */
+    const double Tt = 2459000.5432;
+    unsigned st = 7;
+    double t[400], m[400], est[40], sum = 0, sum2 = 0, esum = 0;
+    int nr = 40, bad = 0;
+    for (int r = 0; r < nr; r++) {
+        int n = 0;
+        double sh = 0.013 * (r % 7) / 7.0;        /* el mínimo no siempre en el centro de la noche */
+        for (double tt = Tt - 0.12 + sh; tt < Tt + 0.10 + sh && n < 400; tt += 2.0 / 1440)
+            { t[n] = tt; m[n] = 12 + 0.5 * exp(-0.5 * pow((tt - Tt) / 0.02, 2)) + 0.01 * gauss_rnd(&st); n++; }
+        double tc, half = 0, T, e;
+        int comp, used;
+        if (pm_find_minimum(t, m, n, &tc, &half, &comp) || !comp) { bad++; continue; }
+        if (pm_kvw(t, m, n, tc, half, &T, &e, &used)) { bad++; continue; }
+        est[r] = T; sum += T - Tt; sum2 += (T - Tt) * (T - Tt); esum += e;
+    }
+    CHECK(bad == 0, "mínimo encontrado y medido en todas las curvas (%d fallaron)", bad);
+    double mean = sum / nr, sd = sqrt(sum2 / nr - mean * mean), em = esum / nr;
+    CHECK(fabs(mean) < 3 * sd / sqrt(nr) + 1e-5, "KvW sin sesgo: %.1f s", mean * 86400);
+    printf("    KvW: error medio %.1f s, dispersión %.1f s, sesgo %.1f s\n", em * 86400, sd * 86400, mean * 86400);
+    CHECK(sd < 25.0 / 86400 && em > sd / 3 && em < sd * 3, "error de KvW %.1f s contra la dispersión %.1f s", em * 86400, sd * 86400);
+    (void)est;
+
+    /* O − C: período que crece, con mínimos primarios y secundarios. */
+    const double T0 = 2450000.3, P = 0.3712345, Q = 2e-10;
+    PmMinimum mn[60];
+    for (int i = 0; i < 60; i++) {
+        double E = i * 300 + (i % 3 == 0 ? 0.5 : 0);
+        mn[i].T = T0 + P * E + Q * E * E + 0.0002 * gauss_rnd(&st);
+        mn[i].err = 0.0002;
+        mn[i].secondary = i % 3 == 0;
+        mn[i].use = 1;
+
+    }
+    CHECK(fabs(pm_epoch(mn[30].T, T0, P, 1) - 9000.5) < 1e-9, "época de un secundario %.1f", pm_epoch(mn[30].T, T0, P, 1));
+    PmEphemFit f;
+    char msg[256];
+    CHECK(pm_ephem_fit(mn, 60, T0, P, 0, &f, msg, sizeof msg) == 0, "efeméride lineal: %s", msg);
+    CHECK(pm_ephem_fit(mn, 60, T0, P + 2e-7, 1, &f, msg, sizeof msg) == 0, "efeméride cuadrática: %s", msg);
+    CHECK(fabs(f.Q - Q) < 3 * f.eQ && fabs(f.P - P) < 3 * f.eP + 1e-9 && fabs(f.T0 - T0) < 3 * f.eT0 + 1e-6,
+          "Q = %.3g ± %.1g (simulado %.1g), P = %.8f", f.Q, f.eQ, Q, f.P);
+    printf("    O−C: Q = %.3g ± %.1g (simulado %.1g), dP/dt = %.3g d/año\n", f.Q, f.eQ, Q, f.dPdt);
+    CHECK(fabs(f.dPdt - 2 * Q / P * 365.25) < 3 * 2 * f.eQ / P * 365.25, "dP/dt %.3g d/año", f.dPdt);
+
+    /* Temperatura y distancia. */
+    CHECK(fabs(pm_teff_bv(0.65) - 5778) < 15, "Teff del Sol por B−V %.0f K", pm_teff_bv(0.65));
+    double mv = pm_pl_mv(PM_PL_CEPHEID, 5.366, 0), d = pm_distance_pc(3.95, mv, 0.075);
+    CHECK(fabs(mv + 3.39) < 0.01 && fabs(d - 264) < 5, "δ Cep: M_V %.2f, %.0f pc (HST: 272)", mv, d);
+    CHECK(fabs(pm_pl_mv(PM_PL_RRLYR, 0.5668, -1.39) - 0.664) < 0.001, "RR Lyrae M_V %.3f", pm_pl_mv(PM_PL_RRLYR, 0.5668, -1.39));
+}
+
+static void test_cometphys(void)
+{
+    printf("cometas: coma, polvo, cola y estallidos\n");
+    double ra, dec, R;
+    pm_sun_radec(2448908.5, &ra, &dec, &R);   /* Meeus, ejemplo 25.a: 198.38083°, −7.78507°, 0.99766 UA (de la fecha) */
+    /* Llevado a J2000 por la precesión de 7.2 años: unos +0.10° en AR y −0.04° en Dec. */
+    CHECK(fabs(ra - 198.38083 - 0.10) < 0.02 && fabs(dec + 7.78507 + 0.04) < 0.02 && fabs(R - 0.99766) < 1e-4, "Sol %.4f %.4f %.5f (J2000)", ra, dec, R);
+    pm_sun_radec(2461381.62535, &ra, &dec, &R);   /* astropy get_sun (GCRS): 253.3186°, −22.5501° */
+    CHECK(fabs(ra - 253.3186) < 0.02 && fabs(dec + 22.5501) < 0.02, "Sol en 2026 %.4f %.4f", ra, dec);
+    CHECK(fabs(pm_position_angle(10, 0, 11, 0) - 90) < 1e-6 && fabs(pm_position_angle(10, 0, 10, 1)) < 1e-6, "ángulo de posición");
+    double pa = pm_antisolar_pa(2448908.5, 198.476, -6.82);
+    CHECK(fmin(pa, 360 - pa) < 1, "cometa al norte del Sol: cola hacia el norte (%.1f°)", pa);
+
+    /* Coma 1/ρ y 1/ρ^1.5 sobre cielo 100 con ruido. */
+    unsigned st = 11;
+    for (int q = 0; q < 2; q++) {
+        double k = q ? 1.5 : 1.0;
+        PmImage *im = pm_image_new(301, 301, 1);
+        for (int j = 0; j < 301; j++)
+            for (int i = 0; i < 301; i++) {
+                double d = hypot(i + 0.5 - 150.5, j + 0.5 - 150.5);
+                im->data[(size_t)j * 301 + i] = (float)(100 + 5000 * pow(fmax(d, 0.5), -k) + 2 * gauss_rnd(&st));
+            }
+        /* Una coma 1/ρ no tiene cielo dentro de la imagen: el anillo de cielo lo sobreestima. Aquí, el real. */
+        double sky0 = pm_coma_sky(im, 0, 150.5, 150.5, 120, 148), sky = 100, r[100], v[100], e[100], sl, er;
+        int n = pm_coma_profile(im, 0, 150.5, 150.5, 0, 100, 2, sky, r, v, e, 100);
+        CHECK(pm_coma_slope(r, v, e, n, 4, 40, &sl, &er, NULL) == 0 && fabs(sl + k) < 0.05 + 3 * er, "pendiente %.3f ± %.3f (simulada −%.1f)", sl, er, k);
+        CHECK(sky0 > 100, "el anillo de cielo queda dentro de la coma: %.1f", sky0);
+        /* Con el cielo del anillo (sobreestimado), el resto libre recupera la pendiente. */
+        n = pm_coma_profile(im, 0, 150.5, 150.5, 0, 100, 2, sky0, r, v, e, 100);
+        double cr;
+        CHECK(pm_coma_slope_sky(r, v, e, n, 4, 80, &sl, &er, NULL, &cr) == 0 && fabs(sl + k) < 0.05 + 3 * er,
+              "con resto de cielo libre: %.3f ± %.3f (resto %.1f, debería ser %.1f)", sl, er, cr, 100 - sky0);
+        pm_image_free(im);
+    }
+    /* 174P/Echeclus (Rousselot 2008): Afρ = 100 m, a = 0.5 µm, 1000 kg/m³, p = 0.05 a 13 UA: unos 86 kg/s. */
+    double Q = pm_dust_production(10000, 0.5e-6, 1000, pm_dust_velocity(13), 0.05);
+    CHECK(fabs(Q - 86) < 1.5, "producción de polvo %.1f kg/s", Q);
+
+    /* Cola hacia el ángulo 30° del plano de la imagen. */
+    PmImage *im = pm_image_new(201, 201, 1);
+    for (int j = 0; j < 201; j++)
+        for (int i = 0; i < 201; i++) {
+            double dx = i + 0.5 - 100.5, dy = j + 0.5 - 100.5, d = hypot(dx, dy), a = atan2(dy, dx) - 30 * M_PI / 180;
+            double along = d * cos(a), across = d * sin(a);
+            im->data[(size_t)j * 201 + i] = (float)(50 + (along > 0 ? 200 * exp(-0.5 * across * across / 16) : 0) + gauss_rnd(&st));
+        }
+    double ang[72], av[72];
+    pm_azimuthal_profile(im, 0, 100.5, 100.5, 30, 60, 72, ang, av);
+    double pk = pm_circular_peak(av, 72) * 5 + 2.5;
+    CHECK(fabs(pk - 30) < 2, "dirección de la cola %.1f°", pk);
+    pm_image_free(im);
+
+    /* Estallido de 0.6 mag en t = 30 d sobre un cometa que se apaga despacio. */
+    double t[80], m[80], er2[80], base[80];
+    for (int i = 0; i < 80; i++) {
+        t[i] = i * 0.5;
+        m[i] = 14 + 0.01 * t[i] + 0.03 * gauss_rnd(&st);
+        if (t[i] >= 30) m[i] -= 0.6 * exp(-(t[i] - 30) / 4);
+        er2[i] = 0.03;
+    }
+    PmOutburst ob[4];
+    int no = pm_find_outbursts(t, m, er2, 80, 10, 0.15, 4, ob, 4, base);
+    CHECK(no == 1 && ob[0].t_onset == 30 && ob[0].t_before == 29.5 && fabs(ob[0].dm_peak - 0.6) < 0.15,
+          "%d estallido(s): entre %.1f y %.1f d, %.2f mag", no, no ? ob[0].t_before : 0, no ? ob[0].t_onset : 0, no ? ob[0].dm_peak : 0);
+}
+
+static PmImage *fake_galaxy(int W, double x0, double y0, double eps, double pa, int bd, unsigned *st)
+{
+    PmImage *im = pm_image_new(W, W, 1);
+    double c = cos(pa * M_PI / 180), s = sin(pa * M_PI / 180), q = 1 - eps;
+    for (int j = 0; j < W; j++)
+        for (int i = 0; i < W; i++) {
+            double dx = i + 0.5 - x0, dy = j + 0.5 - y0, u = dx * c + dy * s, v = (-dx * s + dy * c) / q, r = hypot(u, v);
+            double val = bd ? pm_sersic_eval(r, 300, 6, 4) + 150 * exp(-r / 25) : pm_sersic_eval(r, 200, 25, 2);
+            im->data[(size_t)j * W + i] = (float)(100 + val + 2 * gauss_rnd(st));
+        }
+    return im;
+}
+
+static void test_galaxy(void)
+{
+    printf("galaxias: isofotas, Sérsic y bulbo + disco\n");
+    unsigned st = 21;
+    PmImage *im = fake_galaxy(320, 150.3, 160.7, 0.4, 30, 0, &st);
+    PmIsoParams p;
+    pm_iso_defaults(&p);
+    p.x0 = 152; p.y0 = 159; p.eps = 0.15; p.pa = 0;
+    p.sma0 = 15; p.sma_max = 110; p.sky = 100;
+    PmIsophote iso[200];
+    char msg[256];
+    int n = pm_isophotes(im, 0, &p, iso, 200, msg, sizeof msg);
+    CHECK(n > 20, "%d isofotas: %s", n, msg);
+    int bad = 0;
+    double me = 0, mp = 0, mx = 0, my = 0;
+    int k = 0;
+    for (int i = 0; i < n; i++) {
+        if (iso[i].sma < 4 || iso[i].sma > 80 || iso[i].fixed) continue;
+        if (fabs(iso[i].eps - 0.4) > 0.03 || fabs(iso[i].pa - 30) > 3 || hypot(iso[i].x0 - 150.3, iso[i].y0 - 160.7) > 0.2 + 0.01 * iso[i].sma) { bad++; printf("    fuera: a %.1f ε %.3f PA %.1f (%.2f, %.2f)\n", iso[i].sma, iso[i].eps, iso[i].pa, iso[i].x0, iso[i].y0); }
+        me += iso[i].eps; mp += iso[i].pa; mx += iso[i].x0; my += iso[i].y0; k++;
+    }
+    CHECK(k > 10 && bad == 0, "geometría recuperada en %d isofotas (%d fuera): ε %.3f, PA %.1f°, centro %.2f %.2f", k, bad, me / k, mp / k, mx / k, my / k);
+    PmSersicFit f;
+    CHECK(pm_sersic_fit(iso, n, 3, 100, 0, 0, &f, msg, sizeof msg) == 0, "Sérsic: %s", msg);
+    CHECK(fabs(f.n - 2) < 0.1 && fabs(f.re - 25) < 1, "Sérsic n = %.2f ± %.2f (2), re = %.1f ± %.1f px (25)", f.n, f.en, f.re, f.ere);
+    PmGalPhot g;
+    pm_gal_photometry(iso, n, &g);
+    printf("    r_e %.1f, r_P %.1f, C %.2f, total %.0f\n", g.r_e, g.r_pet, g.conc, g.total);
+    CHECK(fabs(g.r_e - 25) < 2.5, "radio efectivo de la curva de crecimiento %.1f px (25)", g.r_e);
+    PmImage *mod = pm_iso_model(im, iso, n);
+    double rs = 0;
+    long kk = 0;
+    /* Fuera del centro (la cúspide de Sérsic no se muestrea bien con píxeles). */
+    for (int j = 60; j < 260; j++) for (int i = 50; i < 250; i++) {
+        if (hypot(i + 0.5 - 150.3, j + 0.5 - 160.7) < 8) continue;
+        double d = im->data[j * 320 + i] - 100 - mod->data[j * 320 + i]; rs += d * d; kk++;
+    }
+    CHECK(sqrt(rs / kk) < 3, "residuo del modelo %.2f ADU (ruido 2)", sqrt(rs / kk));
+    pm_image_free(mod);
+    pm_image_free(im);
+
+    /* Bulbo de Vaucouleurs (re 6) + disco (h 25). */
+    im = fake_galaxy(320, 160.5, 160.5, 0.3, 120, 1, &st);
+    pm_iso_defaults(&p);
+    p.x0 = 160; p.y0 = 161; p.eps = 0.2; p.pa = 100; p.sma0 = 12; p.sma_max = 130; p.sky = 100;
+    n = pm_isophotes(im, 0, &p, iso, 200, msg, sizeof msg);
+    CHECK(pm_sersic_fit(iso, n, 1.5, 120, 1, 4, &f, msg, sizeof msg) == 0, "bulbo + disco: %s", msg);
+    double lb = pm_sersic_total(300, 6, 4, 1), ld = 2 * M_PI * 25 * 25 * 150;
+    CHECK(fabs(f.re - 6) < 1 && fabs(f.h - 25) < 2 && fabs(f.bt - lb / (lb + ld)) < 0.05,
+          "bulbo re %.2f (6), disco h %.1f (25), B/T %.3f (%.3f)", f.re, f.h, f.bt, lb / (lb + ld));
+    pm_image_free(im);
+}
+
+/* Cuadro speckle simulado: pantalla de fase con espectro de Kolmogorov (f^(−11/3)) sobre una
+ * pupila de radio 12 px en 128 (λ/D = 5.3 px), con un giro de imagen al azar. */
+static void speckle_psf(float *psf, unsigned *st, double sig)
+{
+    const int N = 128;
+    float *g = calloc(2 * N * N, sizeof(float));
+    for (int j = 0; j < N; j++)
+        for (int i = 0; i < N; i++) {
+            int u = i < N / 2 ? i : i - N, v = j < N / 2 ? j : j - N;
+            double f = hypot(u, v), a = f > 0 ? pow(f, -11.0 / 6) : 0;
+            g[2 * (j * N + i)] = (float)(a * gauss_rnd(st));
+            g[2 * (j * N + i) + 1] = (float)(a * gauss_rnd(st));
+        }
+    pm_fft2d(g, N, N, 0);
+    double s2 = 0;
+    int k = 0;
+    for (int j = 0; j < N; j++) for (int i = 0; i < N; i++) if (hypot(i - N / 2, j - N / 2) < 12) { s2 += g[2 * (j * N + i)] * g[2 * (j * N + i)]; k++; }
+    double sc = sig / sqrt(s2 / k);
+    float *e = calloc(2 * N * N, sizeof(float));
+    for (int j = 0; j < N; j++)
+        for (int i = 0; i < N; i++)
+            if (hypot(i - N / 2, j - N / 2) < 12) {
+                double ph = sc * g[2 * (j * N + i)];
+                e[2 * (j * N + i)] = (float)cos(ph); e[2 * (j * N + i) + 1] = (float)sin(ph);
+            }
+    pm_fft2d(e, N, N, 0);
+    for (int j = 0; j < N; j++)
+        for (int i = 0; i < N; i++) {
+            float re = e[2 * (j * N + i)], im = e[2 * (j * N + i) + 1];
+            psf[((j + N / 2) % N) * N + (i + N / 2) % N] = re * re + im * im;
+        }
+    free(g); free(e);
+}
+
+static double psf_at(const float *psf, double x, double y)
+{
+    int i = (int)floor(x), j = (int)floor(y);
+    if (i < 0 || j < 0 || i >= 127 || j >= 127) return 0;
+    double fx = x - i, fy = y - j;
+    return (1 - fy) * ((1 - fx) * psf[j * 128 + i] + fx * psf[j * 128 + i + 1]) + fy * ((1 - fx) * psf[(j + 1) * 128 + i] + fx * psf[(j + 1) * 128 + i + 1]);
+}
+
+static void speckle_frame(float *img, int W, double q, double rx, double ry, unsigned *st)
+{
+    float psf[128 * 128];
+    speckle_psf(psf, st, 2.5);
+    double tx = 3 * gauss_rnd(st) / 2.5, ty = 3 * gauss_rnd(st) / 2.5, mx = 0;
+    for (int k = 0; k < 128 * 128; k++) mx = fmax(mx, psf[k]);
+    for (int j = 0; j < W; j++)
+        for (int i = 0; i < W; i++) {
+            double x = i - W / 2 + 64 - tx, y = j - W / 2 + 64 - ty;
+            double v = psf_at(psf, x, y) + q * psf_at(psf, x - rx, y - ry);
+            img[j * W + i] = (float)(100 + 2000 * v / mx + 3 * gauss_rnd(st));
+        }
+}
+
+static void test_doubles(void)
+{
+    printf("estrellas dobles: speckle, cuadrante, Δm y deriva\n");
+    unsigned st = 77;
+    const int W = 160;
+    const double rx = 9.3, ry = -4.6, q = 0.5;
+    float *img = malloc(sizeof(float) * W * W);
+    PmSpeckle obj, ref;
+    pm_speckle_init(&obj, 64);
+    pm_speckle_init(&ref, 64);
+    double cx = W / 2, cy = W / 2, rcx = W / 2, rcy = W / 2;
+    for (int f = 0; f < 300; f++) {
+        speckle_frame(img, W, q, rx, ry, &st);
+        pm_speckle_add(&obj, img, W, W, &cx, &cy);
+        if (f % 4 == 0) pm_speckle_lucky(&obj, img, W, W, cx, cy);
+        speckle_frame(img, W, 0, 0, 0, &st);
+        pm_speckle_add(&ref, img, W, W, &rcx, &rcy);
+    }
+    PmSpkParams p;
+    pm_spk_defaults(&p);
+    p.fc = 64 / 5.33;    /* D/λ en píxeles de la FFT */
+    p.rmin = 4;
+    PmSpkResult r;
+    char msg[256];
+    double rho0 = hypot(rx, ry), ang0 = atan2(ry, rx) * 180 / M_PI + 360;
+    CHECK(pm_speckle_solve(&obj, &ref, &p, &r, msg, sizeof msg) == 0, "speckle con referencia: %s", msg);
+    printf("    con referencia: ρ %.2f ± %.2f px (%.2f), θ %.1f ± %.1f° (%.1f), Δm %.2f (%.2f), cuadrante %.2f, S/R %.0f\n",
+           r.rho, r.rho_err, rho0, r.ang, r.ang_err, ang0, r.dm, -2.5 * log10(q), r.quad, r.snr);
+    CHECK(fabs(r.rho - rho0) < 0.3 && fabs(remainder(r.ang - ang0, 360)) < 2 && r.quad > 0.1 && fabs(r.dm + 2.5 * log10(q)) < 0.3,
+          "ρ, θ con el cuadrante correcto y Δm");
+    pm_spk_result_free(&r);
+    CHECK(pm_speckle_solve(&obj, NULL, &p, &r, msg, sizeof msg) == 0, "speckle sin referencia: %s", msg);
+    printf("    sin referencia: ρ %.2f px, θ %.1f°, Δm %.2f, cuadrante %.2f\n", r.rho, r.ang, r.dm, r.quad);
+    CHECK(fabs(r.rho - rho0) < 0.5 && fabs(remainder(r.ang - ang0, 360)) < 3, "ρ y θ sin referencia");
+    pm_spk_result_free(&r);
+    pm_speckle_free(&obj);
+    pm_speckle_free(&ref);
+    free(img);
+
+    /* Par abierto: medición directa con centroides. */
+    double *op = malloc(sizeof(double) * 64 * 64), orho, oang, odm;
+    for (int j = 0; j < 64; j++)
+        for (int i = 0; i < 64; i++)
+            op[j * 64 + i] = 10 + 1000 * exp(-0.5 * (pow(i - 30.2, 2) + pow(j - 31.7, 2)) / 2.0) +
+                             250 * exp(-0.5 * (pow(i - 30.2 - 14.0, 2) + pow(j - 31.7 - 9.0, 2)) / 2.0);
+    CHECK(pm_double_direct(op, 64, 4, &orho, &oang, &odm) == 0 && fabs(orho - hypot(14, 9)) < 0.05 &&
+          fabs(oang - atan2(9, 14) * 180 / M_PI) < 0.3 && fabs(odm - 1.505) < 0.05, "par abierto: ρ %.2f, θ %.1f, Δm %.2f", orho, oang, odm);
+    free(op);
+
+    /* Deriva a δ = −30°: 15.041 cos δ ″/s con 0.25 ″/px hacia 200° en la imagen. */
+    double t[60], x[60], y[60], sc, aw, rms;
+    double v = 15.0410686 * cos(-30 * M_PI / 180) / 0.25;
+    for (int i = 0; i < 60; i++) {
+        t[i] = i * 0.1;
+        x[i] = 300 + v * t[i] * cos(200 * M_PI / 180) + 0.2 * gauss_rnd(&st);
+        y[i] = 200 + v * t[i] * sin(200 * M_PI / 180) + 0.2 * gauss_rnd(&st);
+    }
+    CHECK(pm_drift_fit(t, x, y, 60, -30, &sc, &aw, &rms) == 0 && fabs(sc - 0.25) < 0.002 && fabs(aw - 200) < 0.3,
+          "deriva: %.4f ″/px, oeste a %.2f°, rms %.2f px", sc, aw, rms);
+    /* Oeste a 0° (derecha) y norte a 90°: una compañera al norte tiene PA 0, al este PA 90. */
+    CHECK(fabs(pm_pa_from_image(90, 0, 0)) < 1e-9 && fabs(pm_pa_from_image(180, 0, 0) - 90) < 1e-9, "ángulo de posición desde la imagen");
+    CHECK(fabs(pm_pa_from_image(270, 0, 1)) < 1e-9 && fabs(pm_pa_from_image(180, 0, 1) - 90) < 1e-9, "ángulo de posición espejado");
+    CHECK(fabs(pm_besselian_year(2451544.5333981) - 2000.0) < 1e-4, "año besseliano B2000 %.5f", pm_besselian_year(2451544.5333981));
 }
 
 static void test_cmd(void)
@@ -2627,6 +2948,10 @@ int main(void)
     test_camchar();
     test_cmd();
     test_phase();
+    test_minima();
+    test_cometphys();
+    test_galaxy();
+    test_doubles();
     test_seeing();
     test_growth();
     test_series();
@@ -2645,8 +2970,6 @@ int main(void)
     test_hdrfix();
     if (getenv("PM_KEEP")) printf("dir %s\n", tmpdir);
     printf("%d comprobaciones, %d fallas\n", checks, fails);
-    char cmd[300];
-    snprintf(cmd, sizeof cmd, "rm -rf %s", tmpdir);
-    if (!getenv("PM_KEEP") && system(cmd) != 0) {}
+    if (!getenv("PM_KEEP")) sas_rmtree(tmpdir);
     return fails ? 1 : 0;
 }

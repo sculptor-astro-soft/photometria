@@ -9,6 +9,7 @@
 
 #include <math.h>
 #include <string.h>
+#include "../core/sas_compat.h"
 
 static struct {
     GtkWidget *dlg, *ra, *dec, *scale, *point, *order, *cat, *csvbtn, *mb, *mf, *info;
@@ -100,7 +101,7 @@ static void on_csv(GtkButton *b, gpointer d)
     if (gtk_dialog_run(GTK_DIALOG(fc)) == GTK_RESPONSE_ACCEPT) {
         char *p = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(fc));
         snprintf(S.p.csv, sizeof S.p.csv, "%s", p);
-        gtk_button_set_label(GTK_BUTTON(S.csvbtn), strrchr(p, '/') ? strrchr(p, '/') + 1 : p);
+        gtk_button_set_label(GTK_BUTTON(S.csvbtn), sas_last_sep(p) ? sas_last_sep(p) + 1 : p);
         gtk_combo_box_set_active(GTK_COMBO_BOX(S.cat), PM_CAT_CSV);
         g_free(p);
     }
@@ -246,7 +247,7 @@ void pm_solve_dialog(void)
         gtk_combo_box_append_text(GTK_COMBO_BOX(S.cat), _("Tabla CSV (ra, dec, mag)"));
         gtk_combo_box_set_active(GTK_COMBO_BOX(S.cat), S.p.catalog);
         row(t, 5, _("Catálogo"), S.cat, _("Lo bajado de VizieR queda en ~/.cache/photometria/vizier"));
-        S.csvbtn = gtk_button_new_with_label(S.p.csv[0] ? (strrchr(S.p.csv, '/') ? strrchr(S.p.csv, '/') + 1 : S.p.csv) : _("Elegir tabla…"));
+        S.csvbtn = gtk_button_new_with_label(S.p.csv[0] ? (sas_last_sep(S.p.csv) ? sas_last_sep(S.p.csv) + 1 : S.p.csv) : _("Elegir tabla…"));
         g_signal_connect(S.csvbtn, "clicked", G_CALLBACK(on_csv), NULL);
         row(t, 6, _("Tabla"), S.csvbtn, NULL);
         GtkWidget *mh = gtk_hbox_new(FALSE, 4);
@@ -291,6 +292,6 @@ void pm_solve_cli(const char *csv)
     snprintf(S.p.csv, sizeof S.p.csv, "%s", csv);
     pm_solve_dialog();
     gtk_combo_box_set_active(GTK_COMBO_BOX(S.cat), PM_CAT_CSV);
-    gtk_button_set_label(GTK_BUTTON(S.csvbtn), strrchr(csv, '/') ? strrchr(csv, '/') + 1 : csv);
+    gtk_button_set_label(GTK_BUTTON(S.csvbtn), sas_last_sep(csv) ? sas_last_sep(csv) + 1 : csv);
     on_solve(NULL, GINT_TO_POINTER(0));
 }
