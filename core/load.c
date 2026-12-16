@@ -16,6 +16,7 @@
 #include <strings.h>
 #include <sys/stat.h>
 #include <time.h>
+#include "sas_compat.h"
 
 int pm_load(const char *path, PmImage **out, char *msg, size_t msglen)
 {
@@ -98,7 +99,7 @@ static void mkdirs(const char *path)
     char tmp[1024];
     snprintf(tmp, sizeof tmp, "%s", path);
     for (char *p = tmp + 1; *p; p++) {
-        if (*p == '/') { *p = '\0'; mkdir(tmp, 0755); *p = '/'; }
+        if (SAS_IS_SEP(*p)) { char c = *p; *p = '\0'; mkdir(tmp, 0755); *p = c; }
     }
     mkdir(tmp, 0755);
 }
@@ -106,11 +107,8 @@ static void mkdirs(const char *path)
 const char *pm_log_path(void)
 {
     if (g_log_path[0]) return g_log_path;
-    const char *home = getenv("HOME");
-    const char *xdg = getenv("XDG_DATA_HOME");
-    char dir[900];
-    if (xdg && xdg[0]) snprintf(dir, sizeof dir, "%s/photometria/logs", xdg);
-    else snprintf(dir, sizeof dir, "%s/.local/share/photometria/logs", home ? home : "/tmp");
+    char base[700], dir[900];
+    snprintf(dir, sizeof dir, "%s/photometria/logs", sas_user_data_dir(base, sizeof base));
     mkdirs(dir);
     char day[16];
     time_t t = time(NULL);

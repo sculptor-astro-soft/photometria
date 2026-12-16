@@ -22,6 +22,7 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include "../core/sas_compat.h"
 
 #ifndef DATADIR
 #define DATADIR "/usr/local/share/photometria"
@@ -42,8 +43,12 @@ static void find_datadir(void)
     /* Ejecutable: /proc/self/exe en Linux, /proc/curproc/exe en NetBSD y
      * FreeBSD (si /proc está montado). Si no, PREFIX/share/photometria. */
     char exe[1024];
+#ifdef _WIN32
+    ssize_t n = -1;                     /* Windows: share\photometria junto a bin\, abajo */
+#else
     ssize_t n = readlink("/proc/self/exe", exe, sizeof exe - 1);
     if (n <= 0) n = readlink("/proc/curproc/exe", exe, sizeof exe - 1);
+#endif
     if (n > 0) {
         exe[n] = 0;
         char *dir = g_path_get_dirname(exe);
@@ -62,15 +67,19 @@ static void find_datadir(void)
         }
         g_free(dir);
     }
-    snprintf(A.datadir, sizeof A.datadir, "%s", DATADIR);
+    char top[400];                      /* Windows: …\share\photometria, junto a bin\ */
+    if (sas_prog_dir(top, sizeof top)) snprintf(A.datadir, sizeof A.datadir, "%s\\share\\photometria", top);
+    else snprintf(A.datadir, sizeof A.datadir, "%s", DATADIR);
 }
 
 int main(int argc, char **argv)
 {
     /* El idioma (ver i18n.h); los números se escriben siempre con punto decimal (FITS, CSV). */
+    sas_crash_handler("photometria");    /* Windows: si se cae, dice dónde */
+    sas_args_utf8(&argc, &argv);         /* Windows: los nombres de archivo con tildes, en UTF-8 */
     i18n_init(LOCALEDIR);
 
-    if (pm_cli_wants(argc, argv)) return pm_cli_run(argc, argv);
+    if (pm_cli_wants(argc, argv)) { sas_attach_console(); return pm_cli_run(argc, argv); }
 
     gtk_init(&argc, &argv);
     setlocale(LC_NUMERIC, "C");

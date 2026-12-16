@@ -13,6 +13,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "sas_compat.h"
 
 void pm_solve_defaults(PmSolveParams *p)
 {
@@ -22,12 +23,9 @@ void pm_solve_defaults(PmSolveParams *p)
     p->order = 2;
     p->catalog = PM_CAT_GAIA_VIZIER;
     snprintf(p->vizier, sizeof p->vizier, "vizier.cds.unistra.fr");
-    const char *home = getenv("HOME");
-    const char *xd = getenv("XDG_DATA_HOME"), *xc = getenv("XDG_CACHE_HOME");
-    if (xd && *xd) snprintf(p->uast_dir, sizeof p->uast_dir, "%s/uranographia/packs", xd);
-    else snprintf(p->uast_dir, sizeof p->uast_dir, "%s/.local/share/uranographia/packs", home ? home : ".");
-    if (xc && *xc) snprintf(p->cachedir, sizeof p->cachedir, "%s/photometria/vizier", xc);
-    else snprintf(p->cachedir, sizeof p->cachedir, "%s/.cache/photometria/vizier", home ? home : ".");
+    char base[700];
+    snprintf(p->uast_dir, sizeof p->uast_dir, "%s/uranographia/packs", sas_user_data_dir(base, sizeof base));
+    snprintf(p->cachedir, sizeof p->cachedir, "%s/photometria/vizier", sas_user_cache_dir(base, sizeof base));
     p->mag_bright = 8;
     p->mag_faint = 17;
     p->timeout = 60;
