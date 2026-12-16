@@ -12,7 +12,7 @@ Photometria es un programa de escritorio para Linux para **ver, medir, calibrar 
 - **Imagen de cielo profundo y fotometría**: calibración, apilado, fotometría de apertura, diferencial, extinción, curvas de luz y blink.
 - **Imagen planetaria**: secuencias de cuadros, medición de calidad, alineado, selección y apilado, wavelets y color.
 
-**No es** un programa de captura ni de control de cámara o montura. Tampoco hace astrometría ni reportes al MPC: eso es de Astrographia, con la que comparte el núcleo.
+**No es** un programa de captura ni de control de cámara o montura. Tampoco hace astrometría ni reportes al MPC: eso es de Astrometria, con la que comparte el núcleo.
 
 ### Familia Sculptor Astro Soft de escritorio (probablemente cuatro programas)
 
@@ -20,10 +20,10 @@ Photometria es un programa de escritorio para Linux para **ver, medir, calibrar 
 |---|---|
 | **Uranographia** | Atlas clásico, mapas generados por región, fichas sincronizadas con la app Android |
 | **Visor de campos** (nombre pendiente) | Tipo Aladin: imágenes de fondo DSS/survey, catálogos online superpuestos |
-| **Astrometría** (nombre pendiente; propuesta Astrographia) | Astrometría tipo Astrometrica, reportes ADES al MPC |
+| **Astrometria** (antes Astrographia) | Astrometría tipo Astrometrica, reportes ADES al MPC |
 | **Photometria** | Este programa: procesamiento y fotometría tipo MaxIm DL |
 
-El nombre viene de *Photometria* (1760), de Johann Heinrich Lambert, obra fundadora de la fotometría, y acompaña a Uranographia en la serie de nombres latinos (la app de astrometría tiene como propuesta Astrographia). Se escribe *Photometria*; el binario y el repo van en minúsculas (`photometria`).
+El nombre viene de *Photometria* (1760), de Johann Heinrich Lambert, obra fundadora de la fotometría, y acompaña a Uranographia en la serie de nombres latinos (la app de astrometría tiene como propuesta Astrometria). Se escribe *Photometria*; el binario y el repo van en minúsculas (`photometria`).
 
 ---
 
@@ -288,7 +288,7 @@ photometria --batch calib.apply in=... out=...
   **Hecho en la 0.13** (`core/pixmath`, `ui/pixmath.c`): una cuenta escrita con letras para las imágenes abiertas. Análisis descendente recursivo a un árbol; evaluación por tramos de 16384 píxeles (cada nodo tiene su búfer), así la memoria extra no depende del tamaño salvo en las funciones de toda la imagen que necesitan un plano (median, bg, noise). Las reducciones se calculan antes, de adentro hacia afuera y por canal. Dividir por cero da NaN. `--calc` por línea de comandos.
 
 ### 10.4 Alineado y apilado (cielo profundo)
-- Alineado por estrellas: detección, emparejado por triángulos y transformación por semejanza o afín. Usa el núcleo común con Astrographia.
+- Alineado por estrellas: detección, emparejado por triángulos y transformación por semejanza o afín. Usa el núcleo común con Astrometria.
 - Alineado por una estrella o por centroide manual.
 - Combinación: media, mediana, sigma-clip, kappa-sigma, winsorizado, rechazo de mín/máx y promedio pesado por SNR o por FWHM.
 
@@ -352,7 +352,7 @@ Todos los gráficos usan un **único widget de gráficos propio** en Cairo: el m
 
 ```
 photometria/
-├── core/        ← común con Astrographia (C99 + libm, sin GTK ni GLib)
+├── core/        ← común con Astrometria (C99 + libm, sin GTK ni GLib)
 │   ├── fits.c       lectura y escritura FITS defensiva
 │   ├── header.c     tarjetas, validación, HISTORY
 │   ├── image.c      Image { w, h, nchan, float *data, Header *hdr }
@@ -377,7 +377,7 @@ photometria/
 ```
 
 - `core/` y `proc/` compilan y se prueban **sin GTK**. Eso deja abierta una interfaz en Motif y hace que la línea de comandos sea un binario chico.
-- El núcleo común se comparte con Astrographia como **subárbol git** de un repo `sculptor-astro-core`, o se copia del primer programa que lo tenga. La decisión se toma cuando arranque el segundo programa.
+- El núcleo común se comparte con Astrometria como **subárbol git** de un repo `sculptor-astro-core`, o se copia del primer programa que lo tenga. La decisión se toma cuando arranque el segundo programa.
 
 ---
 
@@ -476,7 +476,7 @@ Las operaciones de esta versión todavía no pasan por la tabla de operaciones (
 
 ### Estado de la 0.8 (1-dic-2026): WCS y región con estadística
 
-- **Resolver placa** (`core/platesolve.c`, `ui/solve.c`, Analizar → Resolver placa, Ctrl+P). Usa el núcleo común Sculptor Astro Core, subárbol en `core/sac/` (catalog, plate, photband, wcs, match, hdrfix): `core/sac_host.h` le da el PmHeader de Photometria como su `Header` (`-DSAC_HOST_HEADER`) y la estructura Star viene de `core/sac/star.h`. Detección de Photometria (300 más brillantes, coordenadas −0.5 para la convención de Astrographia), catálogo Gaia DR3 por VizieR, paquetes `.uast` de Uranographia o CSV; propagación a la época de la imagen; `plate_solve` + `plate_to_sip` + `wcs_to_header`. Antes de escribir se borran CDELT/CROTA/PC/PV y SIP anteriores. Configuración en `~/.config/photometria/astrometria.conf`.
+- **Resolver placa** (`core/platesolve.c`, `ui/solve.c`, Analizar → Resolver placa, Ctrl+P). Usa el núcleo común Sculptor Astro Core, subárbol en `core/sac/` (catalog, plate, photband, wcs, match, hdrfix): `core/sac_host.h` le da el PmHeader de Photometria como su `Header` (`-DSAC_HOST_HEADER`) y la estructura Star viene de `core/sac/star.h`. Detección de Photometria (300 más brillantes, coordenadas −0.5 para la convención de Astrometria), catálogo Gaia DR3 por VizieR, paquetes `.uast` de Uranographia o CSV; propagación a la época de la imagen; `plate_solve` + `plate_to_sip` + `wcs_to_header`. Antes de escribir se borran CDELT/CROTA/PC/PV y SIP anteriores. Configuración en `~/.config/photometria/astrometria.conf`.
 - Con WCS la mirilla muestra α y δ (`pm_pix2sky`).
 - **Región con estadística** (`ui/region.c`): botón izquierdo arrastrado = rectángulo fijo con estadística en el panel Región; clic = borrarlo (si no hay región, el clic sigue fijando la medición). Paneo solo con el botón del medio o las flechas.
 - Núcleo común: desde el 7-dic-2026 es el repo `sculptor-astro-core`, como subárbol en `core/sac/` (`git subtree pull --prefix=core/sac … main --squash`). Los arreglos se hacen ahí, no en la copia.
@@ -532,9 +532,9 @@ Las operaciones de esta versión todavía no pasan por la tabla de operaciones (
 
 ## 14. Decisiones pendientes
 
-- Nombre del visor de campos tipo Aladin y de la app de astrometría (Astrographia es propuesta, no definitiva).
+- Nombre del visor de campos tipo Aladin. (La app de astrometría se llama Astrometria desde el 16-dic-2026; antes Astrographia.)
 - Dónde vive el núcleo común: repo propio o subárbol.
-- Formato del perfil de cámara: compartido con Astrographia o propio.
+- Formato del perfil de cámara: compartido con Astrometria o propio.
 - Si el registro de sesión se guarda junto a las imágenes o en `~/.local/share`.
 
 ## 15. Plan: series, fotometría diferencial y períodos (0.5 a 0.7)

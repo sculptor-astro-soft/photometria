@@ -1,5 +1,5 @@
 /* Photometria — Analizar → Resolver placa (WCS): agrega el WCS a la imagen
- * con la reducción de placa de Astrographia.
+ * con la reducción de placa de Astrometria.
  * Copyright (C) 2026 Sculptor Astro Soft. GPL v3 o posterior. */
 #include "app.h"
 #include "../core/airmass.h"

@@ -9,7 +9,7 @@ msgstr ""
 "Project-Id-Version: Photometria\n"
 "Report-Msgid-Bugs-To: https://github.com/sculptor-astro-soft/photometria/"
 "issues\n"
-"POT-Creation-Date: 2026-12-16 20:37-0300\n"
+"POT-Creation-Date: 2026-12-16 20:39-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -3604,7 +3604,7 @@ msgstr ""
 
 #: ui/app.c:1487
 msgid ""
-"Astrometría de la imagen con Gaia DR3 (reducción de Astrographia): agrega el "
+"Astrometría de la imagen con Gaia DR3 (reducción de Astrometria): agrega el "
 "WCS a la cabecera (Ctrl+P)"
 msgstr ""
 

@@ -1,5 +1,5 @@
 /* Photometria — íconos de la barra, dibujados con Cairo en una grilla de
- * 24×24 y rasterizados a 16, 20 y 24 px. Mismo estilo que Astrographia
+ * 24×24 y rasterizados a 16, 20 y 24 px. Mismo estilo que Astrometria
  * (blink, alinear, placa y visión nocturna son los mismos dibujos).
  * Copyright (C) 2026 Sculptor Astro Soft. GPL v3 o posterior. */
 #include "app.h"
@@ -100,7 +100,7 @@ static void icon_calib(cairo_t *cr)
     cairo_stroke(cr);
 }
 
-/* Igual que en Astrographia. */
+/* Igual que en Astrometria. */
 static void icon_align(cairo_t *cr)
 {
     cairo_set_line_width(cr, 1.3);
@@ -147,7 +147,7 @@ static void icon_combine(cairo_t *cr)
     star(cr, 20, 12, 0.6);
 }
 
-/* Blink de Astrographia: dos cuadros y la flecha. */
+/* Blink de Astrometria: dos cuadros y la flecha. */
 static void icon_blink(cairo_t *cr)
 {
     cairo_set_line_width(cr, 1.2);
@@ -175,7 +175,7 @@ static void icon_blink(cairo_t *cr)
     cairo_fill(cr);
 }
 
-/* Placa de Astrographia: grilla y estrellas identificadas. */
+/* Placa de Astrometria: grilla y estrellas identificadas. */
 static void icon_plate(cairo_t *cr)
 {
     cairo_set_source_rgb(cr, 0.55, 0.6, 0.75);

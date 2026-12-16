@@ -1,4 +1,4 @@
-/* Photometria — blink automático, como el de Astrographia: recorre las
+/* Photometria — blink automático, como el de Astrometria: recorre las
  * ventanas a la vista (las minimizadas no entran) en el orden en que se
  * abrieron, a 1×, 2×, 5× o 10× del intervalo base (500 ms por defecto).
  *
@@ -176,7 +176,7 @@ static void on_combo(GtkComboBox *c, gpointer d)
     if (!B.updating) pm_blink_set_speed(gtk_combo_box_get_active(c));
 }
 
-/* El selector de velocidad para la barra, con su rótulo debajo, como en Astrographia. */
+/* El selector de velocidad para la barra, con su rótulo debajo, como en Astrometria. */
 GtkToolItem *pm_blink_speed_item(void)
 {
     B.combo = gtk_combo_box_new_text();
