@@ -5,7 +5,7 @@
 #define HDRFIXUI_H
 
 #include <gtk/gtk.h>
-#include "../core/ag/hdrfix.h"
+#include "../core/sac/hdrfix.h"
 
 /* n images, names[i] and the proposals lists[i] (their .on is changed by the person). Returns TRUE to apply;
  * *backup = 1 if a copy of each file must be kept first. */

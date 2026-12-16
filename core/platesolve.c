@@ -4,9 +4,9 @@
 #include "airmass.h"
 #include "align.h"
 #include "load.h"
-#include "ag/catalog.h"
-#include "ag/plate.h"
-#include "ag/wcs.h"
+#include "sac/catalog.h"
+#include "sac/plate.h"
+#include "sac/wcs.h"
 #include "gettext.h"
 
 #include <math.h>

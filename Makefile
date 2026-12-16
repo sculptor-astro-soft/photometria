@@ -37,8 +37,12 @@ MO      = $(LINGUAS:%=locale/%/LC_MESSAGES/photometria.mo)
 I18N    = -DGETTEXT_PACKAGE='"photometria"' -DLOCALEDIR='"$(LOCALEDIR)"'
 
 APP  = photometria
+# core/sac: Sculptor Astro Core (github.com/sculptor-astro-soft/sculptor-astro-core), the core shared with
+# Astrometria, as a git subtree. Only what Photometria uses; its header is our PmHeader (core/sac_host.h).
+SAC     = core/sac/catalog.o core/sac/plate.o core/sac/photband.o core/sac/wcs.o core/sac/match.o core/sac/hdrfix.o
+SACFLAGS = -Icore -DSAC_HOST_HEADER='"sac_host.h"'
 CORE = core/header.o core/image.o core/fits.o core/stats.o core/stretch.o \
-       core/phot.o core/bmp.o core/load.o core/filter.o core/profile.o core/align.o core/calib.o core/seeing.o core/growth.o core/series.o core/diffphot.o core/period.o core/cosmic.o core/timescale.o core/psfphot.o core/activity.o core/limmag.o core/airmass.o core/stdcal.o core/platesolve.o core/contour.o core/pixmath.o core/adjust.o core/rgb.o core/camchar.o core/cmd.o core/phase.o core/minima.o core/cometphys.o core/galaxy.o core/doubles.o core/video.o core/comet.o core/deconv.o core/ag/catalog.o core/ag/plate.o core/ag/wcs.o core/ag/match.o core/ag/hdrfix.o core/sas_compat.o
+       core/phot.o core/bmp.o core/load.o core/filter.o core/profile.o core/align.o core/calib.o core/seeing.o core/growth.o core/series.o core/diffphot.o core/period.o core/cosmic.o core/timescale.o core/psfphot.o core/activity.o core/limmag.o core/airmass.o core/stdcal.o core/platesolve.o core/contour.o core/pixmath.o core/adjust.o core/rgb.o core/camchar.o core/cmd.o core/phase.o core/minima.o core/cometphys.o core/galaxy.o core/doubles.o core/video.o core/comet.o core/deconv.o $(SAC) core/sas_compat.o
 UI   = ui/main.o ui/sculptor_icons.o ui/icons.o ui/blink.o ui/splash.o ui/i18n.o ui/app_icon.o ui/about.o ui/app.o ui/mdi.o ui/view.o ui/histo.o ui/mirilla.o \
        ui/headedit.o ui/export.o ui/cli.o ui/config.o ui/plot.o ui/plots.o ui/process.o ui/calibui.o ui/cosmic.o ui/seeing.o ui/growth.o ui/series.o ui/diffphot.o ui/period.o ui/activity.o ui/limmag.o ui/stdcal.o ui/help.o ui/region.o ui/solve.o ui/isophote.o ui/contourmap.o ui/pixmath.o ui/adjust.o ui/rgb.o ui/equipo.o ui/cumulo.o ui/fase.o ui/minimos.o ui/cometa.o ui/galaxia.o ui/dobles.o ui/filters2.o ui/hdrfixui.o
 
@@ -47,11 +51,11 @@ all: $(APP) $(MO)
 $(APP): $(CORE) $(UI)
 	$(CC) $(CFLAGS) -o $@ $^ $(GTK_LIBS) $(LDLIBS)
 
-core/%.o: core/%.c core/*.h
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(I18N) -c -o $@ $<
+core/%.o: core/%.c core/*.h core/sac/*.h
+	$(CC) $(CPPFLAGS) $(SACFLAGS) $(CFLAGS) $(I18N) -c -o $@ $<
 
-ui/%.o: ui/%.c ui/*.h core/*.h
-	$(CC) $(CPPFLAGS) $(CFLAGS) -Wno-deprecated-declarations -DDATADIR='"$(PREFIX)/share/photometria"' $(I18N) $(GTK_CFLAGS) -c -o $@ $<
+ui/%.o: ui/%.c ui/*.h core/*.h core/sac/*.h
+	$(CC) $(CPPFLAGS) $(SACFLAGS) $(CFLAGS) -Wno-deprecated-declarations -DDATADIR='"$(PREFIX)/share/photometria"' $(I18N) $(GTK_CFLAGS) -c -o $@ $<
 
 locale/%/LC_MESSAGES/photometria.mo: po/%.po
 	@mkdir -p $(dir $@)
@@ -60,18 +64,18 @@ locale/%/LC_MESSAGES/photometria.mo: po/%.po
 # po/photometria.pot from the sources, and the translations brought up to date with it
 pot:
 	xgettext --from-code=UTF-8 -k_ -kN_ -kC_:1c,2 --add-comments=TRANSLATORS: --package-name=Photometria \
-	  --msgid-bugs-address=https://github.com/sculptor-astro-soft/photometria/issues -o po/photometria.pot core/*.c core/ag/*.c ui/*.c
+	  --msgid-bugs-address=https://github.com/sculptor-astro-soft/photometria/issues -o po/photometria.pot core/*.c $(SAC:.o=.c) ui/*.c
 update-po: pot
 	for l in $(LINGUAS); do msgmerge -q --backup=none -U po/$$l.po po/photometria.pot; msgattrib --no-obsolete -o po/$$l.po po/$$l.po; done
 
-tests/test_core: tests/test_core.c $(CORE:.o=.c) core/*.h
-	$(CC) $(CPPFLAGS) $(CFLAGS) -o $@ tests/test_core.c $(CORE:.o=.c) $(LDLIBS)
+tests/test_core: tests/test_core.c $(CORE:.o=.c) core/*.h core/sac/*.h
+	$(CC) $(CPPFLAGS) $(SACFLAGS) $(CFLAGS) -o $@ tests/test_core.c $(CORE:.o=.c) $(LDLIBS)
 
 test: tests/test_core
 	./tests/test_core
 
 asan:
-	$(CC) -std=gnu99 -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer \
+	$(CC) $(SACFLAGS) -std=gnu99 -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer \
 	    -o tests/test_core_asan tests/test_core.c $(CORE:.o=.c) -lm
 	./tests/test_core_asan
 
@@ -126,7 +130,7 @@ WCC      = $(WINHOST)-gcc
 WCFLAGS  = -O2 -g -fno-omit-frame-pointer -std=gnu99 -D_FILE_OFFSET_BITS=64 -D_WIN32_WINNT=0x0601 -DWINVER=0x0601 \
            -D__USE_MINGW_ANSI_STDIO=1 -mms-bitfields $(if $(filter i686%,$(WINHOST)),-march=i686 -msse2 -mfpmath=sse) \
            -Wall -Wextra -Wno-unused-parameter -Wno-format $(I18N) \
-           -Icore/winstub -I$(WINROOT)/include -include core/sas_compat.h
+           -Icore/winstub $(SACFLAGS) -I$(WINROOT)/include -include core/sas_compat.h
 WLIBS    = -L$(WINROOT)/lib -lintl -lz -lgdi32 -lshell32 -lm
 WCORE    = $(CORE:%.o=$(WB)/%.o)
 WUI      = $(UI:%.o=$(WB)/%.o) $(WB)/ui/photometria-rc.o
@@ -144,11 +148,11 @@ $(WB)/tests/test_core.exe: tests/test_core.c $(WCORE)
 	@mkdir -p $(dir $@)
 	$(WCC) $(WCFLAGS) -static-libgcc -o $@ $^ $(WLIBS)
 
-$(WB)/core/%.o: core/%.c core/*.h
+$(WB)/core/%.o: core/%.c core/*.h core/sac/*.h
 	@mkdir -p $(dir $@)
 	$(WCC) $(WCFLAGS) -c -o $@ $<
 
-$(WB)/ui/%.o: ui/%.c ui/*.h core/*.h
+$(WB)/ui/%.o: ui/%.c ui/*.h core/*.h core/sac/*.h
 	@mkdir -p $(dir $@)
 	$(WCC) $(WCFLAGS) -Wno-deprecated-declarations $$($(WPKG) --cflags gtk+-2.0) -c -o $@ $<
 
@@ -162,21 +166,21 @@ $(WB)/locale/%/LC_MESSAGES/photometria.mo: po/%.po
 
 clean:
 	rm -rf locale $(WB)
-	rm -f $(APP) core/*.o core/ag/*.o ui/*.o tests/test_core tests/test_core_asan tests/fuzz tests/mkfield tests/mkseries
+	rm -f $(APP) core/*.o core/sac/*.o ui/*.o tests/test_core tests/test_core_asan tests/fuzz tests/mkfield tests/mkseries
 
 
 fuzz:
-	$(CC) -std=gnu99 -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all \
+	$(CC) $(SACFLAGS) -std=gnu99 -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all \
 	    -fno-omit-frame-pointer -o tests/fuzz tests/fuzz.c $(CORE:.o=.c) -lm
 	./tests/fuzz 4000
 
 .PHONY: icon install-icon all test asan fuzz install clean uninstall windows
 
 tests/mkfield: tests/mkfield.c $(CORE:.o=.c) core/*.h
-	$(CC) $(CPPFLAGS) $(CFLAGS) -o $@ tests/mkfield.c $(CORE:.o=.c) $(LDLIBS)
+	$(CC) $(CPPFLAGS) $(SACFLAGS) $(CFLAGS) -o $@ tests/mkfield.c $(CORE:.o=.c) $(LDLIBS)
 
 tests/mkseries: tests/mkseries.c $(CORE:.o=.c) core/*.h
-	$(CC) $(CPPFLAGS) $(CFLAGS) -o $@ tests/mkseries.c $(CORE:.o=.c) $(LDLIBS)
+	$(CC) $(CPPFLAGS) $(SACFLAGS) $(CFLAGS) -o $@ tests/mkseries.c $(CORE:.o=.c) $(LDLIBS)
 
 # Las referencias se incluyen como texto en el programa.
 ui/refs.inc: docs/REFERENCIAS.md

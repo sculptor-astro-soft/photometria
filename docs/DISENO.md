@@ -476,10 +476,10 @@ Las operaciones de esta versión todavía no pasan por la tabla de operaciones (
 
 ### Estado de la 0.8 (1-dic-2026): WCS y región con estadística
 
-- **Resolver placa** (`core/platesolve.c`, `ui/solve.c`, Analizar → Resolver placa, Ctrl+P). Usa el núcleo de Astrographia copiado en `core/ag/` (catalog, plate, wcs, match; commit 1028d29) con dos adaptadores: `ag/fits.h` (su Header es el PmHeader de Photometria) y `ag/detect.h` (solo la estructura Star). Detección de Photometria (300 más brillantes, coordenadas −0.5 para la convención de Astrographia), catálogo Gaia DR3 por VizieR, paquetes `.uast` de Uranographia o CSV; propagación a la época de la imagen; `plate_solve` + `plate_to_sip` + `wcs_to_header`. Antes de escribir se borran CDELT/CROTA/PC/PV y SIP anteriores. Configuración en `~/.config/photometria/astrometria.conf`.
+- **Resolver placa** (`core/platesolve.c`, `ui/solve.c`, Analizar → Resolver placa, Ctrl+P). Usa el núcleo común Sculptor Astro Core, subárbol en `core/sac/` (catalog, plate, photband, wcs, match, hdrfix): `core/sac_host.h` le da el PmHeader de Photometria como su `Header` (`-DSAC_HOST_HEADER`) y la estructura Star viene de `core/sac/star.h`. Detección de Photometria (300 más brillantes, coordenadas −0.5 para la convención de Astrographia), catálogo Gaia DR3 por VizieR, paquetes `.uast` de Uranographia o CSV; propagación a la época de la imagen; `plate_solve` + `plate_to_sip` + `wcs_to_header`. Antes de escribir se borran CDELT/CROTA/PC/PV y SIP anteriores. Configuración en `~/.config/photometria/astrometria.conf`.
 - Con WCS la mirilla muestra α y δ (`pm_pix2sky`).
 - **Región con estadística** (`ui/region.c`): botón izquierdo arrastrado = rectángulo fijo con estadística en el panel Región; clic = borrarlo (si no hay región, el clic sigue fijando la medición). Paneo solo con el botón del medio o las flechas.
-- Decisión pendiente que esto adelanta: el núcleo común. Mientras no exista `sculptor-astro-core`, los arreglos se hacen en Astrographia y se vuelven a copiar a `core/ag/` (ver `core/ag/README`).
+- Núcleo común: desde el 7-dic-2026 es el repo `sculptor-astro-core`, como subárbol en `core/sac/` (`git subtree pull --prefix=core/sac … main --squash`). Los arreglos se hacen ahí, no en la copia.
 
 ### Estado de la 0.9 (1-dic-2026): isofotas, cometas y deconvolución
 
