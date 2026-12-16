@@ -1,5 +1,5 @@
 #define _GNU_SOURCE
-/* Photometria — ventana de calibración (bias, dark, flat, overscan).
+/* Photometria — ventana de calibración (bias, dark, flat, fringing, overscan).
  * Copyright (C) 2026 Sculptor Astro Soft. GPL v3 o posterior. */
 #include "app.h"
 #include "../core/calib.h"
@@ -11,10 +11,13 @@
 #include <string.h>
 #include <strings.h>
 
-enum { K_BIAS = 0, K_DARK, K_FLAT, K_LIGHT, K_N };
+enum { K_BIAS = 0, K_DARK, K_FLAT, K_FRINGE, K_LIGHT, K_N };
+enum { K_NMASTER = K_LIGHT };
 enum { C_NAME, C_EXP, C_FILT, C_SIZE, C_PATH, C_DOC, C_COLS };
 
-static const char *const kname[K_N] = { "Bias", "Dark", "Flat", "Light" };
+/* Los nombres de las pestañas y de los masters van siempre en inglés, como
+ * se los conoce en todos los idiomas (decidido por el usuario el 6-dic-2026). */
+static const char *const kname[K_N] = { "Bias", "Dark", "Flat", "Fringing", "Light" };
 
 static struct {
     GtkWidget *win, *nb, *msgs, *progress, *cancel;
@@ -24,7 +27,8 @@ static struct {
     GtkWidget *trim, *trim_hdr, *trim_sec;
     GtkWidget *comb, *kappa, *scale_dark, *flat_norm, *flat_min;
     GtkWidget *out_win, *out_dir, *out_folder, *prefix;
-    GtkWidget *mstat[3];
+    GtkWidget *mstat[K_NMASTER];
+    GtkWidget *fr_apply, *fr_shift, *fr_mask, *fr_bg;
     PmMasters m;
     int dirty, busy, cancel_flag;
 } K;
@@ -116,6 +120,7 @@ static int kind_of(const PmHeader *h, const char *name)
     if (strcasestr(s, "bias") || strcasestr(s, "zero") || strcasestr(s, "offset")) return K_BIAS;
     if (strcasestr(s, "dark")) return K_DARK;
     if (strcasestr(s, "flat")) return K_FLAT;
+    if (strcasestr(s, "fring")) return K_FRINGE;
     return K_LIGHT;
 }
 
@@ -248,6 +253,10 @@ static int read_params(PmCalibParams *p)
     p->flat_min = gtk_spin_button_get_value(GTK_SPIN_BUTTON(K.flat_min));
     /* Presupuesto: 256 MB o menos (pensado para máquinas de 4 GB). */
     p->mem_budget = (size_t)256 << 20;
+    p->fringe_apply = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(K.fr_apply));
+    p->fringe_shift = gtk_spin_button_get_value(GTK_SPIN_BUTTON(K.fr_shift));
+    p->fringe_mask = gtk_spin_button_get_value(GTK_SPIN_BUTTON(K.fr_mask));
+    p->fringe_bg = gtk_spin_button_get_value_as_int(GTK_SPIN_BUTTON(K.fr_bg));
     return 0;
 }
 
@@ -270,7 +279,7 @@ static void on_changed(GtkWidget *w, gpointer d)
 
 static void master_label(int k)
 {
-    PmImage *m = k == 0 ? K.m.bias : k == 1 ? K.m.dark : K.m.flat;
+    PmImage *m = k == K_BIAS ? K.m.bias : k == K_DARK ? K.m.dark : k == K_FLAT ? K.m.flat : K.m.fringe;
     char t[160];
     g_strlcpy(t, _("sin master"), sizeof t);
     if (m) {
@@ -278,7 +287,10 @@ static void master_label(int k)
         pm_header_get_int(m->hdr, "NCOMBINE", &n);
         int o = snprintf(t, sizeof t, _("master %d×%d de %ld"), m->w, m->h, n);
         if (k == 1) snprintf(t + o, sizeof t - (size_t)o, ", %g s, %s", K.m.dark_exp, K.m.dark_thermal ? _("sin bias (escalable)") : _("con bias"));
-        if (k == 2 && K.m.flat_filter[0]) snprintf(t + o, sizeof t - (size_t)o, _(", filtro %s"), K.m.flat_filter);
+        if (k == K_FLAT && K.m.flat_filter[0]) snprintf(t + o, sizeof t - (size_t)o, _(", filtro %s"), K.m.flat_filter);
+        if (k == K_FRINGE)
+            snprintf(t + o, sizeof t - (size_t)o, _("%s%s, %d pares de control"), K.m.fringe_filter[0] ? _(", filtro ") : "",
+                     K.m.fringe_filter, K.m.nfringe_pairs);
     }
     gtk_label_set_text(GTK_LABEL(K.mstat[k]), t);
 }
@@ -303,9 +315,14 @@ static int use_existing(int k, const PmCalSrc *s, int n)
         if (pm_header_get_str(img->hdr, "DARKTERM", v, sizeof v)) th = v[0] == 'T';
         K.m.dark_exp = e;
         K.m.dark_thermal = (int)th;
-    } else {
+    } else if (k == K_FLAT) {
         pm_image_free(K.m.flat); K.m.flat = img;
         pm_header_get_str(img->hdr, "FILTER", K.m.flat_filter, sizeof K.m.flat_filter);
+    } else {
+        pm_image_free(K.m.fringe); K.m.fringe = img;
+        K.m.fringe_filter[0] = 0;
+        pm_header_get_str(img->hdr, "FILTER", K.m.fringe_filter, sizeof K.m.fringe_filter);
+        pm_fringe_prepare(&K.m);
     }
     say(_("%s: se usa el master ya armado %s."), kname[k], pm_image_name(img));
     return 1;
@@ -313,7 +330,7 @@ static int use_existing(int k, const PmCalSrc *s, int n)
 
 static PmImage **master_slot(int k)
 {
-    return k == K_BIAS ? &K.m.bias : k == K_DARK ? &K.m.dark : &K.m.flat;
+    return k == K_BIAS ? &K.m.bias : k == K_DARK ? &K.m.dark : k == K_FLAT ? &K.m.flat : &K.m.fringe;
 }
 
 /* Arma un master con su lista (o toma el ya armado si es uno solo). */
@@ -339,7 +356,10 @@ static int build_one(int k, const PmCalibParams *p)
         PmImage *mm = *master_slot(k);
         PmStats st;
         pm_stats_image(mm, mm->nchan == 3 ? 1 : 0, &st);
-        say(_("Master %s listo: %d×%d, mediana %.6g, σ %.4g."), kname[k], mm->w, mm->h, st.median, st.sigma);
+        if (k == K_FRINGE)
+            say(_("Master %s listo: %d×%d, con %d de %d imágenes, σ %.2f %% del cielo, %d pares de control."), kname[k], mm->w, mm->h,
+                K.m.fringe_used, K.m.fringe_total, 100 * st.sigma, K.m.nfringe_pairs);
+        else say(_("Master %s listo: %d×%d, mediana %.6g, σ %.4g."), kname[k], mm->w, mm->h, st.median, st.sigma);
         pm_log("calib.master", "tipo=%s n=%d metodo=%s overscan=%d", kname[k], n, pm_combine_name(p->comb), p->os_mode);
     }
     master_label(k);
@@ -353,8 +373,9 @@ static int build_masters(void)
     PmCalibParams p;
     if (read_params(&p)) return -1;
     pm_masters_free(&K.m);
-    for (int k = 0; k < 3; k++) master_label(k);
-    for (int k = K_BIAS; k <= K_FLAT; k++)
+    for (int k = 0; k < K_NMASTER; k++) master_label(k);
+    /* el de franjas al final: se arma con bias, dark y flat aplicados */
+    for (int k = K_BIAS; k <= K_FRINGE; k++)
         if (build_one(k, &p)) return -1;
     K.dirty = 0;
     return 0;
@@ -363,7 +384,7 @@ static int build_masters(void)
 /* Abre una copia del master k como imagen nueva (sin guardar). */
 static void open_master(int k, const char *dir)
 {
-    static const char *const names[3] = { "master_bias.fits", "master_dark.fits", "master_flat.fits" };
+    static const char *const names[K_NMASTER] = { "master_bias.fits", "master_dark.fits", "master_flat.fits", "master_fringe.fits" };
     PmImage *m = *master_slot(k);
     if (!m) return;
     PmImage *c = pm_image_copy(m);
@@ -371,33 +392,33 @@ static void open_master(int k, const char *dir)
     pm_image_set_path(c, p);
     g_free(p);
     c->modified = 1;
-    pm_open_image(c, k == K_FLAT ? PM_PRESET_BRIGHT : PM_PRESET_AUTO);
+    pm_open_image(c, k == K_FLAT || k == K_FRINGE ? PM_PRESET_BRIGHT : PM_PRESET_AUTO);
 }
 
 static void on_masters(GtkButton *b, gpointer d)
 {
     if (K.busy) return;
     set_busy(1);
-    if (build_masters() == 0 && !K.m.bias && !K.m.dark && !K.m.flat) say(_("Las listas de bias, dark y flat están vacías."));
+    if (build_masters() == 0 && !K.m.bias && !K.m.dark && !K.m.flat && !K.m.fringe) say(_("Las listas de Bias, Dark, Flat y Fringing están vacías."));
     set_busy(0);
 }
 
 static void on_show_masters(GtkButton *b, gpointer d)
 {
-    if (K.dirty || (!K.m.bias && !K.m.dark && !K.m.flat)) {
+    if (K.dirty || (!K.m.bias && !K.m.dark && !K.m.flat && !K.m.fringe)) {
         set_busy(1);
         int r = build_masters();
         set_busy(0);
         if (r) return;
     }
-    for (int k = 0; k < 3; k++) open_master(k, NULL);
+    for (int k = 0; k < K_NMASTER; k++) open_master(k, NULL);
 }
 
 /* ---------- calibrar ---------- */
 
 static int ensure_masters(void)
 {
-    if (!K.dirty && (K.m.bias || K.m.dark || K.m.flat)) return 0;
+    if (!K.dirty && (K.m.bias || K.m.dark || K.m.flat || K.m.fringe)) return 0;
     return build_masters();
 }
 
@@ -424,8 +445,10 @@ static int calibrate_one(PmImage *raw, const PmCalibParams *p, int to_disk, cons
     if (msg[0]) say("%s: %s", pm_image_name(raw), msg);
     char *path = out_path(raw, to_disk ? dir : NULL);
     pm_image_set_path(out, path);
-    pm_log("calib", "file=%s out=%s bias=%d dark=%d flat=%d overscan=%d", raw->path ? raw->path : "-", path,
-           K.m.bias != NULL, K.m.dark != NULL, K.m.flat != NULL, p->os_mode);
+    double fs = NAN;
+    pm_header_get_double(out->hdr, "FRINGCOR", &fs);
+    pm_log("calib", "file=%s out=%s bias=%d dark=%d flat=%d fringing=%g overscan=%d", raw->path ? raw->path : "-", path,
+           K.m.bias != NULL, K.m.dark != NULL, K.m.flat != NULL, fs, p->os_mode);
     if (to_disk) {
         char m2[256];
         if (pm_fits_write(path, out, -32, m2, sizeof m2)) { say(_("%s: no se pudo guardar: %s"), path, m2); r = -1; }
@@ -495,7 +518,33 @@ static void on_calib_all(GtkButton *b, gpointer d)
 
 static void on_cancel(GtkButton *b, gpointer d) { K.cancel_flag = 1; }
 
+static void on_copy_light(GtkButton *b, gpointer d)
+{
+    GtkTreeIter it;
+    gboolean ok = gtk_tree_model_get_iter_first(GTK_TREE_MODEL(K.store[K_LIGHT]), &it);
+    int added = 0;
+    while (ok) {
+        char *name, *exps, *filt, *size, *path;
+        PmDoc *doc;
+        gtk_tree_model_get(GTK_TREE_MODEL(K.store[K_LIGHT]), &it, C_NAME, &name, C_EXP, &exps, C_FILT, &filt, C_SIZE, &size,
+                           C_PATH, &path, C_DOC, &doc, -1);
+        if (!list_has(K_FRINGE, path, doc)) {
+            GtkTreeIter n;
+            gtk_list_store_append(K.store[K_FRINGE], &n);
+            gtk_list_store_set(K.store[K_FRINGE], &n, C_NAME, name, C_EXP, exps, C_FILT, filt, C_SIZE, size, C_PATH, path, C_DOC, doc, -1);
+            added++;
+        }
+        g_free(name); g_free(exps); g_free(filt); g_free(size); g_free(path);
+        ok = gtk_tree_model_iter_next(GTK_TREE_MODEL(K.store[K_LIGHT]), &it);
+    }
+    if (added) K.dirty = 1;
+    else say(_("La lista de Light está vacía (o ya están todas en Fringing)."));
+}
+
 /* ---------- construcción ---------- */
+
+static GtkWidget *lab(const char *t);
+static GtkWidget *spin(double lo, double hi, double st, int dig, double v);
 
 static GtkWidget *list_page(int k)
 {
@@ -535,7 +584,51 @@ static GtkWidget *list_page(int k)
     gtk_box_pack_end(GTK_BOX(bb), clr, FALSE, FALSE, 0);
     gtk_box_pack_end(GTK_BOX(bb), rem, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(vb), bb, FALSE, FALSE, 0);
-    if (k < 3) {
+    if (k == K_FRINGE) {
+        GtkWidget *cp = gtk_button_new_with_label(_("Copiar de Light"));
+        gtk_widget_set_tooltip_text(cp, _("Usar las mismas imágenes de la pestaña Light"));
+        g_signal_connect(cp, "clicked", G_CALLBACK(on_copy_light), NULL);
+        gtk_box_pack_start(GTK_BOX(bb), cp, FALSE, FALSE, 0);
+        GtkWidget *f = gtk_frame_new(_("Patrón de franjas"));
+        GtkWidget *t = gtk_table_new(4, 2, FALSE);
+        gtk_container_set_border_width(GTK_CONTAINER(t), 4);
+        gtk_table_set_row_spacings(GTK_TABLE(t), 2);
+        gtk_table_set_col_spacings(GTK_TABLE(t), 4);
+        K.fr_apply = gtk_check_button_new_with_label(_("Restar las franjas al calibrar"));
+        gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(K.fr_apply), TRUE);
+        gtk_widget_set_tooltip_text(K.fr_apply, _("Después de bias, dark y flat se resta el patrón escalado en cada imagen: la escala sale de "
+                                                "pares de puntos en máximos y mínimos de las franjas (Snodgrass y Carry 2013)"));
+        g_signal_connect(K.fr_apply, "toggled", G_CALLBACK(on_changed), NULL);
+        K.fr_shift = spin(0, 20, 0.5, 1, 2);
+        gtk_widget_set_tooltip_text(K.fr_shift, _("Para armar el patrón se usan solo imágenes cuyas estrellas estén corridas al menos esto "
+                                                "(en FWHM) respecto de las ya elegidas, así ningún lugar queda tapado por la misma estrella "
+                                                "en todas. 0 = usar todas. Si quedan menos de 3, se usan todas"));
+        K.fr_mask = spin(1, 8, 0.5, 1, 2.5);
+        gtk_widget_set_tooltip_text(K.fr_mask, _("Radio del círculo que se tapa alrededor de cada estrella detectada, en FWHM (más grande para "
+                                               "las brillantes). Más grande deja menos luz de las alas; más chico deja más píxeles"));
+        K.fr_bg = spin(0, 4096, 16, 0, 0);
+        gtk_widget_set_tooltip_text(K.fr_bg, _("Lado de las celdas con las que se quita del patrón la variación de gran escala (gradientes, "
+                                             "luz parásita), en px. Tiene que ser varias veces la separación entre franjas. 0 = automático (un "
+                                             "cuarto del lado menor de la imagen)"));
+        gtk_table_attach(GTK_TABLE(t), K.fr_apply, 0, 2, 0, 1, GTK_FILL, 0, 0, 0);
+        gtk_table_attach(GTK_TABLE(t), lab(_("Corrimiento mínimo (FWHM)")), 0, 1, 1, 2, GTK_FILL, 0, 0, 0);
+        gtk_table_attach(GTK_TABLE(t), K.fr_shift, 1, 2, 1, 2, GTK_FILL, 0, 0, 0);
+        gtk_table_attach(GTK_TABLE(t), lab(_("Máscara de estrellas (FWHM)")), 0, 1, 2, 3, GTK_FILL, 0, 0, 0);
+        gtk_table_attach(GTK_TABLE(t), K.fr_mask, 1, 2, 2, 3, GTK_FILL, 0, 0, 0);
+        gtk_table_attach(GTK_TABLE(t), lab(_("Fondo de gran escala (px)")), 0, 1, 3, 4, GTK_FILL, 0, 0, 0);
+        gtk_table_attach(GTK_TABLE(t), K.fr_bg, 1, 2, 3, 4, GTK_FILL, 0, 0, 0);
+        gtk_container_add(GTK_CONTAINER(f), t);
+        GtkWidget *hint = gtk_label_new(NULL);
+        gtk_label_set_markup(GTK_LABEL(hint), _("<small>Imágenes de la noche del mismo filtro (R, I, z), mejor con <i>dithering</i> "
+                                               "(movidas unos segundos de arco entre tomas). Los flats no sirven: las franjas las hacen "
+                                               "las líneas de emisión del cielo nocturno. Un master ya armado («Master Fringe») sirve "
+                                               "para otras noches con la misma cámara y filtro.</small>"));
+        gtk_label_set_line_wrap(GTK_LABEL(hint), TRUE);
+        gtk_misc_set_alignment(GTK_MISC(hint), 0, 0.5);
+        gtk_box_pack_start(GTK_BOX(vb), f, FALSE, FALSE, 0);
+        gtk_box_pack_start(GTK_BOX(vb), hint, FALSE, FALSE, 0);
+    }
+    if (k < K_NMASTER) {
         K.mstat[k] = gtk_label_new(_("sin master"));
         gtk_misc_set_alignment(GTK_MISC(K.mstat[k]), 0, 0.5);
         gtk_box_pack_start(GTK_BOX(vb), K.mstat[k], FALSE, FALSE, 0);
@@ -698,8 +791,9 @@ static void build(void)
     gtk_box_pack_start(GTK_BOX(right), fc, FALSE, FALSE, 0);
 
     GtkWidget *eq = gtk_label_new(NULL);
-    gtk_label_set_markup(GTK_LABEL(eq), _("<small>Calibrada = (L − B − D·t<sub>L</sub>/t<sub>D</sub>) / F\n"
-                                        "B: master bias · D: master dark sin bias · F: master flat normalizado a 1\n"
+    gtk_label_set_markup(GTK_LABEL(eq), _("<small>Calibrada = (L − B − D·t<sub>L</sub>/t<sub>D</sub>) / F − s·R\n"
+                                        "B: master Bias · D: master Dark sin bias · F: master Flat normalizado a 1\n"
+                                        "R: master Fringing (franjas, en fracción del cielo) · s: su escala en cada imagen\n"
                                         "Sin bias ni overscan: (L − D) / F, con D de la misma exposición</small>"));
     gtk_misc_set_alignment(GTK_MISC(eq), 0, 0.5);
     gtk_label_set_line_wrap(GTK_LABEL(eq), TRUE);
@@ -748,9 +842,10 @@ static void build(void)
     gtk_widget_show_all(outer);
     gtk_widget_set_sensitive(K.cancel, FALSE);
     on_changed(NULL, NULL);
-    say(_("1. Cargá bias, dark y flat (de la sesión o del disco) en sus pestañas.\n"
+    say(_("1. Cargá Bias, Dark y Flat (de la sesión o del disco) en sus pestañas.\n"
         "2. Si tu cámara no tiene bias, elegí un modo de overscan.\n"
-        "3. «Calibrar la imagen activa» o, en la pestaña Light, «Calibrar todas las Light».\n"
+        "3. Si las imágenes en R o I muestran franjas (cámaras de iluminación trasera), cargá imágenes de la noche en Fringing.\n"
+        "4. «Calibrar la imagen activa» o, en la pestaña Light, «Calibrar todas las Light».\n"
         "Los masters se arman solos si faltan o si cambió algo."));
 }
 
@@ -781,7 +876,7 @@ int pm_calib_current(const PmMasters **m, PmCalibParams *p)
     if (!K.win) return -1;
     if (read_params(p)) return -1;
     if (ensure_masters()) return -1;
-    if (!K.m.bias && !K.m.dark && !K.m.flat && p->os_mode == PM_OS_OFF) return -1;
+    if (!K.m.bias && !K.m.dark && !K.m.flat && !(K.m.fringe && p->fringe_apply) && p->os_mode == PM_OS_OFF) return -1;
     *m = &K.m;
     return 0;
 }

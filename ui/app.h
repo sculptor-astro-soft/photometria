@@ -11,7 +11,7 @@
 #include "../core/stretch.h"
 #include "../core/calib.h"
 
-#define PM_VERSION "0.11"
+#define PM_VERSION "0.12"
 
 /* Telescopio, cámara y punto cero (ui/config.c). */
 typedef struct {
