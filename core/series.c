@@ -14,6 +14,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "sas_compat.h"
 
 void pm_series_init(PmSeries *s)
 {
@@ -91,7 +92,7 @@ int pm_series_add(PmSeries *s, const char *path, char *msg, size_t len)
     PmFrame *f = &s->f[s->n];
     memset(f, 0, sizeof *f);
     f->path = strdup(path);
-    const char *b = strrchr(path, '/');
+    const char *b = sas_last_sep(path);
     f->name = strdup(b ? b + 1 : path);
     f->w = w; f->h = hh; f->nchan = nc;
     frame_meta(s, f, h);

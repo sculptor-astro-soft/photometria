@@ -8,3 +8,5 @@
 locale/
 tests/mkseries
 ui/refs.inc
+/build-win/
+__pycache__/

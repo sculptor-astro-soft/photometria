@@ -158,6 +158,67 @@ Las isofotas ya no fallan con planetas y la Luna sobre cielo negro sin ruido: el
   H; H se lleva a V con el color V − R) y la **elongación mínima** a/b ≥ 10^(0.4·A), con la amplitud llevada a
   fase 0 según el tipo.
 
+### Variables: mínimos y O−C (desde la 0.13)
+
+**Analizar → Variables: mínimos y O−C**, con las curvas `.pmcurve` de cada noche:
+
+- **Tiempos de mínimo** por **Kwee y van Woerden** (1956), con su error. Sin efeméride se mide el mínimo más profundo
+  de cada noche; con T0 y período se buscan todos los mínimos primarios y secundarios que caen en cada curva. La
+  ventana alrededor del mínimo se elige sola o se fija en horas, y se ve en el gráfico del mínimo elegido.
+- **Mínimos publicados** desde una tabla (HJD, error, p o s) para extender el diagrama hacia atrás.
+- **Diagrama O−C** con efeméride **lineal** o **cuadrática**: T0 y P con sus errores y, con la cuadrática, el cambio
+  del período dP/dt en segundos por año. La nueva efeméride se puede tomar como referencia y los mínimos se guardan
+  en CSV.
+- **Estimaciones físicas**: temperatura efectiva por el color B−V (Ballesteros 2012) y magnitud absoluta y distancia
+  por la relación período-luminosidad de Cefeidas clásicas, RR Lyrae o δ Scuti, con el enrojecimiento.
+
+### Cometas: coma, cola y estallidos (desde la 0.13)
+
+**Analizar → Cometa: coma, cola y estallidos**, además de la ventana de actividad y Afρ:
+
+- **Perfil de la coma**: pendiente del brillo superficial contra ρ en escala log-log, con un resto de cielo libre en
+  el ajuste (una coma 1/ρ llena la imagen y el anillo de cielo queda dentro). −1 es una coma estacionaria (Afρ vale);
+  −1.5, una coma barrida por la presión de radiación.
+- **Producción de polvo** en kg/s desde Afρ, con el radio, la densidad, el albedo y la velocidad de los granos.
+- **Cola y chorros**: perfil azimutal en un anillo alrededor del núcleo, con el ángulo de posición del máximo (con el
+  WCS de la placa), la dirección **antisolar** calculada con el Sol de la fecha y −v (de JPL Horizons).
+- **Período por chorros**: el ángulo del máximo en todas las imágenes abiertas; el giro en grados por hora da el
+  período, y el periodograma del seno del ángulo sirve también si el chorro oscila.
+- **Estallidos** en las curvas `.pmcurve` del cometa: puntos más brillantes que la mediana de los días anteriores en
+  más de un umbral en magnitudes y en σ, con el intervalo en que empezó cada uno.
+
+### Galaxias: isofotas y perfil (desde la 0.13)
+
+**Analizar → Galaxia: isofotas y perfil**:
+
+- **Isofotas elípticas** por el método de **Jedrzejewski** (1987), desde un semieje inicial hacia afuera y hacia
+  adentro: centro, elipticidad y ángulo de cada una, con los armónicos de orden 3 y 4 (a4 > 0 disco, < 0 caja). Las
+  estrellas del contorno se descartan con un recorte a 3σ, y cuando el gradiente se pierde en el ruido la geometría
+  queda fija. Las elipses se dibujan sobre la imagen.
+- **Perfil de brillo superficial** en mag/″² (con el punto cero, la exposición y la escala del WCS), contra a o a^(1/4),
+  y elipticidad, ángulo de posición en el cielo y a4 contra el radio.
+- **Ajuste de Sérsic** o de **bulbo + disco** (de Vaucouleurs o Sérsic más exponencial) con n, r_e, μ_e, h, μ_0 y B/T.
+- **Fotometría integrada**: curva de crecimiento, magnitud total, radio efectivo, radio de Petrosian y concentración
+  C = 5 log(r80/r20).
+- **Modelo y residuo** como imágenes nuevas: la imagen menos el modelo deja a la vista barras, brazos, anillos y
+  polvo.
+
+### Estrellas dobles: speckle (desde la 0.13)
+
+**Analizar → Estrellas dobles: speckle**, con un video de cuadros de pocos milisegundos (SER, AVI sin comprimir o
+una serie de FITS o BMP):
+
+- **Interferometría speckle** (Labeyrie 1970): espectro de potencia promedio de todos los cuadros y su
+  autocorrelación, con una **estrella de referencia** opcional para quitar la turbulencia y el telescopio. La
+  separación, el ángulo y la diferencia de brillo salen del ajuste de las franjas del espectro, que funciona también
+  sin referencia si la turbulencia es pareja en todas las direcciones.
+- **Cuadrante**: la autocorrelación no distingue la compañera de su reflejo a 180°; lo decide la **imagen
+  afortunada**, el apilado de los cuadros más nítidos centrados en su píxel más brillante.
+- **ρ, θ y Δm** con el error de cinco subconjuntos de cuadros, la época en años besselianos y una tabla CSV a la que
+  se van agregando las mediciones. Para pares abiertos, además, la **medición directa** en la imagen afortunada.
+- **Escala y orientación** con la focal y el píxel, o con un video de **deriva** (una estrella cruzando el campo con
+  el motor apagado), que da la escala y la dirección del oeste; una casilla para la imagen espejada por una diagonal.
+
 ### Cámara y óptica (desde la 0.13)
 
 **Analizar → Equipo**, para conocer el instrumento con imágenes de calibración:
@@ -704,6 +765,7 @@ photometria --export imagen.fits falso.png --cmap viridis   # con falso color
 photometria --calc "(A-B)/median(A-B)" cociente.fits a.fits b.fits   # operación entre imágenes (A, B… en orden)
 photometria --tofits jupiter_0001.bmp jupiter_0001.fits
 photometria --phase noches.csv --model hg         # curva de fase: H y G con el intervalo del 95 % (hg, hg12, hg1g2)
+photometria --minimum noche*.pmcurve              # tiempo del mínimo de cada noche (Kwee y van Woerden)
 photometria --diferencial --estrellas campo.pmdiff --medir *.fits   # fotometría diferencial por lote
 photometria --fix-header *.fits                   # lo que se puede completar o corregir en las cabeceras
 photometria --fix-header --apply --backup *.fits  # y lo escribe (solo la cabecera), con copia .bak
@@ -784,6 +846,17 @@ git subtree pull --prefix=core/sac https://github.com/sculptor-astro-soft/sculpt
   542); H, G12\* de Penttilä et al. (2016, Planet. Space Sci. 123, 117). Método y datos de prueba de Tancredi et al.
   (2012, Minor Planet Bull. 39, 14). Diámetro: Fowler y Chillemi (1992) y Harris y Lagerros (2002); albedos por tipo
   de Mainzer et al. (2011) y DeMeo y Carry (2013); amplitud y fase: Zappalà et al. (1990, A&A 231, 548).
+- Variables: tiempos de mínimo de Kwee y van Woerden (1956, BAN 12, 327); temperatura por B−V de Ballesteros (2012,
+  EPL 97, 34008); relaciones período-luminosidad de Benedict et al. (2007, AJ 133, 1810) para Cefeidas, Catelan y
+  Cortés (2008, ApJ 676, L135) para RR Lyrae y McNamara et al. (2004) para δ Scuti.
+- Cometas: pendiente del perfil de Jewitt y Meech (1987, ApJ 317, 992); producción de polvo de Jorda (1995) según
+  Lorin y Rousselot (2007, MNRAS 376, 881), con la velocidad de Rousselot (2008, A&A 480, 543); Sol de Meeus
+  (*Astronomical Algorithms*, cap. 25).
+- Galaxias: isofotas elípticas de Jedrzejewski (1987, MNRAS 226, 747) como en IRAF/STSDAS `ellipse` y photutils
+  `isophote`; perfil de Sérsic (1963) con b_n de Ciotti y Bertin (1999, A&A 352, 447); radio de Petrosian (1976,
+  ApJ 209, L1) con η = 0.2 como en el SDSS; concentración de Bershady, Jangren y Conselice (2000, AJ 119, 2645).
+- Estrellas dobles: interferometría speckle de Labeyrie (1970, A&A 6, 85); lectura de SER y AVI tomada de
+  Planetographia.
 - Cámara: curva de transferencia de fotones de Janesick (2007, *Photon Transfer*, SPIE) y Howell (2006,
   *Handbook of CCD Astronomy*).
 - Los métodos y las fuentes de cada parte, con sus referencias, están en [`docs/REFERENCIAS.md`](docs/REFERENCIAS.md)
