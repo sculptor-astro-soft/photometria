@@ -15,6 +15,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "sas_compat.h"
 
 /* ---------- catálogo ---------- */
 
@@ -221,7 +222,7 @@ int pm_sc_image_init(PmScImage *im, const char *path, const PmScParams *p, char 
     char m[256];
     if (pm_fits_read_header(path, &h, &w, &hh, &nc, m, sizeof m) != PM_OK) { snprintf(msg, len, "%s: %s", path, m); return -1; }
     im->path = strdup(path);
-    const char *b = strrchr(path, '/');
+    const char *b = sas_last_sep(path);
     im->name = strdup(b ? b + 1 : path);
     im->jd = pm_header_jd_mid(h, 0);
     im->exptime = NAN;

@@ -10,6 +10,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "sas_compat.h"
 
 static void add_msg(char *msg, size_t len, const char *fmt, ...)
 {
@@ -93,7 +94,7 @@ typedef struct {
 
 static const char *base_name(const char *p)
 {
-    const char *s = strrchr(p, '/');
+    const char *s = sas_last_sep(p);
     return s ? s + 1 : p;
 }
 
