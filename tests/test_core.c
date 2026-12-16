@@ -51,6 +51,7 @@
 #include <string.h>
 #include <unistd.h>
 #include <sys/stat.h>
+#include "../core/sas_compat.h"
 
 static int fails, checks;
 #define CHECK(cond, ...) do { checks++; if (!(cond)) { fails++; \
@@ -2969,8 +2970,6 @@ int main(void)
     test_hdrfix();
     if (getenv("PM_KEEP")) printf("dir %s\n", tmpdir);
     printf("%d comprobaciones, %d fallas\n", checks, fails);
-    char cmd[300];
-    snprintf(cmd, sizeof cmd, "rm -rf %s", tmpdir);
-    if (!getenv("PM_KEEP") && system(cmd) != 0) {}
+    if (!getenv("PM_KEEP")) sas_rmtree(tmpdir);
     return fails ? 1 : 0;
 }

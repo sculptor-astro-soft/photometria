@@ -10,6 +10,7 @@
 
 #include <math.h>
 #include <string.h>
+#include "../core/sas_compat.h"
 
 static struct {
     GtkWidget *win, *nb, *info, *calinfo, *tv;
@@ -448,7 +449,7 @@ static void on_import(GtkButton *b, gpointer d)
                 g_free(L.ext);
                 L.ext = v;
                 L.next = n;
-                const char *bn = strrchr(path, '/');
+                const char *bn = sas_last_sep(path);
                 snprintf(L.extname, sizeof L.extname, "%s", bn ? bn + 1 : path);
                 pm_status(1, _("Catálogo: %d estrellas de %s%s"), n, L.extname, bad > 1 ? _(" (se saltearon renglones que no eran datos)") : "");
                 pm_log("limmag.catalog", "file=%s estrellas=%d", path, n);
