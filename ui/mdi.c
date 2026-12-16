@@ -308,6 +308,7 @@ static void win_close(PmWin *w, int force, int activate)
     if (w->has_srect) pm_region_show(NULL);
     g_free(w->see_xy);
     if (--doc->nviews <= 0) {
+        pm_cosmic_forget(doc);
         pm_log("close", "file=%s", doc->img->path ? doc->img->path : "-");
         A.docs = g_list_remove(A.docs, doc);
         pm_image_free(doc->img);
@@ -335,6 +336,7 @@ void pm_doc_close(PmDoc *doc, int force)
         win_close(l->data, force, 0);
     }
     if (!ws) {   /* imagen sin ventanas */
+        pm_cosmic_forget(doc);
         pm_log("close", "file=%s", doc->img->path ? doc->img->path : "-");
         A.docs = g_list_remove(A.docs, doc);
         pm_image_free(doc->img);

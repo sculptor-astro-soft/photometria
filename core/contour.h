@@ -15,6 +15,19 @@ typedef struct PmContours {
  * logarítmica (log = 1, como las isofotas en magnitudes) o lineal. */
 int  pm_contour_levels(double bg, double sigma, double peak, double kmin, int n, int log, double *out);
 
+/* Niveles entre lo y hi (incluidos). Espaciado 0 lineal, 1 logarítmico
+ * (más juntos cerca de lo, como la escala log de la vista), 2 raíz. */
+int  pm_contour_levels_range(double lo, double hi, int n, int spacing, double *out);
+
+/* Lista escrita a mano («100, 200, 400» o con espacios o punto y coma):
+ * ordenada y sin repetidos. Devuelve cuántos leyó (hasta max). */
+int  pm_contour_levels_parse(const char *s, double *out, int max);
+
+/* Promedio en bloques de k×k del canal c dentro de [x0,x1) × [y0,y1) (NaN
+ * se ignoran): para trazar isofotas de imágenes grandes. Devuelve la
+ * grilla (free) y su tamaño; la celda (i, j) cubre x0 + i·k … */
+float *pm_contour_bin(const PmImage *img, int c, int x0, int y0, int x1, int y1, int k, int *bw, int *bh);
+
 /* Curvas del canal c en el rectángulo [x0,x1) × [y0,y1) para cada nivel. */
 int  pm_contours(const PmImage *img, int c, int x0, int y0, int x1, int y1, const double *lev, int nlev, PmContours *out);
 

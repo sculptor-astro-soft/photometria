@@ -10,7 +10,8 @@
 
 const char *pm_transfer_name(PmTransfer t)
 {
-    static const char *const n[] = { N_("Lineal"), N_("Raíz"), N_("Logarítmica"), N_("Asinh"), N_("Ecualización") };
+    static const char *const n[] = { N_("Lineal"), N_("Raíz"), N_("Logarítmica"), N_("Asinh"), N_("Ecualización"),
+                                        N_("Cuadrática"), N_("Potencia"), N_("Sinh") };
     return (t >= 0 && t < PM_TF_COUNT) ? n[t] : "?";
 }
 
@@ -27,6 +28,89 @@ void pm_display_default(PmDisplay *d)
     d->gamma = 1.0;
     d->transfer = PM_TF_LINEAR;
     d->invert = 0;
+    d->cmap = PM_CMAP_GRAY;
+}
+
+const char *pm_cmap_name(PmColormap m)
+{
+    static const char *const n[] = { N_("Grises"), N_("Calor"), N_("Arcoíris"), "Viridis", "Cubehelix",
+                                     N_("Frío"), N_("Divergente"), N_("Bandas") };
+    return (m >= 0 && m < PM_CMAP_COUNT) ? n[m] : "?";
+}
+
+static void lerp_table(const unsigned char (*tb)[3], int n, double t, unsigned char rgb[3])
+{
+    double k = t * (n - 1);
+    int i = (int)k;
+    if (i >= n - 1) i = n - 2;
+    double f = k - i;
+    for (int c = 0; c < 3; c++) rgb[c] = (unsigned char)(tb[i][c] + f * (tb[i + 1][c] - tb[i][c]) + 0.5);
+}
+
+static unsigned char u8(double v)
+{
+    v = v * 255 + 0.5;
+    return (unsigned char)(v < 0 ? 0 : v > 255 ? 255 : v);
+}
+
+void pm_cmap_color(PmColormap m, double t, unsigned char rgb[3])
+{
+    t = t < 0 ? 0 : t > 1 ? 1 : t;
+    switch (m) {
+    case PM_CMAP_HEAT:
+        rgb[0] = u8(3 * t); rgb[1] = u8(3 * t - 1); rgb[2] = u8(3 * t - 2);
+        break;
+    case PM_CMAP_COOL:
+        rgb[0] = u8(3 * t - 2); rgb[1] = u8(3 * t - 1); rgb[2] = u8(3 * t);
+        break;
+    case PM_CMAP_RAINBOW: {
+        static const unsigned char tb[][3] = { { 0, 0, 0 }, { 110, 0, 160 }, { 0, 0, 255 }, { 0, 200, 255 }, { 0, 220, 0 },
+                                               { 255, 240, 0 }, { 255, 128, 0 }, { 255, 0, 0 }, { 255, 255, 255 } };
+        lerp_table(tb, 9, t, rgb);
+        break; }
+    case PM_CMAP_VIRIDIS: {
+        /* matplotlib «viridis» muestreado en 17 puntos */
+        static const unsigned char tb[][3] = { {68,1,84}, {72,24,106}, {71,45,123}, {66,64,134}, {59,82,139}, {51,99,141},
+            {44,114,142}, {38,130,142}, {33,145,140}, {31,160,136}, {40,174,128}, {63,188,115}, {94,201,98},
+            {132,212,75}, {173,220,48}, {216,226,25}, {253,231,37} };
+        lerp_table(tb, 17, t, rgb);
+        break; }
+    case PM_CMAP_CUBEHELIX: {
+        /* Green (2011), parámetros por omisión: inicio 0.5, −1.5 vueltas, h 1, γ 1 */
+        double phi = 2 * M_PI * (0.5 / 3 + 1 - 1.5 * t), a = t * (1 - t) / 2;
+        double cp = cos(phi), sp = sin(phi);
+        rgb[0] = u8(t + a * (-0.14861 * cp + 1.78277 * sp));
+        rgb[1] = u8(t + a * (-0.29227 * cp - 0.90649 * sp));
+        rgb[2] = u8(t + a * (1.97294 * cp));
+        break; }
+    case PM_CMAP_DIVERGING: {
+        static const unsigned char tb[][3] = { { 5, 48, 97 }, { 67, 147, 195 }, { 247, 247, 247 }, { 214, 96, 77 }, { 103, 0, 31 } };
+        lerp_table(tb, 5, t, rgb);
+        break; }
+    case PM_CMAP_BANDS: {
+        static const unsigned char tb[][3] = { { 0, 0, 0 }, { 40, 0, 110 }, { 0, 0, 220 }, { 0, 140, 255 }, { 0, 210, 200 },
+            { 0, 170, 0 }, { 120, 230, 0 }, { 255, 255, 0 }, { 255, 160, 0 }, { 255, 60, 0 }, { 200, 0, 0 }, { 255, 255, 255 } };
+        int k = (int)(t * 12);
+        if (k > 11) k = 11;
+        memcpy(rgb, tb[k], 3);
+        break; }
+    default:
+        rgb[0] = rgb[1] = rgb[2] = u8(t);
+        break;
+    }
+}
+
+double pm_transfer_eval(PmTransfer tf, double t)
+{
+    switch (tf) {
+    case PM_TF_SQRT:   return sqrt(t);
+    case PM_TF_LOG:    return log10(1 + 1000 * t) / 3.0004340774793188;   /* log10(1001) */
+    case PM_TF_ASINH:  return asinh(10 * t) / 2.99822295029797;           /* asinh(10) */
+    case PM_TF_SQUARE: return t * t;
+    case PM_TF_POW:    return (pow(1000, t) - 1) / 999;
+    case PM_TF_SINH:   return sinh(3 * t) / 10.017874927409903;           /* sinh(3) */
+    default:           return t;
+    }
 }
 
 static int ref_channel(const PmImage *img)
@@ -100,18 +184,15 @@ void pm_lut_build(PmLut *lut, const PmDisplay *d, const PmImage *img)
 
     for (int i = 0; i < PM_LUT_SIZE; i++) {
         double t = (double)i / (PM_LUT_SIZE - 1), y;
-        switch (d->transfer) {
-        case PM_TF_SQRT:  y = sqrt(t); break;
-        case PM_TF_LOG:   y = log10(1 + 1000 * t) / 3.0004340774793188; break;  /* log10(1001) */
-        case PM_TF_ASINH: y = asinh(10 * t) / 2.99822295029797; break;           /* asinh(10) */
-        case PM_TF_HISTEQ: y = have_cdf ? cdf[i] : t; break;
-        default:          y = t; break;
-        }
+        y = d->transfer == PM_TF_HISTEQ ? (have_cdf ? cdf[i] : t) : pm_transfer_eval(d->transfer, t);
         if (g != 1.0) y = pow(y, 1.0 / g);
         if (d->invert) y = 1 - y;
         int v = (int)(y * 255 + 0.5);
         lut->v[i] = (unsigned char)(v < 0 ? 0 : v > 255 ? 255 : v);
     }
+    lut->cmap = (d->cmap > 0 && d->cmap < PM_CMAP_COUNT) ? d->cmap : 0;
+    if (lut->cmap)
+        for (int i = 0; i < 256; i++) pm_cmap_color(lut->cmap, i / 255.0, lut->rgb[i]);
 }
 
 void pm_view_to_image(const PmImage *img, const PmView *v, double sx, double sy,
@@ -161,6 +242,9 @@ void pm_render_rgb(const PmImage *img, const PmLut *lut, const PmView *v,
                 r = pm_lut_apply(lut, row[ix]);
                 g = pm_lut_apply(lut, row[plane + (size_t)ix]);
                 b = pm_lut_apply(lut, row[2 * plane + (size_t)ix]);
+            } else if (lut->cmap) {
+                const unsigned char *c = lut->rgb[pm_lut_apply(lut, row[ix])];
+                r = c[0]; g = c[1]; b = c[2];
             } else {
                 r = g = b = pm_lut_apply(lut, row[ix]);
             }

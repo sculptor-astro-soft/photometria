@@ -11,6 +11,9 @@ typedef enum {
     PM_TF_LOG,
     PM_TF_ASINH,
     PM_TF_HISTEQ,
+    PM_TF_SQUARE,       /* t² */
+    PM_TF_POW,          /* (1000^t − 1)/999, como en DS9 */
+    PM_TF_SINH,         /* sinh(3t)/sinh(3) */
     PM_TF_COUNT
 } PmTransfer;
 
@@ -24,11 +27,25 @@ typedef enum {
     PM_PRESET_COUNT
 } PmPreset;
 
+/* Mapas de color (falso color) para imágenes de un canal. */
+typedef enum {
+    PM_CMAP_GRAY = 0,
+    PM_CMAP_HEAT,        /* negro, rojo, amarillo, blanco */
+    PM_CMAP_RAINBOW,     /* violeta … rojo */
+    PM_CMAP_VIRIDIS,     /* perceptualmente uniforme (van der Walt y Smith 2015) */
+    PM_CMAP_CUBEHELIX,   /* Green 2011: brillo creciente, sirve en gris */
+    PM_CMAP_COOL,        /* negro, azul, cian, blanco */
+    PM_CMAP_DIVERGING,   /* azul, blanco, rojo: restas y cocientes */
+    PM_CMAP_BANDS,       /* 12 escalones de color: isofotas */
+    PM_CMAP_COUNT
+} PmColormap;
+
 typedef struct {
     double     black, white;   /* en unidades de la imagen (ADU) */
     double     gamma;          /* medios tonos: salida = t^(1/gamma) */
     PmTransfer transfer;
     int        invert;
+    int        cmap;           /* PmColormap; solo imágenes de un canal */
 } PmDisplay;
 
 #define PM_LUT_SIZE 4096
@@ -36,10 +53,19 @@ typedef struct {
 typedef struct {
     unsigned char v[PM_LUT_SIZE];
     double black, white;
+    int    cmap;               /* 0: grises */
+    unsigned char rgb[256][3]; /* el mapa de color, si cmap != 0 */
 } PmLut;
 
 const char *pm_transfer_name(PmTransfer t);
 const char *pm_preset_name(PmPreset p);
+const char *pm_cmap_name(PmColormap m);
+
+/* Color del mapa m en t ∈ [0, 1]. */
+void pm_cmap_color(PmColormap m, double t, unsigned char rgb[3]);
+
+/* Función de transferencia sola (t ∈ [0, 1] → [0, 1]); no cubre la ecualización. */
+double pm_transfer_eval(PmTransfer tf, double t);
 
 void pm_display_default(PmDisplay *d);
 

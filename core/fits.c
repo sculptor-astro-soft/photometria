@@ -308,6 +308,24 @@ int pm_fits_read(const char *path, int hdu, PmImage **out, char *msg, size_t msg
     uint64_t avail = fsize > u.data_offset ? fsize - u.data_offset : 0;
     uint64_t can = avail / (uint64_t)bpp;
     if (can < npix) msg_append(msg, msglen, _("archivo truncado: faltan datos, completados con NaN"));
+    /* Un FITS copiado como texto (correo, chat, algunas nubes) cambia cada
+     * byte que no es ASCII por el carácter de reemplazo UTF-8 (EF BF BD): el
+     * archivo crece y los datos quedan perdidos. Se detecta y se rechaza. */
+    if (avail > npix * (uint64_t)bpp + 2 * 2880 && npix > 1000) {
+        unsigned char probe[65536];
+        fseeko(f, (off_t)u.data_offset, SEEK_SET);
+        size_t got = fread(probe, 1, sizeof probe, f);
+        size_t rep = 0;
+        for (size_t k = 0; k + 2 < got; k++) if (probe[k] == 0xEF && probe[k + 1] == 0xBF && probe[k + 2] == 0xBD) rep++;
+        if (rep > got / 30) {
+            fclose(f);
+            pm_image_free(img);
+            if (msg && msglen)
+                snprintf(msg, msglen, _("archivo dañado: fue copiado como texto y los datos se perdieron (pesa %.1f MB y debería pesar unos %.1f MB); hay que copiarlo de nuevo, por ejemplo dentro de un .zip"),
+                         fsize / 1e6, (u.data_offset + npix * (uint64_t)bpp) / 1e6);
+            return PM_ERR_FMT;
+        }
+    }
 
     /* Conversión por trozos de ~1 MB, para no duplicar la imagen en RAM. */
     enum { CHUNK = 1 << 20 };
