@@ -28,6 +28,13 @@
  * %LOCALAPPDATA% (la misma que usa GLib).  Devuelve out. */
 char *sas_user_data_dir(char *out, size_t n);
 
+/* La carpeta de configuración del usuario, sin la app: $XDG_CONFIG_HOME o ~/.config; en Windows,
+ * %LOCALAPPDATA% (la misma que usa GLib para la configuración). */
+char *sas_user_config_dir(char *out, size_t n);
+
+/* Cuántos procesadores hay (al menos 1). */
+int sas_ncpu(void);
+
 /* La carpeta de caché del usuario, sin la app: $XDG_CACHE_HOME o ~/.cache; en Windows, %LOCALAPPDATA%
  * (la de GLib en Windows es la caché de Internet Explorer). */
 char *sas_user_cache_dir(char *out, size_t n);
@@ -79,9 +86,21 @@ int sas_add_font(const char *path);
 /* stat() con la ruta en UTF-8 (en Windows llena st_mode, st_size y st_mtime). */
 int sas_stat(const char *path, struct stat *st);
 
+/* Lanza un programa en segundo plano, sin ventana y sin esperarlo; con low != 0, con prioridad baja (nice 10
+ * en Linux).  *process: en Windows el HANDLE (GPid para g_child_watch_add); en Linux el pid.  0 si anduvo. */
+int sas_spawn_bg(char *const argv[], int low, void **process);
+
+/* Corre un programa sin ventana y devuelve lo que escribió en la salida (terminado en 0, liberar con free), con
+ * su largo en *len y el código de salida en *code (127: no se encontró).  NULL si no se pudo correr. */
+char *sas_capture(char *const argv[], size_t *len, int *code);
+
+/* ¿Sigue vivo el proceso con ese número? */
+int sas_pid_alive(long pid);
+
 #ifdef _WIN32
 
 /* primero todo lo del sistema que declara los nombres que se redefinen abajo */
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 #include <errno.h>
@@ -106,8 +125,15 @@ int sas_mkstemp(char *tmpl);
 ssize_t sas_pread(int fd, void *buf, size_t n, off_t off);
 char *sas_realpath(const char *path, char *resolved);
 int sas_setenv(const char *name, const char *value, int overwrite);
+int sas_unsetenv(const char *name);
+ssize_t sas_getline(char **line, size_t *n, FILE *f);
 struct tm *sas_gmtime_r(const time_t *t, struct tm *out);
 struct tm *sas_localtime_r(const time_t *t, struct tm *out);
+
+/* Lanza un programa de consola sin abrirle una ventana (g_spawn_* de GLib 2.56 se la abre), con la
+ * salida de errores en *errfd (para leer el avance) y la entrada y la salida a NUL.  *process es el
+ * HANDLE (sirve como GPid para g_child_watch_add).  0 si anduvo; 127 si no se encontró el programa. */
+int sas_spawn_hidden(char *const argv[], void **process, int *errfd);
 
 /* Termina un proceso lanzado con g_spawn_* (en Windows, GPid es el HANDLE del proceso). */
 int sas_terminate(void *process);
@@ -140,7 +166,13 @@ static inline int sas_fchmod(int fd, int m) { (void)fd; (void)m; return 0; }   /
 #define mkstemp(t)      sas_mkstemp(t)
 #define pread(fd, b, n, o) sas_pread(fd, b, n, o)
 #define realpath(p, r)  sas_realpath(p, r)
+#define _SC_NPROCESSORS_ONLN 84
+#define sysconf(n)      ((n) == _SC_NPROCESSORS_ONLN ? (long)sas_ncpu() : -1L)
 #define setenv(n, v, o) sas_setenv(n, v, o)
+#define unsetenv(n)     sas_unsetenv(n)
+#define getline(l, n, f) sas_getline(l, n, f)
+#define lstat(p, st)    sas_stat(p, st)      /* Windows: sin enlaces simbólicos */
+#define readlink(p, b, n) ((void)(p), (void)(b), (void)(n), (ssize_t)-1)
 #undef gmtime_r
 #undef localtime_r
 #define gmtime_r(t, o)    sas_gmtime_r(t, o)

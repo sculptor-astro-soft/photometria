@@ -20,6 +20,8 @@
 #include <zlib.h>
 #else
 #include <fcntl.h>
+#include <signal.h>
+#include <stdint.h>
 #include <sys/wait.h>
 #endif
 #include "sas_compat.h"
@@ -74,6 +76,20 @@ char *sas_user_data_dir(char *out, size_t n)
     return out;
 }
 
+char *sas_user_config_dir(char *out, size_t n)
+{
+    const char *xdg = getenv("XDG_CONFIG_HOME"), *home = getenv("HOME");
+    if (xdg && xdg[0]) snprintf(out, n, "%s", xdg);
+    else snprintf(out, n, "%s/.config", home && home[0] ? home : "/tmp");
+    return out;
+}
+
+int sas_ncpu(void)
+{
+    long n = sysconf(_SC_NPROCESSORS_ONLN);
+    return n > 0 ? (int)n : 1;
+}
+
 char *sas_user_cache_dir(char *out, size_t n)
 {
     const char *xdg = getenv("XDG_CACHE_HOME"), *home = getenv("HOME");
@@ -109,6 +125,53 @@ int sas_run(char *const argv[])
     while (waitpid(p, &st, 0) < 0) if (errno != EINTR) return -1;
     return WIFEXITED(st) ? WEXITSTATUS(st) : -1;
 }
+
+int sas_spawn_bg(char *const argv[], int low, void **process)
+{
+    pid_t p = fork();
+    if (p < 0) return -1;
+    if (p == 0) {
+        int fd = open("/dev/null", O_RDWR);
+        if (fd >= 0) dup2(fd, 1);
+        if (low && nice(10) == -1) { /* sin prioridad baja igual anda */ }
+        execvp(argv[0], argv);
+        _exit(127);
+    }
+    *process = (void *)(intptr_t)p;
+    return 0;
+}
+
+char *sas_capture(char *const argv[], size_t *len, int *code)
+{
+    int fd[2];
+    if (pipe(fd) < 0) return NULL;
+    pid_t pid = fork();
+    if (pid < 0) { close(fd[0]); close(fd[1]); return NULL; }
+    if (pid == 0) {
+        dup2(fd[1], 1);
+        close(fd[0]); close(fd[1]);
+        execvp(argv[0], argv);
+        _exit(127);
+    }
+    close(fd[1]);
+    size_t cap = 65536, n = 0;
+    char *buf = malloc(cap);
+    ssize_t r;
+    while (buf && ((r = read(fd[0], buf + n, cap - n - 1)) > 0 || (r < 0 && errno == EINTR))) {
+        if (r < 0) continue;
+        n += (size_t)r;
+        if (cap - n < 4096) { char *b = realloc(buf, cap * 2); if (!b) { free(buf); buf = NULL; break; } buf = b; cap *= 2; }
+    }
+    close(fd[0]);
+    int st = 0;
+    while (waitpid(pid, &st, 0) < 0 && errno == EINTR) {}
+    *code = WIFEXITED(st) ? WEXITSTATUS(st) : -1;
+    if (buf) buf[n] = 0;
+    if (len) *len = n;
+    return buf;
+}
+
+int sas_pid_alive(long pid) { return pid > 0 && kill((pid_t)pid, 0) == 0; }
 
 FILE *sas_gunzip_open(const char *path)
 {
@@ -175,6 +238,20 @@ char *sas_user_data_dir(char *out, size_t n)
     const char *e = getenv("LOCALAPPDATA");
     snprintf(out, n, "%s", e && e[0] ? e : ".");
     return out;
+}
+
+char *sas_user_config_dir(char *out, size_t n)
+{
+    const char *xdg = getenv("XDG_CONFIG_HOME");
+    if (xdg && xdg[0]) { snprintf(out, n, "%s", xdg); return out; }
+    return sas_user_data_dir(out, n);
+}
+
+int sas_ncpu(void)
+{
+    SYSTEM_INFO si;
+    GetSystemInfo(&si);
+    return si.dwNumberOfProcessors > 0 ? (int)si.dwNumberOfProcessors : 1;
 }
 
 char *sas_user_cache_dir(char *out, size_t n)
@@ -287,6 +364,22 @@ int sas_setenv(const char *name, const char *value, int overwrite)
     return _putenv_s(name, value) == 0 ? 0 : -1;
 }
 
+ssize_t sas_getline(char **line, size_t *n, FILE *f)
+{
+    if (!*line || *n < 2) { size_t m = 128; char *b = realloc(*line, m); if (!b) return -1; *line = b; *n = m; }
+    size_t k = 0;
+    int c;
+    while ((c = getc(f)) != EOF) {
+        if (k + 2 > *n) { size_t m = *n * 2; char *b = realloc(*line, m); if (!b) return -1; *line = b; *n = m; }
+        (*line)[k++] = (char)c;
+        if (c == '\n') break;
+    }
+    (*line)[k] = 0;
+    return k ? (ssize_t)k : -1;
+}
+
+int sas_unsetenv(const char *name) { return _putenv_s(name, "") == 0 ? 0 : -1; }
+
 struct tm *sas_gmtime_r(const time_t *t, struct tm *out)
 {
     struct tm *r = gmtime(t);           /* msvcrt guarda el resultado por hilo */
@@ -344,6 +437,103 @@ static void quote_arg(const wchar_t *a, wchar_t **buf, size_t *len, size_t *cap)
     *o++ = L'"';
     *o = 0;
     *len = (size_t)(o - *buf);
+}
+
+/* la línea de comandos de Windows para argv; NULL si falla */
+static wchar_t *command_line(char *const argv[])
+{
+    wchar_t *cmd = NULL;
+    size_t len = 0, cap = 0;
+    for (int i = 0; argv[i]; i++) {
+        wchar_t *w = wide(argv[i]);
+        if (!w) { free(cmd); return NULL; }
+        quote_arg(w, &cmd, &len, &cap);
+        free(w);
+    }
+    return cmd;
+}
+
+/* Lanza argv sin ventana.  out/err: si no son NULL, devuelven la punta de leer de una tubería con la salida o los
+ * errores del programa (lo que no se pide va a NUL).  0 si anduvo, 127 si no se encontró el programa. */
+static int spawn(char *const argv[], DWORD flags, void **process, int *out, int *err)
+{
+    wchar_t *exe = find_prog(argv[0]);
+    if (!exe) return 127;
+    wchar_t *cmd = command_line(argv);
+    SECURITY_ATTRIBUTES sa = { sizeof sa, NULL, TRUE };
+    HANDLE rd = NULL, wr = NULL;
+    HANDLE nul = CreateFileW(L"NUL", GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, &sa,
+                             OPEN_EXISTING, 0, NULL);
+    if (!cmd || nul == INVALID_HANDLE_VALUE || ((out || err) && !CreatePipe(&rd, &wr, &sa, 0))) {
+        free(cmd); free(exe);
+        if (nul != INVALID_HANDLE_VALUE) CloseHandle(nul);
+        return -1;
+    }
+    if (rd) SetHandleInformation(rd, HANDLE_FLAG_INHERIT, 0);      /* el hijo solo hereda la punta de escribir */
+    STARTUPINFOW si;
+    PROCESS_INFORMATION pi;
+    memset(&si, 0, sizeof si);
+    si.cb = sizeof si;
+    si.dwFlags = STARTF_USESTDHANDLES;
+    si.hStdInput = nul;
+    si.hStdOutput = out ? wr : nul;
+    si.hStdError = err ? wr : nul;
+    BOOL ok = CreateProcessW(exe, cmd, NULL, NULL, TRUE, CREATE_NO_WINDOW | flags, NULL, NULL, &si, &pi);
+    free(cmd); free(exe);
+    if (wr) CloseHandle(wr);
+    CloseHandle(nul);
+    if (!ok) { if (rd) CloseHandle(rd); return -1; }
+    CloseHandle(pi.hThread);
+    *process = pi.hProcess;
+    int fd = rd ? _open_osfhandle((intptr_t)rd, _O_RDONLY | _O_BINARY) : -1;
+    if (out) *out = fd;
+    if (err) *err = fd;
+    return 0;
+}
+
+int sas_spawn_hidden(char *const argv[], void **process, int *errfd)
+{
+    return spawn(argv, 0, process, NULL, errfd);
+}
+
+int sas_spawn_bg(char *const argv[], int low, void **process)
+{
+    return spawn(argv, low ? BELOW_NORMAL_PRIORITY_CLASS : 0, process, NULL, NULL);
+}
+
+char *sas_capture(char *const argv[], size_t *len, int *code)
+{
+    void *proc = NULL;
+    int fd = -1;
+    int r = spawn(argv, 0, &proc, &fd, NULL);
+    if (r == 127) { *code = 127; char *e = calloc(1, 1); if (len) *len = 0; return e; }
+    if (r != 0) return NULL;
+    size_t cap = 65536, n = 0;
+    char *buf = malloc(cap);
+    int k;
+    while (buf && (k = _read(fd, buf + n, (unsigned)(cap - n - 1))) > 0) {
+        n += (size_t)k;
+        if (cap - n < 4096) { char *b = realloc(buf, cap * 2); if (!b) { free(buf); buf = NULL; break; } buf = b; cap *= 2; }
+    }
+    _close(fd);
+    WaitForSingleObject((HANDLE)proc, INFINITE);
+    DWORD c = (DWORD)-1;
+    GetExitCodeProcess((HANDLE)proc, &c);
+    CloseHandle((HANDLE)proc);
+    *code = (int)c;
+    if (buf) buf[n] = 0;
+    if (len) *len = n;
+    return buf;
+}
+
+int sas_pid_alive(long pid)
+{
+    HANDLE h = pid > 0 ? OpenProcess(PROCESS_QUERY_INFORMATION | SYNCHRONIZE, FALSE, (DWORD)pid) : NULL;
+    if (!h) return 0;
+    DWORD c = 0;
+    int alive = GetExitCodeProcess(h, &c) && c == STILL_ACTIVE;
+    CloseHandle(h);
+    return alive;
 }
 
 int sas_run(char *const argv[])
