@@ -14,6 +14,10 @@ CC      ?= gcc
 CFLAGS  ?= -O2 -g
 CFLAGS  += -std=gnu99 -Wall -Wextra -Wno-unused-parameter
 LDLIBS  += -lm
+# FreeBSD y los otros BSD: gettext está en los paquetes (LOCALBASE), no en el sistema
+include tools/sas-bsd.mk
+CFLAGS  += $(SAS_CPPFLAGS)
+LDLIBS  += $(SAS_LIBS)
 # Archivos de más de 2 GB (videos SER, cubos) también en sistemas de 32 bits.
 CPPFLAGS += -D_FILE_OFFSET_BITS=64 -D_LARGEFILE_SOURCE
 
@@ -21,10 +25,10 @@ CPPFLAGS += -D_FILE_OFFSET_BITS=64 -D_LARGEFILE_SOURCE
 # «glib.h: No such file or directory». Se avisa antes, solo si se compila el programa (las pruebas no usan GTK).
 ifneq ($(if $(MAKECMDGOALS),$(filter all photometria install,$(MAKECMDGOALS)),si),)
 ifneq ($(shell pkg-config --exists gtk+-2.0 2>/dev/null && echo si),si)
-$(error Faltan pkg-config o los archivos de desarrollo de GTK 2 (gtk+-2.0). Debian/Ubuntu: sudo apt install build-essential pkg-config libgtk2.0-dev gettext ; Fedora: sudo dnf install gcc make pkgconf-pkg-config gtk2-devel gettext ; Slackware 15: vienen con gtk+2)
+$(error Faltan pkg-config o los archivos de desarrollo de GTK 2 (gtk+-2.0). Debian/Ubuntu: sudo apt install build-essential pkg-config libgtk2.0-dev gettext ; Fedora: sudo dnf install gcc make pkgconf-pkg-config gtk2-devel gettext ; Slackware 15: vienen con gtk+2 ; FreeBSD: pkg install gtk2 pkgconf gettext-tools gmake)
 endif
 ifeq ($(shell command -v msgfmt 2>/dev/null),)
-$(error Falta msgfmt para compilar las traducciones. Debian/Ubuntu: sudo apt install gettext ; Fedora: sudo dnf install gettext ; Slackware 15: paquete gettext-tools)
+$(error Falta msgfmt para compilar las traducciones. Debian/Ubuntu: sudo apt install gettext ; Fedora: sudo dnf install gettext ; Slackware 15: paquete gettext-tools ; FreeBSD: pkg install gtk2 pkgconf gettext-tools gmake)
 endif
 endif
 
@@ -75,8 +79,8 @@ test: tests/test_core
 	./tests/test_core
 
 asan:
-	$(CC) $(SACFLAGS) -std=gnu99 -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer \
-	    -o tests/test_core_asan tests/test_core.c $(CORE:.o=.c) -lm
+	$(CC) $(SACFLAGS) $(SAS_CPPFLAGS) -std=gnu99 -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer \
+	    -o tests/test_core_asan tests/test_core.c $(CORE:.o=.c) -lm $(SAS_LIBS)
 	./tests/test_core_asan
 
 # Sin «install -D» (GNU): así también anda con el install de los BSD.
@@ -170,8 +174,8 @@ clean:
 
 
 fuzz:
-	$(CC) $(SACFLAGS) -std=gnu99 -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all \
-	    -fno-omit-frame-pointer -o tests/fuzz tests/fuzz.c $(CORE:.o=.c) -lm
+	$(CC) $(SACFLAGS) $(SAS_CPPFLAGS) -std=gnu99 -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all \
+	    -fno-omit-frame-pointer -o tests/fuzz tests/fuzz.c $(CORE:.o=.c) -lm $(SAS_LIBS)
 	./tests/fuzz 4000
 
 .PHONY: icon install-icon all test asan fuzz install clean uninstall windows

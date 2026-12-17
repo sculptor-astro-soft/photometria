@@ -649,15 +649,27 @@ sudo make install          # o ./photometria sin instalar
 
 **Fedora:** `sudo dnf install gcc make pkgconf-pkg-config gtk2-devel gettext git curl`
 
+**FreeBSD** (y GhostBSD), con GNU make:
+
+```sh
+pkg install gtk2 pkgconf gettext-tools gmake git curl
+git clone https://github.com/sculptor-astro-soft/photometria.git
+cd photometria
+gmake
+gmake test
+gmake install              # en /usr/local
+```
+
 **Otros sistemas:**
 
 - **32 bits (Slackware 15.0 x86):** mismo `make`. Se compila con `_FILE_OFFSET_BITS=64`, así que los archivos de
   más de 2 GB (videos SER, cubos) se leen igual. El límite real es la memoria del proceso (unos 3 GB): la mesa y
   los masters usan presupuestos de 1 GB y 256 MB, y la deconvolución de una imagen muy grande avisa si no le alcanza.
-- **NetBSD, FreeBSD, OpenBSD:** GTK 2 de pkgsrc o ports y **GNU make** (`gmake`), porque el Makefile usa
-  `$(shell …)`. Con gcc o clang. Nada depende de Linux: el lector FITS es independiente del orden de bytes (sirve en
-  máquinas big-endian como sparc64 o macppc) y la carpeta de datos se busca por `/proc/self/exe`,
-  `/proc/curproc/exe`, `PHOTOMETRIA_DATA` o `PREFIX/share/photometria`.
+- **NetBSD y OpenBSD:** GTK 2 de pkgsrc o de ports y **GNU make** (`gmake`), porque el Makefile usa
+  `$(shell …)`. Con gcc o clang. gettext se toma de los paquetes (`/usr/pkg` en NetBSD, `/usr/local` en OpenBSD).
+  Nada depende de Linux: el lector FITS es independiente del orden de bytes (sirve en máquinas big-endian como
+  sparc64 o macppc) y la carpeta de datos se busca por `/proc/self/exe`, `/proc/curproc/exe`, `PHOTOMETRIA_DATA`
+  o `PREFIX/share/photometria`.
 
   ```sh
   gmake CC=cc && gmake test && gmake PREFIX=/usr/pkg install
@@ -742,7 +754,7 @@ lenta, seeing variable, una nube que pasa, extinción, una variable y un asteroi
 Borra **solo Photometria**: el programa, sus datos, las traducciones, la entrada del menú, el ícono y la documentación.
 Después **pregunta si se borran también tus archivos de Photometria** (`~/.local/share/photometria`, `~/.config/photometria`,
 `~/.cache/photometria`); por omisión se conservan. Si hace falta, pide `sudo` solo; los archivos que borra son los del
-usuario que lo llamó.
+usuario que lo llamó. En los BSD también sirve `doas`.
 
 **Nunca toca lo que comparten todas las apps** (`~/.config/sculptor-astro-soft`: el idioma y el perfil del
 observador). Eso se ofrece borrar solo al desinstalar la suite entera, con `observatorium/uninstall.sh`.
