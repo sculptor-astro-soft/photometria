@@ -1,10 +1,12 @@
 # Photometria
 
+<img src="docs/banner.png" alt="Photometria: la pantalla con la que arranca" width="600">
+
 *CCD image processing, photometry, light curves and digital filters*
 
-**Photometria** procesa y mide imágenes astronómicas FITS en el escritorio (Linux, FreeBSD y otros Unix, y Windows), en la línea de MaxIm
-DL pero libre y liviana: calibración, alineado, apilado, fotometría, magnitud límite y extinción. El nombre recuerda
-la *Photometria* de J. H. Lambert (1760).
+**Photometria** procesa y mide imágenes astronómicas FITS en el escritorio (GNU/Linux, BSD y Windows), en la línea de
+MaxIm DL pero libre y liviana: calibración, alineado, apilado, fotometría, magnitud límite y extinción. El nombre
+recuerda la *Photometria* de J. H. Lambert (1760).
 
 Es parte de la suite [Sculptor Observatorium](https://github.com/sculptor-astro-soft/observatorium) de Sculptor Astro
 Soft, que reúne los programas de escritorio. Está escrita en C con GTK2 y Cairo, sin otras dependencias. El núcleo
@@ -610,18 +612,13 @@ El plan completo (calibración, apilado, fotometría diferencial, extinción, fi
 
 ## Instalar
 
-### Con la suite
+| Sistema | Cómo |
+|---|---|
+| **Windows** 7, 8, 8.1, 10 y 11 | [**Bajar el instalador**](https://github.com/sculptor-astro-soft/photometria/releases/download/windows/photometria-win7-setup.exe) y abrirlo ([más abajo](#windows-7-8-81-10-y-11)) |
+| **GNU/Linux**: Slackware, Debian, Ubuntu, Fedora… | [con la suite](#con-la-suite) (`./install.sh photometria`) o [compilando](#gnulinux) |
+| **BSD**: FreeBSD (y GhostBSD), NetBSD | [con la suite](#con-la-suite) o [compilando con `gmake`](#bsd) |
 
-Photometria se puede instalar sola o junto con las demás apps con el instalador de
-[Sculptor Observatorium](https://github.com/sculptor-astro-soft/observatorium):
-
-```sh
-git clone https://github.com/sculptor-astro-soft/observatorium.git
-cd observatorium
-./install.sh photometria          # solo Photometria; sin nombres, todas las apps
-```
-
-### Windows
+### Windows 7, 8, 8.1, 10 y 11
 
 Photometria anda en **Windows 7, 8, 8.1, 10 y 11** (32 bits; también en los de 64). En
 [Versiones](https://github.com/sculptor-astro-soft/photometria/releases/tag/windows) hay dos archivos, que
@@ -649,6 +646,20 @@ sh packaging/windows/make-installer.sh ../observatorium     # deja los dos en bu
 
 La primera vez compila la pila (unos 10 minutos). `ARCH=x86_64` arma los de 64 bits.
 
+Para instalar varias apps de una vez, el instalador de toda la suite (se eligen cuáles):
+[**SculptorObservatorium-win7-setup.exe**](https://github.com/sculptor-astro-soft/observatorium/releases/download/windows/SculptorObservatorium-win7-setup.exe).
+
+### Con la suite
+
+Photometria se puede instalar sola o junto con las demás apps con el instalador de
+[Sculptor Observatorium](https://github.com/sculptor-astro-soft/observatorium):
+
+```sh
+git clone https://github.com/sculptor-astro-soft/observatorium.git
+cd observatorium
+./install.sh photometria          # solo Photometria; sin nombres, todas las apps
+```
+
 ### Compilar desde el código
 
 ```sh
@@ -662,6 +673,17 @@ make install    # en /usr/local; PREFIX=/usr para /usr, DESTDIR para armar paque
 Hace falta GTK 2.24 (con Cairo y Pango), gettext (`msgfmt`) y un compilador de C99.
 `curl` solo se usa para consultar VizieR: Gaia DR3 al resolver placas (o `wget`, si no hay `curl`) y APASS en el
 diagrama color-magnitud de un cúmulo. El resto anda sin red.
+
+**Si falta algo**, `make` lo avisa antes de compilar y dice qué paquete instalar. Para comprobarlo a mano:
+
+```sh
+pkg-config --modversion gtk+-2.0      # tiene que decir 2.24.x
+msgfmt --version                      # viene con gettext
+```
+
+Las pruebas (`make test`) no necesitan GTK: alcanza con un compilador de C.
+
+#### GNU/Linux
 
 **Slackware 15.0** (también de 32 bits): en una instalación completa está todo.
 
@@ -678,6 +700,12 @@ sudo make install          # o ./photometria sin instalar
 
 **Fedora:** `sudo dnf install gcc make pkgconf-pkg-config gtk2-devel gettext git curl`
 
+**32 bits (Slackware 15.0 x86):** mismo `make`. Se compila con `_FILE_OFFSET_BITS=64`, así que los archivos de
+más de 2 GB (videos SER, cubos) se leen igual. El límite real es la memoria del proceso (unos 3 GB): la mesa y los
+masters usan presupuestos de 1 GB y 256 MB, y la deconvolución de una imagen muy grande avisa si no le alcanza.
+
+#### BSD
+
 **FreeBSD** (y GhostBSD), con GNU make:
 
 ```sh
@@ -689,29 +717,26 @@ gmake test
 gmake install              # en /usr/local
 ```
 
-**Otros sistemas:**
-
-- **32 bits (Slackware 15.0 x86):** mismo `make`. Se compila con `_FILE_OFFSET_BITS=64`, así que los archivos de
-  más de 2 GB (videos SER, cubos) se leen igual. El límite real es la memoria del proceso (unos 3 GB): la mesa y
-  los masters usan presupuestos de 1 GB y 256 MB, y la deconvolución de una imagen muy grande avisa si no le alcanza.
-- **NetBSD y OpenBSD:** GTK 2 de pkgsrc o de ports y **GNU make** (`gmake`), porque el Makefile usa
-  `$(shell …)`. Con gcc o clang. gettext se toma de los paquetes (`/usr/pkg` en NetBSD, `/usr/local` en OpenBSD).
-  Nada depende de Linux: el lector FITS es independiente del orden de bytes (sirve en máquinas big-endian como
-  sparc64 o macppc) y la carpeta de datos se busca por `/proc/self/exe`, `/proc/curproc/exe`, `PHOTOMETRIA_DATA`
-  o `PREFIX/share/photometria`.
-
-  ```sh
-  gmake CC=cc && gmake test && gmake PREFIX=/usr/pkg install
-  ```
-
-**Si falta algo**, `make` lo avisa antes de compilar y dice qué paquete instalar. Para comprobarlo a mano:
+**NetBSD**, con los paquetes de pkgsrc (`pkgin`) y GNU make. GTK y gettext quedan en `/usr/pkg`, y el
+Makefile los busca ahí solo:
 
 ```sh
-pkg-config --modversion gtk+-2.0      # tiene que decir 2.24.x
-msgfmt --version                      # viene con gettext
+pkgin install gtk2+ pkg-config gettext-tools gmake git curl
+git clone https://github.com/sculptor-astro-soft/photometria.git
+cd photometria
+gmake
+gmake test
+gmake install              # en /usr/local, como root (su, sudo o doas)
 ```
 
-Las pruebas (`make test`) no necesitan GTK: alcanza con un compilador de C.
+`gmake PREFIX=/usr/pkg install` la deja junto a los paquetes. Compila con gcc o clang (`gmake CC=cc`).
+
+Nada depende de Linux: el lector FITS es independiente del orden de bytes (sirve en máquinas big-endian como sparc64
+o macppc) y la carpeta de datos se busca por `/proc/self/exe`, `/proc/curproc/exe`, `PHOTOMETRIA_DATA` o
+`PREFIX/share/photometria`.
+
+**OpenBSD y DragonFly:** lo mismo, con GTK 2 de sus paquetes (en OpenBSD, `pkg_add gtk+2 gettext-tools gmake git`) y
+`gmake`.
 
 ### Pruebas
 
