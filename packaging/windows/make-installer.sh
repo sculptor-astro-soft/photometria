@@ -5,9 +5,10 @@
 #
 # Usa la pila GTK2 de observatorium/windows (si no está, la compila con build-deps.sh: unos 10 minutos la
 # primera vez), arma el zip portable con make-app.sh y después el instalador con makensis:
-#   build-win/dist/photometria-<versión>-win7-i686.zip
-#   build-win/dist/photometria-<versión>-win7-i686-setup.exe
-# ARCH=x86_64 arma los de 64 bits. Hace falta (Debian/Ubuntu): gcc-mingw-w64-i686 g++-mingw-w64-i686
+#   build-win/dist/photometria-win7-setup.exe   (el instalador)
+#   build-win/dist/photometria-win7-i686.zip    (sin instalar)
+# Los nombres no llevan la versión, como en las otras apps: así el enlace a la release «windows» no cambia.
+# ARCH=x86_64 arma los de 64 bits (photometria-win7-x86_64-setup.exe y …-x86_64.zip). Hace falta (Debian/Ubuntu): gcc-mingw-w64-i686 g++-mingw-w64-i686
 # mingw-w64-tools autoconf automake libtool gettext autopoint pkg-config zip nsis, y meson y ninja.
 set -eu
 
@@ -31,9 +32,11 @@ sh "$OBS/windows/make-app.sh" photometria "$TOP"
 PORT=$OBS/windows/build/$ARCH/photometria-win7-$ARCH
 DIST=$TOP/build-win/dist
 mkdir -p "$DIST"
-cp "$PORT.zip" "$DIST/photometria-$VERSION-win7-$ARCH.zip"
+cp "$PORT.zip" "$DIST/photometria-win7-$ARCH.zip"
 makensis -V2 -DVERSION="$VERSION" -DARCH="$ARCH" -DSRC="$PORT" -DICON="$TOP/art/icon/photometria.ico" \
     -DOUT="$DIST" "$HERE/photometria.nsi"
-(cd "$DIST" && sha256sum "photometria-$VERSION-win7-$ARCH.zip" "photometria-$VERSION-win7-$ARCH-setup.exe" \
-    > "SHA256SUMS-$ARCH")
+SETUP=photometria-win7-setup.exe
+[ "$ARCH" = i686 ] || SETUP=photometria-win7-$ARCH-setup.exe
+(cd "$DIST" && sha256sum "photometria-win7-$ARCH.zip" "$SETUP" > "SHA256SUMS-$ARCH")
+echo "Photometria $VERSION para Windows ($ARCH):"
 ls -l "$DIST"

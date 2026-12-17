@@ -36,7 +36,11 @@ ManifestSupportedOS all
 !define UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${SUITE} ${NAME}"
 
 Name "${NAME} ${VERSION}"
-OutFile "${OUT}\${APP}-${VERSION}-win7-${ARCH}-setup.exe"
+!if "${ARCH}" == "i686"
+  OutFile "${OUT}\${APP}-win7-setup.exe"
+!else
+  OutFile "${OUT}\${APP}-win7-${ARCH}-setup.exe"
+!endif
 !if "${ARCH}" == "x86_64"
   InstallDir "$PROGRAMFILES64\${SUITE}\${NAME}"
 !else

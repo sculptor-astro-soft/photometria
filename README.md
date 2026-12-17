@@ -624,13 +624,13 @@ cd observatorium
 ### Windows
 
 Photometria anda en **Windows 7, 8, 8.1, 10 y 11** (32 bits; también en los de 64). En
-[Versiones](https://github.com/sculptor-astro-soft/photometria/releases/tag/windows-ultima) hay dos archivos, que
+[Versiones](https://github.com/sculptor-astro-soft/photometria/releases/tag/windows) hay dos archivos, que
 se arman solos con cada cambio en `main`:
 
-- **`photometria-<versión>-win7-i686-setup.exe`**, el instalador. Instala en
+- **`photometria-win7-setup.exe`**, el instalador. Instala en
   «Archivos de programa\Sculptor Observatorium\Photometria», con un acceso en la carpeta «Sculptor Observatorium»
   del menú Inicio y otro en el escritorio (opcional). Pide permiso de administrador.
-- **`photometria-<versión>-win7-i686.zip`**, sin instalar: se descomprime en cualquier lugar y se abre
+- **`photometria-win7-i686.zip`**, sin instalar: se descomprime en cualquier lugar y se abre
   `bin\photometria.exe`. `pruebas.cmd` corre las pruebas del núcleo.
 
 Trae todo lo que necesita (GTK 2, las fuentes, las traducciones y un `curl.exe` propio para VizieR, porque
@@ -641,8 +641,8 @@ Se compila en Linux con MinGW-w64 y la pila GTK2 de
 
 ```sh
 sudo apt install gcc-mingw-w64-i686 g++-mingw-w64-i686 mingw-w64-tools autoconf automake libtool \
-                 gettext autopoint pkg-config zip nsis ninja-build
-pip install meson
+                 gettext autopoint pkg-config zip nsis libglib2.0-dev-bin libgtk2.0-dev
+pip install --user --break-system-packages meson ninja
 git clone https://github.com/sculptor-astro-soft/observatorium.git ../observatorium
 sh packaging/windows/make-installer.sh ../observatorium     # deja los dos en build-win/dist/
 ```

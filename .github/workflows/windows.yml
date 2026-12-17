@@ -1,14 +1,16 @@
-# Photometria para Windows: con cada cambio en main se arman de nuevo el instalador y el zip portable
-# (Windows 7 en adelante, 32 bits) y se publican en la versión preliminar «windows-ultima».
-# Con una etiqueta v* (por ejemplo v0.13), en la versión de esa etiqueta.
-# Se compila en Linux con MinGW-w64 y la pila GTK2 de observatorium/windows, igual que a mano:
+# Windows: el instalador y el zip portable de Photometria para Windows 7 en adelante.
+#
+# Con cada cambio que entra a main se arman de nuevo y se publican en la release «windows» (siempre los mismos
+# nombres, así el enlace del README no cambia). En un PR se arman igual y quedan como artefactos de la corrida, para
+# probarlos antes de fusionar. Todo se compila en Linux con MinGW-w64, igual que a mano:
 #   sh packaging/windows/make-installer.sh ../observatorium
+# La pila de GTK 2 para Windows 7 la arma observatorium/windows/build-deps.sh y se guarda en la caché.
 name: Windows
 
 on:
   push:
     branches: [main]
-    tags: ['v*']
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -19,14 +21,15 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  instalador:
+  build:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+        with:
+          path: photometria
 
-      - name: observatorium (la pila GTK2 y make-app.sh)
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
           repository: sculptor-astro-soft/observatorium
           path: observatorium
@@ -35,45 +38,47 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq gcc-mingw-w64-i686 g++-mingw-w64-i686 mingw-w64-tools autoconf automake \
-              libtool gettext autopoint pkg-config zip nsis ninja-build
-          pip install --break-system-packages meson
+            libtool gettext autopoint pkg-config zip nsis ca-certificates \
+            libglib2.0-dev-bin libgtk2.0-dev   # glib-mkenums y las demás herramientas de GLib y GTK que usa la compilación
+          pip install --user --break-system-packages meson ninja
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
-      # La pila tarda unos 10 minutos: se guarda mientras no cambien sus fuentes ni cómo se compila.
-      - name: Pila GTK2 guardada
+      - name: Caché de la pila de GTK 2 para Windows
         uses: actions/cache@v4
         with:
           path: observatorium/windows/build/i686/root
-          key: gtk2-win7-i686-${{ hashFiles('observatorium/windows/build-deps.sh', 'observatorium/windows/SHA256SUMS') }}
+          key: win7-i686-${{ hashFiles('observatorium/windows/build-deps.sh', 'observatorium/windows/SHA256SUMS') }}
 
       - name: Instalador y zip
-        run: sh packaging/windows/make-installer.sh observatorium
+        id: inst
+        run: |
+          sh photometria/packaging/windows/make-installer.sh observatorium
+          echo "ver=$(sed -n 's/^#define PM_VERSION "\(.*\)"/\1/p' photometria/ui/app.h)" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/upload-artifact@v4
+      - name: Artefactos (para probar un PR)
+        uses: actions/upload-artifact@v4
         with:
-          name: photometria-windows-i686
-          path: build-win/dist/
+          name: photometria-windows
+          path: |
+            photometria/build-win/dist/photometria-win7-setup.exe
+            photometria/build-win/dist/photometria-win7-i686.zip
 
-      - name: Publicar
+      - name: Publicar en la release «windows»
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          VER=$(sed -n 's/^#define PM_VERSION "\(.*\)"/\1/p' ui/app.h)
-          if [ "${GITHUB_REF_TYPE}" = tag ]; then
-            TAG=${GITHUB_REF_NAME}
-            gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --verify-tag \
-                --title "Photometria $VER" --notes "Photometria $VER."
-            gh release upload "$TAG" build-win/dist/* --clobber
+          NOTES="Photometria ${{ steps.inst.outputs.ver }} para Windows 7 en adelante, armada del commit ${GITHUB_SHA::7} ($(date -u +%Y-%m-%d)).
+
+          - photometria-win7-setup.exe: el instalador (Program Files, menú Inicio y escritorio).
+          - photometria-win7-i686.zip: la versión portable; se descomprime y se abre bin\\photometria.exe.
+
+          Se vuelve a armar sola con cada cambio que entra a main."
+          if ! gh release view windows >/dev/null 2>&1; then
+            gh release create windows --prerelease --title "Photometria para Windows" --notes "$NOTES" --target "$GITHUB_SHA"
           else
-            TAG=windows-ultima
-            gh release delete "$TAG" --cleanup-tag --yes 2>/dev/null || true
-            gh release create "$TAG" build-win/dist/* --prerelease --target "$GITHUB_SHA" \
-                --title "Photometria $VER para Windows (lo último de main)" \
-                --notes "Armado solo con cada cambio en main: commit ${GITHUB_SHA:0:7}, $(date -u '+%Y-%m-%d %H:%M') UTC.
-
-          **Instalador:** \`photometria-$VER-win7-i686-setup.exe\` (Windows 7, 8, 8.1, 10 y 11; 32 bits, anda también en los de 64).
-          Instala en «Archivos de programa\\Sculptor Observatorium\\Photometria» con un acceso en el menú Inicio, y se desinstala desde «Agregar o quitar programas».
-
-          **Sin instalar:** \`photometria-$VER-win7-i686.zip\`; se descomprime en cualquier lugar y se abre \`bin\\photometria.exe\`.
-
-          Es la versión en desarrollo: puede tener cosas sin terminar."
+            gh release edit windows --notes "$NOTES"
           fi
+          cd photometria/build-win/dist
+          gh release upload windows photometria-win7-setup.exe photometria-win7-i686.zip --clobber
