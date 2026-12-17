@@ -190,4 +190,4 @@ tests/mkseries: tests/mkseries.c $(CORE:.o=.c) core/*.h
 ui/refs.inc: docs/REFERENCIAS.md
 	sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' -e 's/^/"/' -e 's/$$/\\n"/' $< > $@
 
-ui/help.o: ui/refs.inc
+ui/help.o $(WB)/ui/help.o: ui/refs.inc
