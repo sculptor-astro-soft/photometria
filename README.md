@@ -2,7 +2,7 @@
 
 *CCD image processing, photometry, light curves and digital filters*
 
-**Photometria** procesa y mide imágenes astronómicas FITS en el escritorio (Linux y otros Unix), en la línea de MaxIm
+**Photometria** procesa y mide imágenes astronómicas FITS en el escritorio (Linux, FreeBSD y otros Unix, y Windows), en la línea de MaxIm
 DL pero libre y liviana: calibración, alineado, apilado, fotometría, magnitud límite y extinción. El nombre recuerda
 la *Photometria* de J. H. Lambert (1760).
 
@@ -621,6 +621,34 @@ cd observatorium
 ./install.sh photometria          # solo Photometria; sin nombres, todas las apps
 ```
 
+### Windows
+
+Photometria anda en **Windows 7, 8, 8.1, 10 y 11** (32 bits; también en los de 64). En
+[Versiones](https://github.com/sculptor-astro-soft/photometria/releases/tag/windows-ultima) hay dos archivos, que
+se arman solos con cada cambio en `main`:
+
+- **`photometria-<versión>-win7-i686-setup.exe`**, el instalador. Instala en
+  «Archivos de programa\Sculptor Observatorium\Photometria», con un acceso en la carpeta «Sculptor Observatorium»
+  del menú Inicio y otro en el escritorio (opcional). Pide permiso de administrador.
+- **`photometria-<versión>-win7-i686.zip`**, sin instalar: se descomprime en cualquier lugar y se abre
+  `bin\photometria.exe`. `pruebas.cmd` corre las pruebas del núcleo.
+
+Trae todo lo que necesita (GTK 2, las fuentes, las traducciones y un `curl.exe` propio para VizieR, porque
+Windows 7 no lo trae). Tus preferencias, el registro y la caché quedan en `%LOCALAPPDATA%\photometria`.
+
+Se compila en Linux con MinGW-w64 y la pila GTK2 de
+[observatorium/windows](https://github.com/sculptor-astro-soft/observatorium/tree/main/windows):
+
+```sh
+sudo apt install gcc-mingw-w64-i686 g++-mingw-w64-i686 mingw-w64-tools autoconf automake libtool \
+                 gettext autopoint pkg-config zip nsis ninja-build
+pip install meson
+git clone https://github.com/sculptor-astro-soft/observatorium.git ../observatorium
+sh packaging/windows/make-installer.sh ../observatorium     # deja los dos en build-win/dist/
+```
+
+La primera vez compila la pila (unos 10 minutos). `ARCH=x86_64` arma los de 64 bits.
+
 ### Compilar desde el código
 
 ```sh
@@ -632,7 +660,8 @@ make install    # en /usr/local; PREFIX=/usr para /usr, DESTDIR para armar paque
 ```
 
 Hace falta GTK 2.24 (con Cairo y Pango), gettext (`msgfmt`) y un compilador de C99.
-`curl` (o `wget`) solo se usa para bajar Gaia DR3 de VizieR al resolver placas; el resto anda sin red.
+`curl` solo se usa para consultar VizieR: Gaia DR3 al resolver placas (o `wget`, si no hay `curl`) y APASS en el
+diagrama color-magnitud de un cúmulo. El resto anda sin red.
 
 **Slackware 15.0** (también de 32 bits): en una instalación completa está todo.
 
@@ -762,6 +791,10 @@ observador). Eso se ofrece borrar solo al desinstalar la suite entera, con `obse
 Busca solo dónde está instalada (si no, en `/usr/local`); para otro lugar, `--prefix`. Sin preguntas: `--purge` borra
 también tus archivos y `--keep-data` los conserva; `--dry-run` muestra lo que borraría. `make uninstall` borra solo
 lo instalado.
+
+**En Windows**, desde «Agregar o quitar programas» (o `uninstall.exe` en la carpeta del programa). Pregunta si
+borra también `%LOCALAPPDATA%\photometria`; por omisión, y en silencio (`/S`), los conserva. Nunca toca
+`%LOCALAPPDATA%\sculptor-astro-soft`. La versión sin instalar se borra borrando su carpeta.
 
 ## Uso
 

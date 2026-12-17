@@ -10,6 +10,7 @@
 #include "i18n.h"
 
 #include <math.h>
+#include <stdint.h>
 #include <string.h>
 
 #define PREV 420          /* lado máximo de la copia reducida */

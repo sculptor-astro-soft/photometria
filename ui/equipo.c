@@ -11,6 +11,7 @@
 #include "i18n.h"
 
 #include <math.h>
+#include <stdint.h>
 #include <string.h>
 
 enum { K_FLAT = 0, K_BIAS, K_DARK, K_NONE };
