@@ -132,6 +132,10 @@ void pm_phot_add_row(PmWin *w, const PmPhotResult *r);
 void pm_apply_theme(void);
 void   pm_icons_init(void);
 int  pm_typing(void);
+/* Funciones experimentales (Afρ, speckle, cúmulos, mínimos y O−C): apagadas en la versión alfa.
+ * Se prenden compilando con «make EXPERIMENTAL=1» o, sin recompilar, con la variable de entorno
+ * PHOTOMETRIA_EXPERIMENTAL=1. Ver ui/app.c. */
+int  pm_experimental(void);
 
 /* mdi.c */
 PmWin *pm_win_new(PmDoc *doc);

@@ -18,6 +18,27 @@ Soft, que reúne los programas de escritorio. Está escrita en C con GTK2 y Cair
 
 ## Qué hace (versión 0.13)
 
+### Funciones experimentales
+
+La versión alfa trae solo lo básico, ya probado. Cuatro funciones están en el código pero **apagadas** hasta
+probarlas mejor:
+
+- **Afρ** en la ventana de actividad (queda la comparación de perfiles: ¿tiene coma?) y la producción de polvo de la
+  ventana del cometa, que sale de Afρ.
+- **Estrellas dobles: speckle** (la ventana entera, también la medición directa).
+- **Cúmulo: diagrama color-magnitud**.
+- **Variables: mínimos y O−C** (tiempos de mínimo de eclipsantes y tránsitos).
+
+Para probarlas, sin recompilar: abrir Photometria con la variable `PHOTOMETRIA_EXPERIMENTAL=1`
+
+```sh
+PHOTOMETRIA_EXPERIMENTAL=1 photometria
+```
+
+En Windows, en una consola abierta en la carpeta `bin` del programa: `set PHOTOMETRIA_EXPERIMENTAL=1` y después
+`photometria.exe`. O compilar con `make EXPERIMENTAL=1`, que las deja prendidas siempre;
+`PHOTOMETRIA_EXPERIMENTAL=0` las vuelve a apagar.
+
 - **Abre FITS** de cualquier BITPIX (8, 16, 32, 64, −32, −64), con BZERO, BSCALE y BLANK. También abre FITS en color
   (NAXIS3 = 3) y **BMP** de 8, 24 y 32 bits, para secuencias planetarias. Un archivo truncado se lee igual: lo que
   falta queda en NaN y se avisa.
@@ -123,6 +144,8 @@ Las isofotas ya no fallan con planetas y la Luna sobre cielo negro sin ruido: el
 
 ### Cúmulos: diagrama color-magnitud (desde la 0.13)
 
+> **Experimental: apagada en la versión alfa.** Ver [Funciones experimentales](#funciones-experimentales).
+
 **Analizar → Cúmulo: diagrama color-magnitud**, con imágenes del mismo campo en dos o más filtros:
 
 - Las imágenes se asignan solas por el `FILTER`: B, V, R, I, L (sin filtro); los filtros Blue, Green y Red de las
@@ -162,6 +185,8 @@ Las isofotas ya no fallan con planetas y la Luna sobre cielo negro sin ruido: el
 
 ### Variables: mínimos y O−C (desde la 0.13)
 
+> **Experimental: apagada en la versión alfa.** Ver [Funciones experimentales](#funciones-experimentales).
+
 **Analizar → Variables: mínimos y O−C**, con las curvas `.pmcurve` de cada noche:
 
 - **Tiempos de mínimo** por **Kwee y van Woerden** (1956), con su error. Sin efeméride se mide el mínimo más profundo
@@ -182,6 +207,7 @@ Las isofotas ya no fallan con planetas y la Luna sobre cielo negro sin ruido: el
   el ajuste (una coma 1/ρ llena la imagen y el anillo de cielo queda dentro). −1 es una coma estacionaria (Afρ vale);
   −1.5, una coma barrida por la presión de radiación.
 - **Producción de polvo** en kg/s desde Afρ, con el radio, la densidad, el albedo y la velocidad de los granos.
+  *Experimental: apagada en la versión alfa.*
 - **Cola y chorros**: perfil azimutal en un anillo alrededor del núcleo, con el ángulo de posición del máximo (con el
   WCS de la placa), la dirección **antisolar** calculada con el Sol de la fecha y −v (de JPL Horizons).
 - **Período por chorros**: el ángulo del máximo en todas las imágenes abiertas; el giro en grados por hora da el
@@ -206,6 +232,8 @@ Las isofotas ya no fallan con planetas y la Luna sobre cielo negro sin ruido: el
   polvo.
 
 ### Estrellas dobles: speckle (desde la 0.13)
+
+> **Experimental: apagada en la versión alfa.** Ver [Funciones experimentales](#funciones-experimentales).
 
 **Analizar → Estrellas dobles: speckle**, con un video de cuadros de pocos milisegundos (SER, AVI sin comprimir o
 una serie de FITS o BMP):
@@ -377,7 +405,8 @@ cuadros: en memoria hay **un solo cuadro completo a la vez**.
     la luz de más entre 1.5 y 3 FWHM (Luu 1992; Martino 2022) y la que no explica la PSF, con un veredicto (puntual,
     dudoso, extendido) y la imagen objeto − estrella. Con magnitudes de catálogo en las comparaciones, r, Δ y la
     escala, **Afρ(ρ)** (A'Hearn et al. 1984) en función del radio en km, con corrección de apertura de las
-    comparaciones y, si se quiere, un coeficiente de fase lineal; exportación a CSV.
+    comparaciones y, si se quiere, un coeficiente de fase lineal; exportación a CSV. *Afρ es experimental: en la versión
+    alfa la ventana se llama «Actividad» y solo compara los perfiles.*
 
 - Apertura en múltiplos del FWHM de cada cuadro (sigue al seeing) o fija en píxeles; gap, anillo, radio de búsqueda
   y saturación.

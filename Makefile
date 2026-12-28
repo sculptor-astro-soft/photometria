@@ -16,6 +16,12 @@ CFLAGS  += -std=gnu99 -Wall -Wextra -Wno-unused-parameter
 LDLIBS  += -lm
 # FreeBSD y los otros BSD: gettext está en los paquetes (LOCALBASE), no en el sistema
 include tools/sas-bsd.mk
+# Versión alfa: Afρ, speckle, cúmulos y mínimos/O−C quedan apagados. «make EXPERIMENTAL=1» los prende
+# (o, sin recompilar, PHOTOMETRIA_EXPERIMENTAL=1 al abrir el programa).
+EXPERIMENTAL ?= 0
+ifeq ($(EXPERIMENTAL),1)
+CFLAGS  += -DPM_EXPERIMENTAL=1
+endif
 CFLAGS  += $(SAS_CPPFLAGS)
 LDLIBS  += $(SAS_LIBS)
 # Archivos de más de 2 GB (videos SER, cubos) también en sistemas de 32 bits.
@@ -134,7 +140,8 @@ WCC      = $(WINHOST)-gcc
 WCFLAGS  = -O2 -g -fno-omit-frame-pointer -std=gnu99 -D_FILE_OFFSET_BITS=64 -D_WIN32_WINNT=0x0601 -DWINVER=0x0601 \
            -D__USE_MINGW_ANSI_STDIO=1 -mms-bitfields $(if $(filter i686%,$(WINHOST)),-march=i686 -msse2 -mfpmath=sse) \
            -Wall -Wextra -Wno-unused-parameter -Wno-format $(I18N) \
-           -Icore/winstub $(SACFLAGS) -I$(WINROOT)/include -include core/sas_compat.h
+           -Icore/winstub $(SACFLAGS) -I$(WINROOT)/include -include core/sas_compat.h \
+           $(if $(filter 1,$(EXPERIMENTAL)),-DPM_EXPERIMENTAL=1)
 WLIBS    = -L$(WINROOT)/lib -lintl -lz -lgdi32 -lshell32 -lm
 WCORE    = $(CORE:%.o=$(WB)/%.o)
 WUI      = $(UI:%.o=$(WB)/%.o) $(WB)/ui/photometria-rc.o

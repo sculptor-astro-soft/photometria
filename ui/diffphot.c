@@ -2491,8 +2491,10 @@ static GtkWidget *build_ast_row(void)
     gtk_widget_set_tooltip_text(D.ast_red, _("Restar 5·log10(r·Δ) (cada noche con su r y Δ). La variación por el ángulo de fase queda en el cero de cada noche"));
     g_signal_connect(D.ast_red, "toggled", G_CALLBACK(on_ast_changed), NULL);
     gtk_box_pack_start(GTK_BOX(h), D.ast_red, FALSE, FALSE, 0);
-    gtk_box_pack_end(GTK_BOX(h), btn(_("Actividad y Afρ…"), _("Apilar siguiendo al objeto y comparar su perfil con el de las estrellas (¿tiene coma?), "
-                                                                "y calcular Afρ en función de ρ"), G_CALLBACK(on_activity)), FALSE, FALSE, 0);
+    gtk_box_pack_end(GTK_BOX(h), pm_experimental() ? btn(_("Actividad y Afρ…"), _("Apilar siguiendo al objeto y comparar su perfil con el de las estrellas (¿tiene coma?), "
+                                                                "y calcular Afρ en función de ρ"), G_CALLBACK(on_activity))
+                                                : btn(_("Actividad…"), _("Apilar siguiendo al objeto y comparar su perfil con el de las estrellas (¿tiene coma?)"),
+                                                      G_CALLBACK(on_activity)), FALSE, FALSE, 0);
     gtk_box_pack_end(GTK_BOX(h), btn(_("ALCDEF…"), _("Exportar las noches del asteroide al formato ALCDEF (curvas de luz de asteroides)"),
                                      G_CALLBACK(on_alcdef)), FALSE, FALSE, 0);
     return h;

@@ -1345,6 +1345,19 @@ static void act_rgb(GtkAction *a, gpointer d) { pm_rgb_window(0); }
 static void act_rgbalign(GtkAction *a, gpointer d) { pm_rgb_window(1); }
 static void act_split(GtkAction *a, gpointer d) { pm_rgb_split_active(); }
 static void act_cam(GtkAction *a, gpointer d) { pm_equipo_window(0); }
+#ifndef PM_EXPERIMENTAL
+#define PM_EXPERIMENTAL 0
+#endif
+int pm_experimental(void)
+{
+    static int v = -1;
+    if (v < 0) {
+        const char *e = g_getenv("PHOTOMETRIA_EXPERIMENTAL");
+        v = (e && e[0]) ? (e[0] != '0') : PM_EXPERIMENTAL;
+    }
+    return v;
+}
+
 static void act_cumulo(GtkAction *a, gpointer d) { pm_cumulo_window(); }
 static void act_fase(GtkAction *a, gpointer d) { pm_fase_window(NULL); }
 static void act_minimos(GtkAction *a, gpointer d) { pm_minimos_window(); }
@@ -1735,6 +1748,15 @@ void pm_app_build(void)
     pm_log_set_listener(log_listener, NULL);
     pm_apply_theme();
     gtk_widget_show_all(A.window);
+    if (!pm_experimental()) {
+        /* Versión alfa: estas ventanas quedan en el código, pero fuera del menú hasta probarlas mejor.
+         * Después de show_all, que mostraría también los elementos ocultos. */
+        static const char *const exp_actions[] = { "Cluster", "Minima", "Doubles" };
+        for (size_t i = 0; i < G_N_ELEMENTS(exp_actions); i++) {
+            GtkAction *ea = gtk_action_group_get_action(A.actions, exp_actions[i]);
+            if (ea) { gtk_action_set_visible(ea, FALSE); gtk_action_set_sensitive(ea, FALSE); }
+        }
+    }
     g_signal_connect(rpaned, "size-allocate", G_CALLBACK(on_rpaned_size), NULL);
     pm_active_changed();
 }

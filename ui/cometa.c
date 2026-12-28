@@ -493,6 +493,7 @@ static GtkWidget *page_coma(void)
     gtk_container_set_border_width(GTK_CONTAINER(qv), 4);
     gtk_container_add(GTK_CONTAINER(fr), qv);
     gtk_box_pack_start(GTK_BOX(l), fr, FALSE, FALSE, 4);
+    if (!pm_experimental()) gtk_widget_set_no_show_all(fr, TRUE);   /* versión alfa: la producción de polvo sale de Afρ */
     GtkWidget *ws[] = { C.afrho, C.rau, C.gvel };
     for (int i = 0; i < 3; i++) g_signal_connect(ws[i], "changed", G_CALLBACK(update_q), NULL);
     GtkWidget *ss[] = { C.gsize, C.gdens, C.galb };
