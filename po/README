@@ -6,7 +6,10 @@ word needs a context, ngettext for plurals). Each po/<lang>.po translates it:
 
   en  English      fr  Français      pt  Português
 
-Spanish needs no file. The language is the system's when it is one of these four, English
+Spanish needs no translations, but po/es.po carries a header only (it is not merged by update-po):
+without a Spanish photometria.mo, GLib does not translate GTK's own strings either (Cancelar, Abrir,
+the file chooser), because g_dgettext assumes the app is not translated into that language. Every app
+whose source language is Spanish needs the same file. The language is the system's when it is one of these four, English
 otherwise; Preferences → Idioma overrides it for all the Sculptor Astro Soft apps.
 
 After changing text in the sources:

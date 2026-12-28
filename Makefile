@@ -37,7 +37,11 @@ GTK_LIBS   := $(shell pkg-config --libs gtk+-2.0)
 
 # Languages: the text in the sources is Spanish; po/<lang>.po translates it (see po/README)
 LINGUAS = en fr pt
-MO      = $(LINGUAS:%=locale/%/LC_MESSAGES/photometria.mo)
+# es: el castellano es el idioma del código y po/es.po solo trae la cabecera. Hace falta igual: sin un
+# photometria.mo en castellano, GLib tampoco traduce los textos de GTK (Cancelar, Abrir, el diálogo de
+# archivos), porque g_dgettext supone que la app no está traducida a ese idioma.
+MOLANGS = es $(LINGUAS)
+MO      = $(MOLANGS:%=locale/%/LC_MESSAGES/photometria.mo)
 I18N    = -DGETTEXT_PACKAGE='"photometria"' -DLOCALEDIR='"$(LOCALEDIR)"'
 
 APP  = photometria
@@ -90,7 +94,7 @@ install: $(APP) $(MO)
 	install -m 755 $(APP) $(DESTDIR)$(PREFIX)/bin/$(APP)
 	install -m 644 data/themes/classic.gtkrc data/themes/night.gtkrc $(SHARE)/photometria/themes/
 	install -m 644 data/fonts/* $(SHARE)/photometria/fonts/
-	for l in $(LINGUAS); do mkdir -p $(DESTDIR)$(LOCALEDIR)/$$l/LC_MESSAGES; \
+	for l in $(MOLANGS); do mkdir -p $(DESTDIR)$(LOCALEDIR)/$$l/LC_MESSAGES; \
 	  install -m 644 locale/$$l/LC_MESSAGES/photometria.mo $(DESTDIR)$(LOCALEDIR)/$$l/LC_MESSAGES/; done
 	install -m 644 photometria.desktop $(SHARE)/applications/
 	install -m 644 docs/DISENO.md README.md $(SHARE)/doc/photometria/
@@ -143,7 +147,7 @@ windows:
 	@[ -n "$(WINROOT)" ] && [ -f "$(WINROOT)/lib/pkgconfig/gtk+-2.0.pc" ] || { echo "Falta WINROOT: la pila de \
 	observatorium/windows (sh windows/build-deps.sh), por ejemplo WINROOT=…/windows/build/i686/root"; exit 1; }
 	@command -v $(WCC) >/dev/null || { echo "Falta $(WCC) (Debian/Ubuntu: apt install gcc-mingw-w64-i686)"; exit 1; }
-	$(MAKE) $(WB)/$(APP).exe $(WB)/tests/test_core.exe $(LINGUAS:%=$(WB)/locale/%/LC_MESSAGES/photometria.mo)
+	$(MAKE) $(WB)/$(APP).exe $(WB)/tests/test_core.exe $(MOLANGS:%=$(WB)/locale/%/LC_MESSAGES/photometria.mo)
 
 $(WB)/$(APP).exe: $(WCORE) $(WUI)
 	$(WCC) -mwindows -static-libgcc -o $@ $^ $$($(WPKG) --libs gtk+-2.0) $(WLIBS)
