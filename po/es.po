@@ -1,0 +1,12 @@
+# Photometria — castellano.
+# El castellano es el idioma del código: este archivo solo trae la cabecera y no se actualiza con
+# «make update-po». Hace falta igual: sin un photometria.mo en castellano, GLib tampoco traduce los
+# textos de GTK (Cancelar, Abrir, el diálogo de archivos), porque g_dgettext supone que la app no está
+# traducida al idioma del usuario.
+msgid ""
+msgstr ""
+"Project-Id-Version: Photometria\n"
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
