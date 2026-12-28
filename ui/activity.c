@@ -182,6 +182,7 @@ static void update_verdict(void)
 
 static void update_afrho(void)
 {
+    if (!pm_experimental()) return;
     pm_plot_clear(V.af);
     V.naf = 0;
     char info[600] = "";
@@ -302,7 +303,7 @@ static void on_band(GtkComboBox *c, gpointer d)
 static void on_export(GtkButton *b, gpointer d)
 {
     if (!V.st.obj) return;
-    GtkWidget *fc = gtk_file_chooser_dialog_new(_("Exportar perfil y Afρ (CSV)"), GTK_WINDOW(V.win), GTK_FILE_CHOOSER_ACTION_SAVE,
+    GtkWidget *fc = gtk_file_chooser_dialog_new(pm_experimental() ? _("Exportar perfil y Afρ (CSV)") : _("Exportar la actividad (CSV)"), GTK_WINDOW(V.win), GTK_FILE_CHOOSER_ACTION_SAVE,
         GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL, GTK_STOCK_SAVE, GTK_RESPONSE_ACCEPT, NULL);
     gtk_file_chooser_set_do_overwrite_confirmation(GTK_FILE_CHOOSER(fc), TRUE);
     char def[64];
@@ -318,6 +319,12 @@ static void on_export(GtkButton *b, gpointer d)
     fprintf(f, "# Photometria — actividad de %s (%d cuadros, JD medio %.5f)\n", V.name, V.st.nobj, V.st.jd);
     fprintf(f, "# FWHM objeto %.3f px, estrellas %.3f px; exceso 1.5-3 FWHM %.4f +- %.4f; luz extendida %.4f; veredicto %d\n",
             V.res.fwhm_obj, V.res.fwhm_star, V.res.excess, V.res.excess_err, V.res.ext_frac, V.res.verdict);
+    if (!pm_experimental()) {
+        fclose(f);
+        pm_status(1, _("Actividad exportada: %s"), p);
+        g_free(p);
+        return;
+    }
     fprintf(f, "# r = %s UA, Delta = %s UA, alfa = %s grados, m_sol = %s, beta = %s mag/grado, escala = %s arcsec/px\n",
             gtk_entry_get_text(GTK_ENTRY(V.r)), gtk_entry_get_text(GTK_ENTRY(V.delta)), gtk_entry_get_text(GTK_ENTRY(V.alpha)),
             gtk_entry_get_text(GTK_ENTRY(V.msun)), gtk_entry_get_text(GTK_ENTRY(V.beta)), gtk_entry_get_text(GTK_ENTRY(V.scale)));
@@ -451,6 +458,14 @@ static void build(GtkWindow *parent)
     gtk_box_pack_start(GTK_BOX(vb), note, FALSE, FALSE, 0);
     gtk_widget_show_all(vb);
     gtk_widget_hide(V.busy_box);
+    if (!pm_experimental()) {
+        /* Versión alfa: sin Afρ; queda la comparación de perfiles (¿tiene coma?). */
+        gtk_widget_hide(fr);
+        gtk_window_set_title(GTK_WINDOW(V.win), _("Actividad — Sculptor Photometria"));
+        gtk_label_set_text(GTK_LABEL(note), _("Se apilan los cuadros siguiendo al objeto y, aparte, las comparaciones y el chequeo "
+                                              "normalizados a su flujo. Un objeto inactivo tiene el mismo perfil que las estrellas; una "
+                                              "coma lo levanta entre 1.5 y 3 FWHM (Luu 1992; Martino 2022)."));
+    }
 }
 
 void pm_activity_window(GtkWindow *parent, const PmSeries *s, const PmDiffPhot *d, int k, int calibrate,
