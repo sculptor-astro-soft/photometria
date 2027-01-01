@@ -643,15 +643,17 @@ El plan completo (calibración, apilado, fotometría diferencial, extinción, fi
 
 | Sistema | Cómo |
 |---|---|
-| **Windows** 7, 8, 8.1, 10 y 11 | [**Bajar el instalador**](https://github.com/sculptor-astro-soft/photometria/releases/download/windows/photometria-win7-setup.exe) y abrirlo ([más abajo](#windows-7-8-81-10-y-11)) |
+| **Windows** 7, 8, 8.1, 10 y 11 | [**Bajar el instalador**](https://sculptor-astro.net/escritorio/photometria.html) y abrirlo ([más abajo](#windows-7-8-81-10-y-11)) |
 | **GNU/Linux**: Slackware, Debian, Ubuntu, Fedora… | [con la suite](#con-la-suite) (`./install.sh photometria`) o [compilando](#gnulinux) |
 | **BSD**: FreeBSD (y GhostBSD), NetBSD | [con la suite](#con-la-suite) o [compilando con `gmake`](#bsd) |
 
 ### Windows 7, 8, 8.1, 10 y 11
 
-Photometria anda en **Windows 7, 8, 8.1, 10 y 11** (32 bits; también en los de 64). En
-[Versiones](https://github.com/sculptor-astro-soft/photometria/releases/tag/windows) hay dos archivos, que
-se arman solos con cada cambio en `main`:
+El instalador y la versión portable para **Windows 7 en adelante** (7, 8, 8.1, 10 y 11, de 32 bits; anda también en
+los de 64) se consiguen en la [página de Photometria](https://sculptor-astro.net/escritorio/photometria.html), junto
+con el instalador de toda la suite. Instala en `Archivos de programa\Sculptor Observatorium\Photometria`, con acceso
+en el menú Inicio (carpeta «Sculptor Observatorium»), y se desinstala desde **Agregar o quitar programas**. Como no
+está firmado, Windows puede avisar al abrir el instalador: «Más información» → «Ejecutar de todas formas».
 
 - **`photometria-win7-setup.exe`**, el instalador. Instala en
   «Archivos de programa\Sculptor Observatorium\Photometria», con un acceso en la carpeta «Sculptor Observatorium»
@@ -674,9 +676,6 @@ sh packaging/windows/make-installer.sh ../observatorium     # deja los dos en bu
 ```
 
 La primera vez compila la pila (unos 10 minutos). `ARCH=x86_64` arma los de 64 bits.
-
-Para instalar varias apps de una vez, el instalador de toda la suite (se eligen cuáles):
-[**SculptorObservatorium-win7-setup.exe**](https://github.com/sculptor-astro-soft/observatorium/releases/download/windows/SculptorObservatorium-win7-setup.exe).
 
 ### Con la suite
 
