@@ -643,40 +643,35 @@ El plan completo (calibración, apilado, fotometría diferencial, extinción, fi
 
 | Sistema | Cómo |
 |---|---|
-| **Windows** 7, 8, 8.1, 10 y 11 | [**Bajar el instalador**](https://github.com/sculptor-astro-soft/photometria/releases/download/windows/photometria-win7-setup.exe) y abrirlo ([más abajo](#windows-7-8-81-10-y-11)) |
+| **Windows** 7, 8, 8.1, 10 y 11 | instalador en el [sitio de Sculptor Astro Soft](https://sculptor-astro.net/escritorio/photometria.html), o [compilando desde Linux](#windows-7-8-81-10-y-11) |
 | **GNU/Linux**: Slackware, Debian, Ubuntu, Fedora… | [con la suite](#con-la-suite) (`./install.sh photometria`) o [compilando](#gnulinux) |
 | **BSD**: FreeBSD (y GhostBSD), NetBSD | [con la suite](#con-la-suite) o [compilando con `gmake`](#bsd) |
 
 ### Windows 7, 8, 8.1, 10 y 11
 
-Photometria anda en **Windows 7, 8, 8.1, 10 y 11** (32 bits; también en los de 64). En
-[Versiones](https://github.com/sculptor-astro-soft/photometria/releases/tag/windows) hay dos archivos, que
-se arman solos con cada cambio en `main`:
+Photometria funciona en **Windows 7, 8, 8.1, 10 y 11** (32 bits; también en los de 64). El instalador para Windows
+se adquiere en el [sitio de Sculptor Astro Soft](https://sculptor-astro.net/escritorio/photometria.html); este
+repositorio no publica instaladores.
 
-- **`photometria-win7-setup.exe`**, el instalador. Instala en
-  «Archivos de programa\Sculptor Observatorium\Photometria», con un acceso en la carpeta «Sculptor Observatorium»
-  del menú Inicio y otro en el escritorio (opcional). Pide permiso de administrador.
-- **`photometria-win7-i686.zip`**, sin instalar: se descomprime en cualquier lugar y se abre
-  `bin\photometria.exe`. `pruebas.cmd` corre las pruebas del núcleo.
+El instalador coloca el programa en «Archivos de programa\Sculptor Observatorium\Photometria», con un acceso en la
+carpeta «Sculptor Observatorium» del menú Inicio y otro en el escritorio (opcional), y pide permiso de administrador.
+Incluye todo lo necesario: GTK 2, las fuentes, las traducciones y un `curl.exe` propio para VizieR, porque Windows 7
+no lo trae. Las preferencias, el registro y la caché se guardan en `%LOCALAPPDATA%\photometria`.
 
-Trae todo lo que necesita (GTK 2, las fuentes, las traducciones y un `curl.exe` propio para VizieR, porque
-Windows 7 no lo trae). Tus preferencias, el registro y la caché quedan en `%LOCALAPPDATA%\photometria`.
-
-Se compila en Linux con MinGW-w64 y la pila GTK2 de
-[observatorium/windows](https://github.com/sculptor-astro-soft/observatorium/tree/main/windows):
+Como es software libre, la versión para Windows también se compila desde este código, en Linux, con MinGW-w64 y la
+pila GTK2 de [observatorium/windows](https://github.com/sculptor-astro-soft/observatorium/tree/main/windows). El
+script del instalador (NSIS) está en `packaging/windows/`:
 
 ```sh
 sudo apt install gcc-mingw-w64-i686 g++-mingw-w64-i686 mingw-w64-tools autoconf automake libtool \
                  gettext autopoint pkg-config zip nsis libglib2.0-dev-bin libgtk2.0-dev
 pip install --user --break-system-packages meson ninja
 git clone https://github.com/sculptor-astro-soft/observatorium.git ../observatorium
-sh packaging/windows/make-installer.sh ../observatorium     # deja los dos en build-win/dist/
+sh packaging/windows/make-installer.sh ../observatorium     # instalador y zip portable en build-win/dist/
 ```
 
-La primera vez compila la pila (unos 10 minutos). `ARCH=x86_64` arma los de 64 bits.
-
-Para instalar varias apps de una vez, el instalador de toda la suite (se eligen cuáles):
-[**SculptorObservatorium-win7-setup.exe**](https://github.com/sculptor-astro-soft/observatorium/releases/download/windows/SculptorObservatorium-win7-setup.exe).
+La primera vez compila la pila (unos 10 minutos). `ARCH=x86_64` arma los de 64 bits. La acción
+`.github/workflows/windows.yml` hace lo mismo con cada cambio, solo para comprobar que la compilación no se rompe.
 
 ### Con la suite
 

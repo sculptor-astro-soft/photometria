@@ -1,8 +1,9 @@
-# Windows: el instalador y el zip portable de Photometria para Windows 7 en adelante.
+# Windows: comprueba que Photometria sigue compilando para Windows 7 en adelante, con el instalador y el zip portable.
 #
-# Con cada cambio que entra a main se arman de nuevo y se publican en la release «windows» (siempre los mismos
-# nombres, así el enlace del README no cambia). En un PR se arman igual y quedan como artefactos de la corrida, para
-# probarlos antes de fusionar. Todo se compila en Linux con MinGW-w64, igual que a mano:
+# Solo compila: no publica nada. Los instaladores se compilan y se guardan en el repo privado
+# sculptor-astro-soft/windows-builds, y se venden desde el sitio. Esta acción no sube archivos a ninguna release ni
+# carga artefactos. El script del instalador (packaging/windows/) sigue en el repo porque es parte del código fuente.
+# Todo se compila en Linux con MinGW-w64, igual que a mano:
 #   sh packaging/windows/make-installer.sh ../observatorium
 # La pila de GTK 2 para Windows 7 la arma observatorium/windows/build-deps.sh y se guarda en la caché.
 name: Windows
@@ -14,7 +15,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: windows-${{ github.ref }}
@@ -49,36 +50,7 @@ jobs:
           path: observatorium/windows/build/i686/root
           key: win7-i686-${{ hashFiles('observatorium/windows/build-deps.sh', 'observatorium/windows/SHA256SUMS') }}
 
-      - name: Instalador y zip
-        id: inst
+      - name: Instalador y zip (solo para comprobar que compila)
         run: |
           sh photometria/packaging/windows/make-installer.sh observatorium
-          echo "ver=$(sed -n 's/^#define PM_VERSION "\(.*\)"/\1/p' photometria/ui/app.h)" >> "$GITHUB_OUTPUT"
-
-      - name: Artefactos (para probar un PR)
-        uses: actions/upload-artifact@v4
-        with:
-          name: photometria-windows
-          path: |
-            photometria/build-win/dist/photometria-win7-setup.exe
-            photometria/build-win/dist/photometria-win7-i686.zip
-
-      - name: Publicar en la release «windows»
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          NOTES="Photometria ${{ steps.inst.outputs.ver }} para Windows 7 en adelante, armada del commit ${GITHUB_SHA::7} ($(date -u +%Y-%m-%d)).
-
-          - photometria-win7-setup.exe: el instalador (Program Files, menú Inicio y escritorio).
-          - photometria-win7-i686.zip: la versión portable; se descomprime y se abre bin\\photometria.exe.
-
-          Se vuelve a armar sola con cada cambio que entra a main."
-          if ! gh release view windows >/dev/null 2>&1; then
-            gh release create windows --prerelease --title "Photometria para Windows" --notes "$NOTES" --target "$GITHUB_SHA"
-          else
-            gh release edit windows --notes "$NOTES"
-          fi
-          cd photometria/build-win/dist
-          gh release upload windows photometria-win7-setup.exe photometria-win7-i686.zip --clobber
+          ls -l photometria/build-win/dist/

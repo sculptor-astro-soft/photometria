@@ -7,7 +7,7 @@
 # primera vez), arma el zip portable con make-app.sh y después el instalador con makensis:
 #   build-win/dist/photometria-win7-setup.exe   (el instalador)
 #   build-win/dist/photometria-win7-i686.zip    (sin instalar)
-# Los nombres no llevan la versión, como en las otras apps: así el enlace a la release «windows» no cambia.
+# Los nombres no llevan la versión, como en las otras apps.
 # ARCH=x86_64 arma los de 64 bits (photometria-win7-x86_64-setup.exe y …-x86_64.zip). Hace falta (Debian/Ubuntu): gcc-mingw-w64-i686 g++-mingw-w64-i686
 # mingw-w64-tools autoconf automake libtool gettext autopoint pkg-config zip nsis, y meson y ninja.
 set -eu
