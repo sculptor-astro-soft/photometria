@@ -1,0 +1,56 @@
+# Guide d’utilisation de Photometria
+
+## Présentation
+
+Photometria traite et mesure les images des caméras astronomiques CCD et CMOS. Il réunit l’étalonnage, l’alignement et la combinaison de séries, la mesure du seeing et de la magnitude limite, la photométrie stellaire et les courbes de lumière. Chaque image s’ouvre dans sa propre fenêtre, ce qui permet d’en comparer plusieurs à la fois. Les étapes appliquées à une image sont consignées dans son en-tête FITS.
+
+## Ouverture des images
+
+**Fichier → Ouvrir** ouvre des images FITS ou BMP. Chacune s’affiche dans une fenêtre avec son grossissement et son histogramme ; le menu **Fenêtre** permet de les disposer et de passer de l’une à l’autre. Le survol d’une étoile par le pointeur affiche sa luminosité, sa taille et sa magnitude avec l’erreur correspondante.
+
+Si l’en-tête d’une image est incomplet, **Analyser → Assainir les en-têtes FITS** permet de le compléter ou de le corriger.
+
+## Étalonnage
+
+**Étalonnage → Étalonner des images** (`Ctrl+B`) construit les maîtres de bias, dark et flat et les applique aux images scientifiques. **Étalonnage → Rayons cosmiques** détecte les impacts de rayons cosmiques sur l’image active et permet de les examiner un par un avant de les supprimer.
+
+## Alignement et combinaison
+
+**Traitement → Aligner des images** (`Ctrl+L`) aligne un ensemble d’images sur leurs étoiles, sur un point marqué ou en suivant un objet. **Traitement → Combiner des images** (`Ctrl+K`) les combine par moyenne, médiane, somme ou rejet sigma.
+
+Pour les longues séries, **Traitement → Série d’images** (`Ctrl+R`) travaille sur des centaines d’images sans toutes les charger en mémoire : il les aligne, évalue leur qualité et permet d’exclure les images défectueuses.
+
+## Mesures
+
+- **Traitement → Mesurer le seeing** (`Ctrl+G`) calcule la taille moyenne des étoiles utiles, en secondes d’arc.
+- **Traitement → Analyse de magnitude limite** (`Ctrl+M`) détermine la magnitude atteinte par l’image, à partir des étoiles du champ.
+- **Analyser → Table des mesures** (`F`) réunit les mesures fixées par un clic, permet d’étalonner le point zéro et de les exporter en CSV.
+- **Analyser → Étalonner le point zéro** obtient des magnitudes étalonnées à partir d’étoiles de catalogue.
+
+## Photométrie différentielle et courbes de lumière
+
+**Traitement → Photométrie différentielle** (`Ctrl+D`) obtient la courbe de lumière d’une étoile variable sur une série. Les étoiles de comparaison et de contrôle ne sont marquées qu’une fois ; le programme mesure toute la série et permet d’examiner chaque image. La courbe obtenue peut être exportée au format de l’AAVSO.
+
+## Outils spécialisés
+
+Le menu **Analyser** comprend des outils pour les amas, les courbes de phase, les instants de minimum, les comètes, les galaxies et les étoiles doubles, ainsi que pour caractériser la caméra et l’instrument. Certaines fonctions restent désactivées jusqu’à la fin de leur validation.
+
+## Traitement de l’image
+
+Les menus **Image** et **Filtres** contiennent les opérations entre images, les changements d’échelle, les courbes, le réglage de la luminosité et de la couleur, la combinaison RVB et LRVB, ainsi que les filtres de lissage, médian, passe-haut, masque flou et détection des contours.
+
+## Affichage
+
+`F11` active le plein écran et `F9` affiche ou masque les panneaux. `N` ou `F12` activent la vision nocturne en rouge, qui s’applique aussi à l’image. Un double clic sur le titre d’une fenêtre l’enroule.
+
+## Touches et références
+
+La touche `F1` affiche la liste complète des touches. **Aide → Références et méthodes** (`Maj+F1`) réunit les ouvrages, articles et méthodes sur lesquels repose chaque opération.
+
+## Emplacement des fichiers
+
+La configuration est enregistrée dans le dossier de l’utilisateur : sous GNU/Linux et BSD, dans `~/.config/photometria` ; sous Windows, dans `%LOCALAPPDATA%\photometria`. Les images traitées sont enregistrées à l’endroit choisi par l’utilisateur ; les originaux ne sont pas modifiés.
+
+## Signalement des problèmes
+
+Le programme est en version alpha. Les erreurs ou résultats anormaux peuvent être signalés à info@sculptor-astro.net ou dans le dépôt GitHub, avec une description du problème et, si possible, l’image en cause.

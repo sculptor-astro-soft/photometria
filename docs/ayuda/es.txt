@@ -1,0 +1,56 @@
+# Guía de uso de Photometria
+
+## Descripción general
+
+Photometria procesa y mide imágenes de cámaras astronómicas CCD y CMOS. Reúne la calibración, el alineado y la combinación de series, la medición del seeing y de la magnitud límite, la fotometría de estrellas y las curvas de luz. Cada imagen se abre en su propia ventana, lo que permite comparar varias al mismo tiempo. Los pasos aplicados a una imagen quedan registrados en su cabecera FITS.
+
+## Apertura de imágenes
+
+**Archivo → Abrir** abre imágenes FITS o BMP. Cada una se muestra en una ventana con su ampliación y su histograma; el menú **Ventana** permite ordenarlas y pasar de una a otra. Al desplazar el cursor sobre una estrella se muestran su brillo, su tamaño y su magnitud con el error correspondiente.
+
+Si la cabecera de una imagen está incompleta, **Analizar → Sanear las cabeceras FITS** permite completarla o corregirla.
+
+## Calibración
+
+**Calibración → Calibrar imágenes** (`Ctrl+B`) construye los masters de bias, dark y flat y los aplica a las imágenes de ciencia. **Calibración → Rayos cósmicos** detecta los impactos de rayos cósmicos en la imagen activa y permite revisarlos uno por uno antes de eliminarlos.
+
+## Alineado y combinación
+
+**Procesar → Alinear imágenes** (`Ctrl+L`) alinea un conjunto de imágenes por sus estrellas, por un punto marcado o siguiendo un objeto. **Procesar → Combinar imágenes** (`Ctrl+K`) las combina por media, mediana, suma o rechazo sigma.
+
+Para series largas, **Procesar → Serie de imágenes** (`Ctrl+R`) trabaja con cientos de cuadros sin cargarlos todos en memoria: los alinea, evalúa su calidad y permite excluir los defectuosos.
+
+## Mediciones
+
+- **Procesar → Medir seeing** (`Ctrl+G`) calcula el tamaño promedio de las estrellas útiles, en segundos de arco.
+- **Procesar → Análisis de magnitud límite** (`Ctrl+M`) determina hasta qué magnitud llega la imagen, a partir de las estrellas del campo.
+- **Analizar → Tabla de mediciones** (`F`) reúne las mediciones fijadas con un clic, permite calibrar el punto cero y exportarlas en CSV.
+- **Analizar → Calibrar el punto cero** obtiene magnitudes calibradas a partir de estrellas de catálogo.
+
+## Fotometría diferencial y curvas de luz
+
+**Procesar → Fotometría diferencial** (`Ctrl+D`) obtiene la curva de luz de una estrella variable a lo largo de una serie. Las estrellas de comparación y de control se marcan una sola vez; el programa mide toda la serie y permite revisar cada cuadro. La curva resultante puede exportarse en el formato de la AAVSO.
+
+## Herramientas específicas
+
+El menú **Analizar** incluye herramientas para cúmulos, curvas de fase, tiempos de mínimo, cometas, galaxias y estrellas dobles, y para caracterizar la cámara y el instrumento. Algunas funciones se encuentran desactivadas hasta completar su validación.
+
+## Procesamiento de la imagen
+
+Los menús **Imagen** y **Filtros** contienen las operaciones entre imágenes, los cambios de escala, las curvas, el ajuste de brillo y color, la combinación RGB y LRGB, y los filtros de suavizado, mediana, paso alto, máscara de enfoque y detección de bordes.
+
+## Visualización
+
+`F11` activa la pantalla completa y `F9` muestra u oculta los paneles. `N` o `F12` activan la visión nocturna en rojo, que se aplica también sobre la imagen. Un doble clic en el título de una ventana la enrolla.
+
+## Teclas y referencias
+
+La tecla `F1` muestra la lista completa de teclas. **Ayuda → Referencias y métodos** (`Mayús+F1`) reúne los libros, artículos y métodos en que se basa cada operación.
+
+## Ubicación de los archivos
+
+La configuración se guarda en la carpeta del usuario: en GNU/Linux y BSD, en `~/.config/photometria`; en Windows, en `%LOCALAPPDATA%\photometria`. Las imágenes procesadas se guardan donde el usuario indique; los originales no se modifican.
+
+## Comunicación de errores
+
+El programa se encuentra en versión alfa. Los errores o resultados anómalos pueden comunicarse a info@sculptor-astro.net o en el repositorio de GitHub, con una descripción del problema y, de ser posible, la imagen que lo produjo.

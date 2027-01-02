@@ -13097,3 +13097,9 @@ msgstr "Transformed stars"
 #: ui/view.c:144
 msgid "No se pudo medir ahí."
 msgstr "Could not measure there."
+
+msgid "_Guía de uso"
+msgstr "_User guide"
+
+msgid "Guía de uso"
+msgstr "User guide"

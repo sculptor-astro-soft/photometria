@@ -1372,6 +1372,9 @@ static void act_rho(GtkAction *a, gpointer d) { pm_comet_dialog(1); }
 static void act_az(GtkAction *a, gpointer d) { pm_comet_dialog(2); }
 static void act_rl(GtkAction *a, gpointer d) { pm_deconv_dialog(); }
 static void act_refs(GtkAction *a, gpointer d) { pm_help_refs(); }
+/* La guía de uso: docs/ayuda/<idioma>.txt, metida en el programa por tools/make_help.sh. */
+#include "help_text.h"
+static void act_guide(GtkAction *a, gpointer d) { help_show(GTK_WINDOW(A.window), HELP_DOCS); }
 static void act_series(GtkAction *a, gpointer d) { pm_series_window(); }
 static void act_diffphot(GtkAction *a, gpointer d) { pm_diffphot_window(); }
 static void act_phot_table(GtkAction *a, gpointer d) { pm_phot_window(); }
@@ -1488,6 +1491,7 @@ static const GtkActionEntry entries[] = {
     { "BlinkSpeedMenu", NULL, N_("_Velocidad del blink"), NULL, NULL, NULL },
     { "BlinkInterval", NULL, N_("_Intervalo del blink…"), NULL, N_("Cada cuánto cambia la imagen a 1× (por defecto 500 ms)"), G_CALLBACK(act_blink_interval) },
     { "Prev", GTK_STOCK_GO_BACK, N_("_Anterior"), NULL, N_("Ventana anterior (Mayús+Tab)"), G_CALLBACK(act_prev) },
+    { "Guide", GTK_STOCK_HELP, N_("_Guía de uso"), NULL, NULL, G_CALLBACK(act_guide) },
     { "Keys", NULL, N_("_Teclas"), "F1", N_("Lista de teclas (F1)"), G_CALLBACK(act_keys) },
     { "Refs", NULL, N_("_Referencias y métodos"), "<shift>F1", N_("Libros, artículos y nombres de los métodos de cada operación"), G_CALLBACK(act_refs) },
     { "IsoView", NULL, N_("_Isofotas sobre la imagen…"), NULL, N_("Curvas de nivel en toda la imagen activa (Mayús+O)"), G_CALLBACK(act_isov) },
@@ -1564,7 +1568,7 @@ static const char *ui_xml =
 "   <menu action='BlinkSpeedMenu'><menuitem action='Speed1'/><menuitem action='Speed2'/><menuitem action='Speed5'/><menuitem action='Speed10'/></menu>"
 "   <menuitem action='BlinkInterval'/>"
 "  </menu>"
-"  <menu action='HelpMenu'><menuitem action='Keys'/><menuitem action='Refs'/><separator/><menuitem action='About'/></menu>"
+"  <menu action='HelpMenu'><menuitem action='Guide'/><menuitem action='Keys'/><menuitem action='Refs'/><separator/><menuitem action='About'/></menu>"
 " </menubar>"
 " <toolbar name='Tools'>"
 "  <toolitem action='Open'/><toolitem action='Save'/><toolitem action='Export'/><separator/>"
