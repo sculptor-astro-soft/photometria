@@ -13103,3 +13103,12 @@ msgstr "_User guide"
 
 msgid "Guía de uso"
 msgstr "User guide"
+
+msgid "Apoyo al proyecto"
+msgstr "Supporting the project"
+
+msgid "Es software libre (GPL v3 o posterior): el código es abierto y en GNU/Linux y BSD se compila sin costo. El instalador de Windows se vende a un precio simbólico que contribuye a mantener los servidores y el proyecto."
+msgstr "It is free software (GPL v3 or later): the code is open and it builds at no cost on GNU/Linux and BSD. The Windows installer is sold at a symbolic price that helps keep the servers and the project going."
+
+msgid "Contribución voluntaria"
+msgstr "Voluntary contribution"
