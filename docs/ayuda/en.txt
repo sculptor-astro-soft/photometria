@@ -1,0 +1,56 @@
+# Photometria user guide
+
+## Overview
+
+Photometria processes and measures images from CCD and CMOS astronomical cameras. It brings together calibration, alignment and stacking of series, measurement of seeing and limiting magnitude, stellar photometry and light curves. Each image opens in its own window, so several can be compared at the same time. The steps applied to an image are recorded in its FITS header.
+
+## Opening images
+
+**File → Open** opens FITS or BMP images. Each one is shown in a window with its magnification and histogram; the **Window** menu arranges them and moves from one to another. Moving the pointer over a star shows its brightness, its size and its magnitude with the corresponding error.
+
+If the header of an image is incomplete, **Analyse → Sanitize the FITS headers** completes or corrects it.
+
+## Calibration
+
+**Calibration → Calibrate images** (`Ctrl+B`) builds the bias, dark and flat masters and applies them to the science images. **Calibration → Cosmic rays** detects cosmic-ray hits in the active image and lets you review them one by one before removing them.
+
+## Alignment and stacking
+
+**Process → Align images** (`Ctrl+L`) aligns a set of images by their stars, by a marked point or by following an object. **Process → Combine images** (`Ctrl+K`) combines them by mean, median, sum or sigma rejection.
+
+For long series, **Process → Image series** (`Ctrl+R`) works with hundreds of frames without loading them all into memory: it aligns them, assesses their quality and lets you exclude the faulty ones.
+
+## Measurements
+
+- **Process → Measure seeing** (`Ctrl+G`) computes the average size of the useful stars, in arcseconds.
+- **Process → Limiting magnitude analysis** (`Ctrl+M`) determines how faint the image reaches, from the stars in the field.
+- **Analyse → Measurements table** (`F`) gathers the measurements fixed with a click, lets you calibrate the zero point and exports them as CSV.
+- **Analyse → Calibrate the zero point** obtains calibrated magnitudes from catalogue stars.
+
+## Differential photometry and light curves
+
+**Process → Differential photometry** (`Ctrl+D`) obtains the light curve of a variable star along a series. The comparison and check stars are marked only once; the program measures the whole series and lets you review each frame. The resulting curve can be exported in the AAVSO format.
+
+## Specific tools
+
+The **Analyse** menu includes tools for clusters, phase curves, times of minimum, comets, galaxies and double stars, and for characterising the camera and the instrument. Some functions remain disabled until their validation is complete.
+
+## Image processing
+
+The **Image** and **Filters** menus contain operations between images, scale changes, curves, brightness and colour adjustment, RGB and LRGB combination, and smoothing, median, high-pass, unsharp-mask and edge-detection filters.
+
+## Display
+
+`F11` turns on full screen and `F9` shows or hides the panels. `N` or `F12` turn on red night vision, which also applies over the image. Double-clicking the title of a window rolls it up.
+
+## Keys and references
+
+`F1` shows the full list of keys. **Help → References and methods** (`Shift+F1`) gathers the books, papers and methods on which each operation is based.
+
+## Location of files
+
+Settings are stored in the user's folder: on GNU/Linux and BSD, in `~/.config/photometria`; on Windows, in `%LOCALAPPDATA%\photometria`. Processed images are saved wherever the user chooses; the originals are not modified.
+
+## Reporting problems
+
+The program is in alpha. Errors or unusual results can be reported to info@sculptor-astro.net or in the GitHub repository, with a description of the problem and, if possible, the image that caused it.

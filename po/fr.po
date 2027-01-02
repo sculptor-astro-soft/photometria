@@ -13208,3 +13208,9 @@ msgstr "Étoiles transformées"
 #: ui/view.c:144
 msgid "No se pudo medir ahí."
 msgstr "Impossible de mesurer ici."
+
+msgid "_Guía de uso"
+msgstr "_Guide d’utilisation"
+
+msgid "Guía de uso"
+msgstr "Guide d’utilisation"

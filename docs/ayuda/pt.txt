@@ -1,0 +1,56 @@
+# Guia de uso do Photometria
+
+## Apresentação
+
+O Photometria processa e mede imagens de câmeras astronômicas CCD e CMOS. Reúne a calibração, o alinhamento e a combinação de séries, a medição do seeing e da magnitude limite, a fotometria de estrelas e as curvas de luz. Cada imagem abre em sua própria janela, o que permite comparar várias ao mesmo tempo. Os passos aplicados a uma imagem ficam registrados em seu cabeçalho FITS.
+
+## Abertura de imagens
+
+**Arquivo → Abrir** abre imagens FITS ou BMP. Cada uma é mostrada em uma janela com sua ampliação e seu histograma; o menu **Janela** permite organizá-las e passar de uma a outra. Ao passar o cursor sobre uma estrela, são mostrados seu brilho, seu tamanho e sua magnitude com o erro correspondente.
+
+Se o cabeçalho de uma imagem estiver incompleto, **Analisar → Sanear os cabeçalhos FITS** permite completá-lo ou corrigi-lo.
+
+## Calibração
+
+**Calibração → Calibrar imagens** (`Ctrl+B`) constrói os masters de bias, dark e flat e os aplica às imagens científicas. **Calibração → Raios cósmicos** detecta os impactos de raios cósmicos na imagem ativa e permite revisá-los um a um antes de eliminá-los.
+
+## Alinhamento e combinação
+
+**Processar → Alinhar imagens** (`Ctrl+L`) alinha um conjunto de imagens por suas estrelas, por um ponto marcado ou acompanhando um objeto. **Processar → Combinar imagens** (`Ctrl+K`) as combina por média, mediana, soma ou rejeição sigma.
+
+Para séries longas, **Processar → Série de imagens** (`Ctrl+R`) trabalha com centenas de quadros sem carregar todos na memória: alinha-os, avalia sua qualidade e permite excluir os defeituosos.
+
+## Medições
+
+- **Processar → Medir seeing** (`Ctrl+G`) calcula o tamanho médio das estrelas úteis, em segundos de arco.
+- **Processar → Análise de magnitude limite** (`Ctrl+M`) determina até que magnitude a imagem alcança, a partir das estrelas do campo.
+- **Analisar → Tabela de medições** (`F`) reúne as medições fixadas com um clique, permite calibrar o ponto zero e exportá-las em CSV.
+- **Analisar → Calibrar o ponto zero** obtém magnitudes calibradas a partir de estrelas de catálogo.
+
+## Fotometria diferencial e curvas de luz
+
+**Processar → Fotometria diferencial** (`Ctrl+D`) obtém a curva de luz de uma estrela variável ao longo de uma série. As estrelas de comparação e de controle são marcadas uma única vez; o programa mede toda a série e permite revisar cada quadro. A curva resultante pode ser exportada no formato da AAVSO.
+
+## Ferramentas específicas
+
+O menu **Analisar** inclui ferramentas para aglomerados, curvas de fase, instantes de mínimo, cometas, galáxias e estrelas duplas, e para caracterizar a câmera e o instrumento. Algumas funções permanecem desativadas até que sua validação seja concluída.
+
+## Processamento da imagem
+
+Os menus **Imagem** e **Filtros** contêm as operações entre imagens, as mudanças de escala, as curvas, o ajuste de brilho e cor, a combinação RGB e LRGB, e os filtros de suavização, mediana, passa-alta, máscara de nitidez e detecção de bordas.
+
+## Visualização
+
+`F11` ativa a tela cheia e `F9` mostra ou oculta os painéis. `N` ou `F12` ativam a visão noturna em vermelho, que se aplica também sobre a imagem. Um clique duplo no título de uma janela a enrola.
+
+## Teclas e referências
+
+A tecla `F1` mostra a lista completa de teclas. **Ajuda → Referências e métodos** (`Shift+F1`) reúne os livros, artigos e métodos em que cada operação se baseia.
+
+## Localização dos arquivos
+
+A configuração é guardada na pasta do usuário: no GNU/Linux e no BSD, em `~/.config/photometria`; no Windows, em `%LOCALAPPDATA%\photometria`. As imagens processadas são gravadas onde o usuário indicar; os originais não são alterados.
+
+## Comunicação de problemas
+
+O programa está em versão alfa. Erros ou resultados anômalos podem ser comunicados a info@sculptor-astro.net ou no repositório do GitHub, com uma descrição do problema e, se possível, a imagem que o causou.

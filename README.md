@@ -76,6 +76,7 @@ En Windows, en una consola abierta en la carpeta `bin` del programa: `set PHOTOM
 - **Registro de sesión:** cada operación queda anotada en la pestaña Registro y en
   `~/.local/share/photometria/logs/AAAA-MM-DD.log`.
 - **Visión nocturna** (N o F12): rojo sobre negro en toda la ventana, incluida la imagen.
+- **Guía de uso** en el menú Ayuda, en los cuatro idiomas. El texto está en `docs/ayuda/` y entra en el programa al compilar (`tools/make_help.sh`).
 - **Tema clásico Unix**, opcional.
 
 ### Escala, curvas y color de los datos (desde la 0.13)
