@@ -13214,3 +13214,12 @@ msgstr "_Guide d’utilisation"
 
 msgid "Guía de uso"
 msgstr "Guide d’utilisation"
+
+msgid "Apoyo al proyecto"
+msgstr "Soutenir le projet"
+
+msgid "Es software libre (GPL v3 o posterior): el código es abierto y en GNU/Linux y BSD se compila sin costo. El instalador de Windows se vende a un precio simbólico que contribuye a mantener los servidores y el proyecto."
+msgstr "C’est un logiciel libre (GPL v3 ou ultérieure) : le code est ouvert et se compile sans frais sous GNU/Linux et BSD. L’installateur Windows est vendu à un prix symbolique qui contribue à maintenir les serveurs et le projet."
+
+msgid "Contribución voluntaria"
+msgstr "Contribution volontaire"

@@ -4,7 +4,6 @@
 #include <string.h>
 
 #define ABOUT_SITE      "https://sculptor-astro.net/"
-#define ABOUT_PAYPAL    "https://www.paypal.com/ncp/payment/H5UYNH4LHFF68"
 #define ABOUT_GITHUB    "https://github.com/sculptor-astro-soft/"
 #define ABOUT_DEVELOPER "MSc. Santiago Roland Alvarez"
 
@@ -102,11 +101,14 @@ void about_show(GtkWindow *parent, const AboutText *t, const char *extra, void (
     gtk_box_pack_start(GTK_BOX(col), text(m, W), FALSE, FALSE, 0);
     g_free(m);
 
-    gtk_box_pack_start(GTK_BOX(col), heading(_("Apoyá el desarrollo")), FALSE, FALSE, 4);
+    gtk_box_pack_start(GTK_BOX(col), heading(_("Apoyo al proyecto")), FALSE, FALSE, 4);
+    char *support = g_strconcat(site(), "acerca.html#apoyo", NULL);
     m = g_markup_printf_escaped("%s\n<a href=\"%s\">%s</a>",
-                                _("Es software libre (GPL v3 o posterior): gratis, y lo seguirá siendo. Si te resulta "
-                                  "útil, podés apoyar su desarrollo con una contribución voluntaria."),
-                                ABOUT_PAYPAL, _("Contribuir con PayPal"));
+                                _("Es software libre (GPL v3 o posterior): el código es abierto y en GNU/Linux y BSD se "
+                                  "compila sin costo. El instalador de Windows se vende a un precio simbólico que "
+                                  "contribuye a mantener los servidores y el proyecto."),
+                                support, _("Contribución voluntaria"));
+    g_free(support);
     gtk_box_pack_start(GTK_BOX(col), text(m, W), FALSE, FALSE, 0);
     g_free(m);
 
